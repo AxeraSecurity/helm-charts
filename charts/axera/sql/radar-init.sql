@@ -105,7 +105,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260227150122_InitialCreateV3') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20260227150122_InitialCreateV3', '10.0.7');
+    VALUES ('20260227150122_InitialCreateV3', '10.0.5');
     END IF;
 END $EF$;
 COMMIT;
@@ -180,7 +180,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260309112053_EnrichedFlowsAdded') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20260309112053_EnrichedFlowsAdded', '10.0.7');
+    VALUES ('20260309112053_EnrichedFlowsAdded', '10.0.5');
     END IF;
 END $EF$;
 COMMIT;
@@ -198,7 +198,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260326071635_EnrichedFlowTableDropped') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20260326071635_EnrichedFlowTableDropped', '10.0.7');
+    VALUES ('20260326071635_EnrichedFlowTableDropped', '10.0.5');
     END IF;
 END $EF$;
 COMMIT;
@@ -239,7 +239,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260326084346_CollectionsAdded') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20260326084346_CollectionsAdded', '10.0.7');
+    VALUES ('20260326084346_CollectionsAdded', '10.0.5');
     END IF;
 END $EF$;
 COMMIT;
@@ -257,7 +257,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260326095508_CollectionsLabelsAdded') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20260326095508_CollectionsLabelsAdded', '10.0.7');
+    VALUES ('20260326095508_CollectionsLabelsAdded', '10.0.5');
     END IF;
 END $EF$;
 COMMIT;
@@ -296,7 +296,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260504091832_ExternalFlowAdded') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20260504091832_ExternalFlowAdded', '10.0.7');
+    VALUES ('20260504091832_ExternalFlowAdded', '10.0.5');
     END IF;
 END $EF$;
 COMMIT;
@@ -384,21 +384,9 @@ START TRANSACTION;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260603140000_FlowEntryVolumeAdded') THEN
-    ALTER TABLE "FlowEntries" ADD "Bytes" bigint NOT NULL DEFAULT 0;
-    END IF;
-END $EF$;
-
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260603140000_FlowEntryVolumeAdded') THEN
-    ALTER TABLE "FlowEntries" ADD "Packets" bigint NOT NULL DEFAULT 0;
-    END IF;
-END $EF$;
-
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260603140000_FlowEntryVolumeAdded') THEN
-    ALTER TABLE "FlowEntries" ADD "Proto" integer NOT NULL DEFAULT 0;
+    ALTER TABLE "FlowEntries" ADD COLUMN "Bytes" bigint NOT NULL DEFAULT 0;
+    ALTER TABLE "FlowEntries" ADD COLUMN "Packets" bigint NOT NULL DEFAULT 0;
+    ALTER TABLE "FlowEntries" ADD COLUMN "Proto" integer NOT NULL DEFAULT 0;
     END IF;
 END $EF$;
 
@@ -416,21 +404,9 @@ START TRANSACTION;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260603150000_ExternalFlowEntryVolumeAdded') THEN
-    ALTER TABLE "ExternalFlowEntries" ADD "Bytes" bigint NOT NULL DEFAULT 0;
-    END IF;
-END $EF$;
-
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260603150000_ExternalFlowEntryVolumeAdded') THEN
-    ALTER TABLE "ExternalFlowEntries" ADD "Packets" bigint NOT NULL DEFAULT 0;
-    END IF;
-END $EF$;
-
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260603150000_ExternalFlowEntryVolumeAdded') THEN
-    ALTER TABLE "ExternalFlowEntries" ADD "Proto" integer NOT NULL DEFAULT 0;
+    ALTER TABLE "ExternalFlowEntries" ADD COLUMN "Bytes" bigint NOT NULL DEFAULT 0;
+    ALTER TABLE "ExternalFlowEntries" ADD COLUMN "Packets" bigint NOT NULL DEFAULT 0;
+    ALTER TABLE "ExternalFlowEntries" ADD COLUMN "Proto" integer NOT NULL DEFAULT 0;
     END IF;
 END $EF$;
 
@@ -449,26 +425,8 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260603160000_FlowVolumeBucketRollup') THEN
     ALTER TABLE "FlowEntries" DROP COLUMN "Bytes";
-    END IF;
-END $EF$;
-
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260603160000_FlowVolumeBucketRollup') THEN
     ALTER TABLE "FlowEntries" DROP COLUMN "Packets";
-    END IF;
-END $EF$;
-
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260603160000_FlowVolumeBucketRollup') THEN
     ALTER TABLE "ExternalFlowEntries" DROP COLUMN "Bytes";
-    END IF;
-END $EF$;
-
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260603160000_FlowVolumeBucketRollup') THEN
     ALTER TABLE "ExternalFlowEntries" DROP COLUMN "Packets";
     END IF;
 END $EF$;
@@ -634,14 +592,14 @@ START TRANSACTION;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260701082557_MeshProtoInFlowUniqueIndexes') THEN
-    DROP INDEX "IX_FlowEntries_ClusterName_DstOwner_DstNs_SrcOwner_SrcNs_DstPo~";
+    DROP INDEX IF EXISTS "IX_FlowEntries_ClusterName_DstOwner_DstNs_SrcOwner_SrcNs_DstPo~";
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260701082557_MeshProtoInFlowUniqueIndexes') THEN
-    DROP INDEX "IX_ExternalFlowEntries_SrcClusterName_DstClusterName_DstIp_Dst~";
+    DROP INDEX IF EXISTS "IX_ExternalFlowEntries_SrcClusterName_DstClusterName_DstIp_Dst~";
     END IF;
 END $EF$;
 
@@ -668,6 +626,7 @@ BEGIN
 END $EF$;
 COMMIT;
 
+
 START TRANSACTION;
 
 DO $EF$
@@ -692,6 +651,8 @@ BEGIN
     END IF;
 END $EF$;
 COMMIT;
+
+
 
 START TRANSACTION;
 
@@ -780,6 +741,7 @@ BEGIN
     END IF;
 END $EF$;
 COMMIT;
+
 
 START TRANSACTION;
 
@@ -960,7 +922,6 @@ BEGIN
 END $EF$;
 COMMIT;
 
-
 START TRANSACTION;
 
 DO $EF$
@@ -1096,10 +1057,6 @@ END $EF$;
 
 COMMIT;
 
--- Process Activity baseline learning: FirstSeenUtc (never refreshed on upsert; NULL = row
--- predates the column, age unknown) + HitCount (summed on upsert; 0 = predates counting).
--- Without these "first seen" was the oldest last-seen and "rare" was a share of destination
--- rows, so the quietest single-host client in a pod was flagged as an anomaly. Idempotent.
 START TRANSACTION;
 
 DO $EF$
@@ -1113,8 +1070,6 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260904111448_ProcessBaselineLearning') THEN
     ALTER TABLE "ProcessFlowEntries" ADD COLUMN IF NOT EXISTS "HitCount" bigint NOT NULL DEFAULT 0;
-    -- One uniform stamp for every pre-existing edge (see the EF migration for why: left
-    -- NULL, an active workload could never leave its learning window).
     UPDATE "ProcessFlowEntries" SET "FirstSeenUtc" = now() WHERE "FirstSeenUtc" IS NULL;
     END IF;
 END $EF$;
@@ -1129,10 +1084,6 @@ END $EF$;
 
 COMMIT;
 
--- Process Activity exec baseline: binaries that EXECUTED in a workload (Tetragon process_exec),
--- whether or not they ever connected. Feeds the same per-workload classifier as the connect
--- edges, so "new for this workload" can be known before the first connection. Empty until
--- the agent's export-allowlist adds PROCESS_EXEC. Idempotent.
 START TRANSACTION;
 
 DO $EF$
@@ -1177,20 +1128,9 @@ END $EF$;
 
 COMMIT;
 
--- Process Activity: rows written without a first-seen (an older Radar binary during a rolling
--- upgrade) must not stay NULL forever — a workload made only of such rows would never leave
--- its learning window. Unguarded on purpose: idempotent (WHERE IS NULL), cheap on a bounded
--- table, and it has to run on every apply, not just the one that recorded the migration.
 UPDATE "ProcessFlowEntries" SET "FirstSeenUtc" = now() WHERE "FirstSeenUtc" IS NULL;
 
 
--- Mesh verdict store + process-flow port model. MeshFlowVerdicts: Verdict and SrcIdentity join
--- the business key (a deny no longer overwrites the allow on the same tuple; plaintext and mTLS
--- callers are distinct rows), HitCount (summed on upsert), FirstSeenUtc (never refreshed),
--- StartedAt (close - duration), EnforcementPoint (ztunnel | ztunnel-passthrough), MatchedPolicy
--- (the AuthorizationPolicy ztunnel blamed). ProcessFlowEntries: ServicePort (what Tetragon saw
--- on a Service VIP) and PodPort (the resolved targetPort; NULL = undecidable, never guessed).
--- Existing mesh rows are kept and backfilled with what is known (see the EF migration). Idempotent.
 START TRANSACTION;
 
 DO $EF$
@@ -1202,10 +1142,6 @@ BEGIN
     ALTER TABLE "MeshFlowVerdicts" ADD COLUMN IF NOT EXISTS "HitCount" bigint NOT NULL DEFAULT 0;
     ALTER TABLE "MeshFlowVerdicts" ADD COLUMN IF NOT EXISTS "MatchedPolicy" text;
     ALTER TABLE "MeshFlowVerdicts" ADD COLUMN IF NOT EXISTS "StartedAt" timestamp with time zone;
-    -- Backfill only what is known about pre-existing rows: they existed at least since their
-    -- last refresh, at least one connection produced them, and the policy name is recoverable
-    -- from the reason when ztunnel named it. Their EnforcementPoint default 'ztunnel' is a fact
-    -- (the old parser only accepted HBONE lines); StartedAt stays NULL (never captured).
     UPDATE "MeshFlowVerdicts" SET "FirstSeenUtc" = "UpdatedAt" WHERE "FirstSeenUtc" IS NULL;
     UPDATE "MeshFlowVerdicts" SET "HitCount" = 1 WHERE "HitCount" = 0;
     UPDATE "MeshFlowVerdicts" SET "MatchedPolicy" = substring("Reason" from 'explicitly denied by: ([^[:space:]"]+)')
@@ -1228,14 +1164,6 @@ END $EF$;
 COMMIT;
 
 
--- AuthorizationPolicy inventory: provenance + drift on AuthorizationPolicyRecords. ManagedBy
--- (who wrote it — every pre-existing row was written by the bundle deploy, the only writer of
--- records until now), TicketKey / GitRef / ApprovedBy (change-control evidence that until now
--- lived only in the audit log's Details JSON), DriftState / DriftReason / DriftCheckedAtUtc /
--- LiveContentHash (flag-only drift: InSync | Modified | Missing | Unknown — pre-existing rows
--- start Unknown because nothing has checked them; nothing ever restores an object). The unique
--- key gains Name so builder-authored (manual) records — several per namespace, Workload "" —
--- can coexist with the one-per-workload bundle records. Idempotent.
 START TRANSACTION;
 
 DO $EF$
@@ -1265,18 +1193,6 @@ END $EF$;
 COMMIT;
 
 
--- Mesh verdict ledger: the retained, countable form of MeshFlowVerdicts. MeshVerdictDaily is one
--- row per (cluster, UTC day, mesh edge, enforcement point, verdict, reason class) with a HitCount
--- the rollup INCREMENTS by each flush's delta (never recomputed from the live row's running
--- total), plus within-day FirstSeen/LastSeen, the last MatchedPolicy, Stage ('enforced' now,
--- 'shadow' reserved) and a per-row ForwardedAt watermark for the "mesh-verdict" SIEM stream.
--- MeshTelemetryCoverage is one row per (cluster, enforcement point, day) recording whether anybody
--- was READING that lane's logs that day and the error class when not — so a zero in the ledger can
--- be told apart from a day nobody was looking. The final INSERT carries the existing live rows
--- forward: their hits are real but their days were never recorded, so each lump is attributed to
--- the day the edge was last seen and flagged CarriedForward, which every count then reports
--- separately. Without it the retention sweep (which refuses to prune a live row it cannot prove
--- was folded) would retain every pre-upgrade row forever. Idempotent.
 START TRANSACTION;
 
 DO $EF$
@@ -1340,8 +1256,6 @@ BEGIN
         "ForwardedAt")
     SELECT
         v."ClusterName",
-        -- Explicit UTC: bare date_trunc on a timestamptz truncates in the SESSION timezone,
-        -- which would put a day's traffic in the wrong bucket on any non-UTC connection.
         (date_trunc('day', v."UpdatedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'),
         v."SrcNs", v."SrcOwner", v."SrcIdentity", v."DstNs", v."DstOwner",
         v."DstPort", v."EnforcementPoint", v."Verdict",
@@ -1386,13 +1300,6 @@ END $EF$;
 COMMIT;
 
 
--- Envoy verdict lanes. MeshFlowVerdicts gains "Stage" (enforced | shadow) and widens its business
--- key with "EnforcementPoint" and "Stage", so the sidecar and waypoint Envoy access-log lanes can
--- write the same table as ztunnel without overwriting its evidence, and so a dry-run / AUDIT
--- "would have been denied" observation can never be summed into an enforced deny. Widening a
--- unique index is safe on existing data: every pre-existing row is 'enforced' (ztunnel has no
--- shadow mode) on the enforcement point it already carried, and adding columns to a unique key
--- can only split rows apart, never collide them. Idempotent.
 START TRANSACTION;
 
 DO $EF$
@@ -1415,16 +1322,6 @@ END $EF$;
 COMMIT;
 
 
--- Regulated retention tier — the LONG HORIZON behind the 400-day mesh verdict ledger.
--- Before a day bucket is pruned it is folded into a MONTH bucket carrying the SAME business key
--- and the same coverage accounting (days observed, days not, and why), so a mesh DENY — the record
--- of an unauthorised access attempt — survives at five years without ever gaining precision it
--- does not have. "MonthlyFoldedAt" on the two daily tables is the twin, one level up, of the
--- existing rule that refuses to prune a live row whose last observation is not yet in the daily
--- ledger: a day bucket is deleted only once the stamp proves the month absorbed it.
--- "MeshLedgerRetentionState" is what the ledger publishes about itself, so the Evidence pack's
--- retention statement prints the enforcer's own numbers instead of an API-side default.
--- Idempotent.
 START TRANSACTION;
 
 DO $EF$
@@ -1513,18 +1410,6 @@ END $EF$;
 COMMIT;
 
 
--- 20260914214327_MeshP2RadarLedger
--- Three things, all additive and all nullable-or-new:
---   * "Collections" gains "Owner" / "OwnerContact" — the namespace owner registry is built ON the
---     grouping the Evidence pack already scopes by, rather than beside it. NULL is load-bearing: it
---     means "nobody has declared an owner" and renders as that sentence, never as a blank field.
---   * "AuthorizationPolicyRecords" gains "ExpiresAtUtc" / "BusinessReason" — the REQUEST RECORD of a
---     time-limited mesh grant. Nothing acts on the date: Axera never removes a mesh object on a
---     timer, so there is no job, no index and no due-date query behind these columns.
---   * "CniAclDropDaily" — the CNI plane's own retained day bucket, keyed on exactly what the OVN ACL
---     log carries. Deliberately NOT joinable to "MeshVerdictDaily": IP->pod resolution does not
---     exist yet, and a wider key would be invented rather than observed.
--- Idempotent.
 START TRANSACTION;
 
 DO $EF$
@@ -1612,21 +1497,6 @@ END $EF$;
 COMMIT;
 
 
--- ─────────────────────────────────────────────────────────────────────────────────────────────
--- Mesh ROUTING change feed + the verdict authority column (BE P2).
---
--- MeshRoutingChanges / MeshRoutingWatchState: what the routing watch recorded about a
--- networking.istio.io object, and whether anybody was watching each kind. NOT MeshPolicyChanges —
--- nothing assesses a routing row, and merging the two would make a dead assessment lane look alive.
---
--- MeshFlowVerdicts."DstAuthority": the HTTP host an Envoy record said the client dialled. NULL on
--- every ztunnel row for ever (ztunnel is L4 and parses no HTTP header), so it is nullable with no
--- default and no backfill: a value invented here would be a host nobody observed.
---
--- This file re-runs on every helm upgrade, so every statement is guarded: CREATE TABLE / CREATE
--- INDEX IF NOT EXISTS, ADD COLUMN IF NOT EXISTS. There is no UPDATE in this block and there must
--- never be one — see ShippedSchemaCoversMigrationsTests.Ledger_backfills_in_shipped_sql_are_null_guarded.
--- ─────────────────────────────────────────────────────────────────────────────────────────────
 START TRANSACTION;
 
 DO $EF$
@@ -1733,26 +1603,6 @@ END $EF$;
 COMMIT;
 
 
--- ─────────────────────────────────────────────────────────────────────────────────────────────
--- Flow verdict ledger (Radar/FlowVerdicts): allow / probable-drop analytics from Axera-Flow TCP
--- flow records on EVERY monitored cluster, CNI-independent — the Analytics page no longer needs
--- OVN ACL logging. Four increment-only tables, all new; no existing table is altered.
---
--- FlowVerdictClusterBuckets: 5-minute cluster series per class (the Monitoring grid's six words)
--- + denied direction. FlowVerdictCoverage: one row per (cluster, 5-minute bucket) — did telemetry
--- arrive, could it be attributed, how much went into no class; a bucket with NO row is UNKNOWN,
--- not zero. FlowVerdictPairBuckets / FlowVerdictPolicyRuleBuckets: edge level and per governing
--- policy rule, at hourly AND daily grain from one delta (policy-rule rows fan out per policy and
--- are never summed into a cluster total).
---
--- Every counter carries DEFAULT 0 and is inserted explicitly by the rollup (ValueGeneratedNever),
--- so the ON CONFLICT increment adds the delta rather than "col + 0" forever. No backfill: day one
--- is day one, and the coverage rows say so.
---
--- This file re-runs on every helm upgrade, so every statement is guarded: CREATE TABLE / CREATE
--- INDEX IF NOT EXISTS. There is no UPDATE in this block and there must never be one — see
--- ShippedSchemaCoversMigrationsTests.Ledger_backfills_in_shipped_sql_are_null_guarded.
--- ─────────────────────────────────────────────────────────────────────────────────────────────
 START TRANSACTION;
 
 DO $EF$
@@ -1919,18 +1769,6 @@ END $EF$;
 COMMIT;
 
 
--- ─────────────────────────────────────────────────────────────────────────────────────────────
--- Flow verdict ledger: restart-cut buckets (K7 of the 2026-09-27 v12.1.0 functional test).
--- A Radar restart lost most of the open 5-minute bucket (the aggregator is memory) while the
--- window still said "every bucket was observed". FlowVerdictCoverage.ProcessBoundaryFolds counts
--- the folds written across a process boundary — the first tick of a process, a cluster's first
--- bucket in it, the shutdown drain of a bucket not yet closed — and the read side reports an
--- observed bucket with a non-zero count as CUT, never complete. Increment-only like every other
--- counter (ON CONFLICT add); DEFAULT 0 so the rows written before this column read as not cut.
---
--- This file re-runs on every helm upgrade, so the statement is guarded: ADD COLUMN IF NOT EXISTS.
--- No UPDATE, no backfill: a bucket cut before this release cannot be reconstructed.
--- ─────────────────────────────────────────────────────────────────────────────────────────────
 START TRANSACTION;
 
 DO $EF$
@@ -1950,19 +1788,6 @@ END $EF$;
 COMMIT;
 
 
--- ─────────────────────────────────────────────────────────────────────────────────────────────
--- Flow verdict ledger: the credit is part of a pair row (S2-014 of the 2026-09-28 v12.2.0
--- functional test). A pair row kept ONE AffectingPolicies/PermittingRuleRef and the latest fold
--- overwrote it, so a deploy at 09:15:49 relabelled the 09:00 hour's 458 allowed intruder->db
--- records — and the day's 6 748, all folded while no policy existed — as governed by the set
--- that denied intruder from then on. FlowVerdictPairBuckets.CreditKey ('?' = unknown, otherwise
--- a SHA-256 of the two credit strings) joins the unique key, so records folded under another
--- set are another row of the same hour or day.
---
--- This file re-runs on every helm upgrade, so every statement is guarded: DROP INDEX IF EXISTS,
--- ADD COLUMN IF NOT EXISTS, CREATE UNIQUE INDEX IF NOT EXISTS. DEFAULT '' marks the rows written
--- before this release; they keep the credit they were stored with (it cannot be re-derived).
--- ─────────────────────────────────────────────────────────────────────────────────────────────
 START TRANSACTION;
 
 DO $EF$
@@ -1995,16 +1820,6 @@ BEGIN
 END $EF$;
 COMMIT;
 
--- ─────────────────────────────────────────────────────────────────────────────────────────────
--- Mesh > Traffic records: Axera-side records of the Istio VirtualServices and DestinationRules it
--- deploys (server-side apply as field manager "axera"), deletes, adopts and rolls back.
--- TrafficPolicyRecords holds one row per (cluster, namespace, kind, name) with the canonical body,
--- its spec hash, the hash last applied, lifecycle status and drift; TrafficPolicyVersions keeps
--- every body version (rollback reads it). New tables only: nothing existing is altered.
---
--- This file re-runs on every helm upgrade, so every statement is guarded: CREATE TABLE / CREATE
--- UNIQUE INDEX IF NOT EXISTS. There is no UPDATE in this block.
--- ─────────────────────────────────────────────────────────────────────────────────────────────
 START TRANSACTION;
 
 DO $EF$
@@ -2077,34 +1892,6 @@ BEGIN
 END $EF$;
 COMMIT;
 
--- ─────────────────────────────────────────────────────────────────────────────────────────────
--- 20261004085644_AxeraV1330RadarSchema (v13.3.0, the SCHEMA step of the 2026-10 functional test) - step A of two
---
--- DDL: AuthorizationPolicyRecords.VersionAppliedAtUtc + PolicyVersions.AppliedAtUtc (MSH-023) and
--- AuthorizationPolicyRecords.VersionAppliedBy (BE-MESH-R6); ProcessPolicyRecords.AppliedContentHash (SEG-039) and PreviewYaml (SEG-066);
--- Collections RequireTicket / RequireGitPush (SEG-076); new tables ProcessFlowHitBuckets (OBS-019) and
--- DnsQueryBuckets (OBS-022); FlowVerdictPairBuckets keep-alive counters and FlowVerdictCoverage
--- keep-alive / Service-addressed / cross-node-twin / unclassified-cause counters (OBS-003, OBS-056,
--- OBS-057, OBS-067); LastAckSeenAt / LastSynOnlyAt on FlowEntries, ExternalFlowEntries and
--- InterClusterFlowEntries (OBS-011).
--- Data: version-1 hand-made AuthorizationPolicy applied-at (MSH-023); AppliedContentHash of applied
--- records whose stored body can be what ran (SEG-039) - a live record holding a body it cannot have
--- run (a kill body on an observe record, or a Save after its last apply) keeps it as PreviewYaml
--- instead (BE-DATA-R2) - then never-applied bodies moved to PreviewYaml (SEG-066); delete rows of
--- the routing change feed hold the last body as PreviousObject (MSH-093).
---
--- FlowVolumeBuckets is NOT touched here (BE-DATA-R1): its merge and unique key are the next block,
--- a transaction of its own, so this one never holds the hot flow tables' locks during a full-table
--- pass. Every step here is catalog-only or small; lock_timeout makes a lock it cannot get within 5 s
--- fail the migrate Job (which retries) instead of queueing in front of live reads, and the hot flow
--- tables are altered last so their locks are held only until the COMMIT.
---
--- This file re-runs on every helm upgrade, so every statement is guarded: ADD COLUMN / CREATE TABLE /
--- CREATE INDEX IF NOT EXISTS, and every data step changes nothing on an already-healed database. The
--- column added after this migration was first generated (VersionAppliedBy) is guarded by the column
--- itself, so a database that ran an earlier build of this block still gets it. TrafficPolicyRecords
--- DeleteOutcome / DeletedAt (BE-TRAFFIC-R7) are added by the 20261004150432 block below, never here.
--- ─────────────────────────────────────────────────────────────────────────────────────────────
 START TRANSACTION;
 SET LOCAL lock_timeout = '5s';
 
@@ -2393,23 +2180,6 @@ BEGIN
 END $EF$;
 COMMIT;
 
--- ─────────────────────────────────────────────────────────────────────────────────────────────
--- 20261004085645_AxeraV1330FlowVolumeKey (v13.3.0) - step B of two: FlowVolumeBuckets only (BE-DATA-R1)
---
--- OBS-016 FlowVolumeBuckets.Deduplicated; OBS-045 duplicate (entity, window, side) groups merged into
--- the lowest Id; then the UNIQUE IX_FlowVolumeBuckets_Key on (..., IsExternal) the volume flush upserts
--- into is built and the old non-unique (ClusterName, Namespace, Workload, WindowStart) index dropped.
--- Only FlowVolumeBuckets is locked: SHARE ROW EXCLUSIVE keeps a still-running old Radar from appending
--- a duplicate between the merge and the index (it waits; COMMIT releases it), and lock_timeout fails
--- the Job (which retries) instead of queueing behind a long read. The column and the unique index are
--- created in this one transaction, so a database never has one without the other.
---
--- The steps run as one guarded unit when the history row OR the unique key is missing. The second
--- half is the rollback case: before running v13.2 against this database the operator drops the key
--- and re-creates the old index (sql/rollback/v13.3.0-radar-rollback.sql, docs/release-notes/v13.3.0/
--- BE-DATA.md) and keeps the history rows; upgrading again then re-runs this block, merging the split
--- rows v13.2 wrote meanwhile before the key is rebuilt.
--- ─────────────────────────────────────────────────────────────────────────────────────────────
 START TRANSACTION;
 SET LOCAL lock_timeout = '5s';
 
@@ -2451,16 +2221,6 @@ BEGIN
 END $EF$;
 COMMIT;
 
--- ─────────────────────────────────────────────────────────────────────────────────────────────
--- 20261004150432_TrafficPolicyDeleteOutcome (v13.3.0 closure, BE-TRAFFIC-R7)
---
--- DDL: TrafficPolicyRecords.DeleteOutcome ("deleted" | "absent" | "untouched") and DeletedAt — what
--- the last delete of a Mesh › Traffic record did to the cluster, and when. The routing change feed
--- credits a removal to Axera only for "deleted". Nullable, no data step: a record deleted before
--- this column existed keeps NULL and is not credited.
---
--- This file re-runs on every helm upgrade, so every statement is guarded (ADD COLUMN IF NOT EXISTS).
--- ─────────────────────────────────────────────────────────────────────────────────────────────
 START TRANSACTION;
 
 DO $EF$
@@ -2486,19 +2246,6 @@ BEGIN
 END $EF$;
 COMMIT;
 
--- ─────────────────────────────────────────────────────────────────────────────────────────────
--- 20261010131015_IngressFlowLedger (north-south ingress lane)
---
--- DDL: three new tables for traffic ENTERING the cluster (FLP cluster_in_ingress → ingress-flows):
--- IngressFlowEntries (one upserted edge per observed tuple ClusterName, DstKind, DstNs, DstOwner,
--- DstPort, Proto, SrcKey, HopKind; source / entry / client-identity columns refresh on upsert),
--- IngressVolumeBuckets (hourly bytes / packets / flow records per destination, source key and hop)
--- and IngressNodeAccessCounters (daily node-access and kubelet-probe counts; no source address).
--- New tables only: nothing existing is altered and there is no data step.
---
--- This file re-runs on every helm upgrade, so every statement is guarded: CREATE TABLE / CREATE
--- [UNIQUE] INDEX IF NOT EXISTS.
--- ─────────────────────────────────────────────────────────────────────────────────────────────
 START TRANSACTION;
 
 DO $EF$
@@ -2652,21 +2399,6 @@ BEGIN
 END $EF$;
 COMMIT;
 
--- ─────────────────────────────────────────────────────────────────────────────────────────────
--- 20261010153902_IngressRouterLogsTrust (north-south ingress, L7: router access logs and trust)
---
--- DDL: one nullable column and six new tables. IngressFlowEntries gains CorroboratedAt (the end of the
--- newest router access-log bucket that corroborated a delivery edge; written by the corroboration job
--- only). IngressRequestBuckets (router requests per 5 minutes, per Route, backend pod, router node,
--- client and client identity) and IngressRequestDaily (its daily rollup, pod and router node dropped,
--- exact client keys kept); IngressTrustProfiles and IngressTrustProfileHistory (the operator half of
--- each IngressController's / Gateway's trust profile, every version kept); IngressAssertions (operator
--- statements: NotAProxy, IsWaf, IsLoadBalancerSnat, IsHealthChecker); IngressSourceSightings (the
--- new-external-source detector's memory). Nothing existing is rewritten and there is no data step.
---
--- This file re-runs on every helm upgrade, so every statement is guarded: ADD COLUMN IF NOT EXISTS,
--- CREATE TABLE / CREATE [UNIQUE] INDEX IF NOT EXISTS.
--- ─────────────────────────────────────────────────────────────────────────────────────────────
 START TRANSACTION;
 
 DO $EF$
@@ -2934,17 +2666,6 @@ BEGIN
 END $EF$;
 COMMIT;
 
--- ─────────────────────────────────────────────────────────────────────────────────────────────
--- 20261010170921_IngressRuleRecords (north-south ingress: inbound allow-list rules)
---
--- DDL: two new tables. IngressRuleRecords (one inbound allow-list rule per cluster and name: its
--- target, source ranges, ports, hosts, status and what was applied or exported) and IngressRuleVersions
--- (every version of a rule's intent, deleted with the rule). Nothing existing is rewritten and there is
--- no data step. The ingress gateway lane writes the existing IngressRequestBuckets and adds no schema.
---
--- This file re-runs on every helm upgrade, so every statement is guarded: CREATE TABLE / CREATE
--- [UNIQUE] INDEX IF NOT EXISTS.
--- ─────────────────────────────────────────────────────────────────────────────────────────────
 START TRANSACTION;
 
 DO $EF$
@@ -3017,19 +2738,6 @@ BEGIN
 END $EF$;
 COMMIT;
 
--- ─────────────────────────────────────────────────────────────────────────────────────────────
--- 20261010213810_IngressCapRegistryAndProbeIndexes (north-south ingress: cap bookkeeping, probe indexes)
---
--- DDL: one new table, IngressRequestExactClients (the exact client keys each Route or gateway route
--- holds, one row per route, pool and key: the per-route cap counted them over the 7-day
--- IngressRequestBuckets on every router-log POST), and two partial indexes on IngressFlowEntries:
--- IX_IngressFlowEntries_ExactPublic (the L4 public-source cap's per-destination count) and
--- IX_IngressFlowEntries_Cluster_Translated (health's translation probe). Data step: the table is
--- backfilled from the exact keys the buckets already hold; ON CONFLICT DO NOTHING makes a re-run a no-op.
---
--- This file re-runs on every helm upgrade, so every statement is guarded: CREATE TABLE / CREATE
--- [UNIQUE] INDEX IF NOT EXISTS, and the backfill skips keys already registered.
--- ─────────────────────────────────────────────────────────────────────────────────────────────
 START TRANSACTION;
 
 DO $EF$
@@ -3416,20 +3124,6 @@ BEGIN
 END $EF$;
 COMMIT;
 
--- ─────────────────────────────────────────────────────────────────────────────────────────────
--- 20261016100000_IngressEnablement (Settings › Integrations › Ingress & Load Balancers)
---
--- DDL: four new tables. IngressFrontProfiles (what stands in front of each IngressController or
--- Gateway: the front devices, their modes and their addresses by role; one row per entry point) and
--- IngressFrontProfileHistory (every version of it); IngressCollectorSettings (per cluster: the ingress
--- router-log ingest token, encrypted and indexed by its SHA-256 digest, and the optional fan-out of the
--- router lines to the customer's own syslog / SIEM); IngressSetupApplyRecords (every router
--- access-logging patch Axera applied to an IngressController or rolled back, with the spec.logging
--- before and after). Nothing existing is rewritten and there is no data step.
---
--- This file re-runs on every helm upgrade, so every statement is guarded: CREATE TABLE / CREATE
--- [UNIQUE] INDEX IF NOT EXISTS.
--- ─────────────────────────────────────────────────────────────────────────────────────────────
 START TRANSACTION;
 
 DO $EF$
@@ -3756,6 +3450,409 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261018193920_FlowEntriesFirstSeenAt') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
     VALUES ('20261018193920_FlowEntriesFirstSeenAt', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261023110620_PossibleDropEntriesUpdatedAtIndex') THEN
+    CREATE INDEX IF NOT EXISTS "IX_PossibleDropEntries_UpdatedAt" ON "PossibleDropEntries" ("UpdatedAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261023110620_PossibleDropEntriesUpdatedAtIndex') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261023110620_PossibleDropEntriesUpdatedAtIndex', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+SET LOCAL lock_timeout = '5s';
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "FlowVolumeBuckets" DROP CONSTRAINT IF EXISTS "PK_FlowVolumeBuckets";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "FlowVolumeBuckets" DROP COLUMN IF EXISTS "Id";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "FlowVolumeBuckets" ADD CONSTRAINT "IX_FlowVolumeBuckets_Key" PRIMARY KEY USING INDEX "IX_FlowVolumeBuckets_Key";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_RuntimeImageSightings_LastSeen";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_RunningWorkloadImages_LastSeen";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_ProcessExecEntries_UpdatedAt";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_PossibleDropEntries_UpdatedAt";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_MeshVerdictDaily_ForwardedAt_UpdatedAt";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_MeshFlowVerdicts_ClusterName_UpdatedAt";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_InterClusterFlowEntries_UpdatedAt";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_IngressSourceSightings_LastSeenAt";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_IngressFlowEntries_Cluster_UpdatedAt";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_IngressFlowEntries_UpdatedAt";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_FlowVerdictPairBuckets_Dst_Grain_Bucket";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_FlowEntries_UpdatedAt";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_ExternalFlowEntries_SrcClusterName_UpdatedAt";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_DnsFlowEntries_ClusterName_UpdatedAt";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    DROP INDEX IF EXISTS "IX_CniAclDropDaily_ClusterName_Day";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "RuntimeImageSightings" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "RunningWorkloadImages" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "ProcessExecEntries" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "PossibleDropEntries" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "MeshVerdictDaily" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "MeshFlowVerdicts" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "InterClusterFlowEntries" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "IngressVolumeBuckets" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "IngressSourceSightings" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "IngressNodeAccessCounters" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "IngressFlowEntries" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "FlowVolumeBuckets" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_insert_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.02');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "FlowEntries" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "ExternalFlowEntries" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "DnsQueryBuckets" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    ALTER TABLE "DnsFlowEntries" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    CREATE INDEX "IX_MeshVerdictDaily_Siem_Pending" ON "MeshVerdictDaily" ("Day") WHERE "ForwardedAt" IS NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    CREATE INDEX "IX_InterClusterFlowEntries_Src" ON "InterClusterFlowEntries" ("SrcClusterName", "SrcNs", "SrcOwner");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025115440_HotPathIndexesAndStorage') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261025115440_HotPathIndexesAndStorage', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+SET LOCAL lock_timeout = '5s';
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025145148_DnsLegacyAttributionCleanup') THEN
+    LOCK TABLE "DnsFlowEntries" IN SHARE ROW EXCLUSIVE MODE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025145148_DnsLegacyAttributionCleanup') THEN
+    DELETE FROM "DnsFlowEntries" WHERE "QueryName" = '' OR (("SrcNs" = 'openshift-dns' AND "SrcOwner" = 'dns-default') OR ("SrcNs" = 'kube-system' AND "SrcOwner" IN ('coredns', 'kube-dns', 'rke2-coredns-rke2-coredns')));
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025145148_DnsLegacyAttributionCleanup') THEN
+    LOCK TABLE "DnsQueryBuckets" IN SHARE ROW EXCLUSIVE MODE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025145148_DnsLegacyAttributionCleanup') THEN
+    DELETE FROM "DnsQueryBuckets" WHERE "QueryName" = '' OR (("SrcNs" = 'openshift-dns' AND "SrcOwner" = 'dns-default') OR ("SrcNs" = 'kube-system' AND "SrcOwner" IN ('coredns', 'kube-dns', 'rke2-coredns-rke2-coredns')));
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025145148_DnsLegacyAttributionCleanup') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261025145148_DnsLegacyAttributionCleanup', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261026070002_ProcessAssociationHealthWindows') THEN
+    CREATE TABLE "ProcessAssociationHealthWindows" (
+        "Id" bigint GENERATED BY DEFAULT AS IDENTITY,
+        "ClusterName" text NOT NULL,
+        "NodeName" text NOT NULL,
+        "WindowStart" timestamp with time zone NOT NULL,
+        "RadarCounts" jsonb NOT NULL,
+        "ShadowCounts" jsonb NOT NULL,
+        "ShipperCounts" jsonb NOT NULL,
+        "Layout" jsonb NOT NULL,
+        "SelfCheckChecked" bigint NOT NULL,
+        "SelfCheckAgree" bigint NOT NULL,
+        "PodCheckAgree" bigint NOT NULL,
+        "PodCheckDisagree" bigint NOT NULL,
+        "MultiChildContainerCgroups" bigint NOT NULL,
+        "Heartbeats" integer NOT NULL,
+        "LastHeartbeatAt" timestamp with time zone,
+        "FirstHeartbeatAt" timestamp with time zone,
+        "ShipperMode" character varying(32),
+        "RadarMode" character varying(32),
+        "CriState" character varying(32),
+        "SensorVersion" character varying(256),
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_ProcessAssociationHealthWindows" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261026070002_ProcessAssociationHealthWindows') THEN
+    CREATE INDEX "IX_ProcessAssociationHealthWindows_Cluster_Window" ON "ProcessAssociationHealthWindows" ("ClusterName", "WindowStart");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261026070002_ProcessAssociationHealthWindows') THEN
+    CREATE UNIQUE INDEX "IX_ProcessAssociationHealthWindows_Key" ON "ProcessAssociationHealthWindows" ("ClusterName", "NodeName", "WindowStart");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261026070002_ProcessAssociationHealthWindows') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261026070002_ProcessAssociationHealthWindows', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+SET LOCAL lock_timeout = '5s';
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261111063250_KnownDestinationCursorIndexes') THEN
+    CREATE INDEX "IX_ProcessFlowEntries_FirstSeenUtc" ON "ProcessFlowEntries" ("FirstSeenUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261111063250_KnownDestinationCursorIndexes') THEN
+    CREATE INDEX "IX_ProcessExecEntries_FirstSeenUtc" ON "ProcessExecEntries" ("FirstSeenUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261111063250_KnownDestinationCursorIndexes') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261111063250_KnownDestinationCursorIndexes', '10.0.12');
     END IF;
 END $EF$;
 COMMIT;

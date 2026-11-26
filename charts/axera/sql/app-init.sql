@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
+﻿CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
     "MigrationId" character varying(150) NOT NULL,
     "ProductVersion" character varying(32) NOT NULL,
     CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY ("MigrationId")
@@ -1414,7 +1414,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('e838e308-8394-4d56-960a-2dfa4c988c49', '00000001-0000-0000-0000-000000000001', 'NetworkPolicy', 'Read');
+    VALUES ('016b3c86-a135-45c1-8353-a519e89aeeec', '00000001-0000-0000-0000-000000000001', 'NetworkPolicy', 'Read');
     END IF;
 END $EF$;
 
@@ -1422,7 +1422,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('09719ffd-6fa0-456e-8a9d-b6a58750fd40', '00000001-0000-0000-0000-000000000001', 'NetworkPolicy', 'Write');
+    VALUES ('7fac4080-89c3-4331-9e01-9bb1e6de5188', '00000001-0000-0000-0000-000000000001', 'NetworkPolicy', 'Write');
     END IF;
 END $EF$;
 
@@ -1430,7 +1430,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('ee148e18-e261-4850-beab-183bf85628c9', '00000001-0000-0000-0000-000000000001', 'NetworkPolicy', 'Delete');
+    VALUES ('329db817-03bc-4231-b229-bd941d9c8014', '00000001-0000-0000-0000-000000000001', 'NetworkPolicy', 'Delete');
     END IF;
 END $EF$;
 
@@ -1438,7 +1438,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('e46019fe-3185-4937-bdf4-c2981c5b24da', '00000001-0000-0000-0000-000000000001', 'GlobalWhitelistPolicy', 'Read');
+    VALUES ('9ebfb6e1-e465-40dd-a5c8-49cdb76c8a9e', '00000001-0000-0000-0000-000000000001', 'GlobalWhitelistPolicy', 'Read');
     END IF;
 END $EF$;
 
@@ -1446,7 +1446,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('1fb27bde-870f-4cef-b611-5629306c8088', '00000001-0000-0000-0000-000000000001', 'GlobalWhitelistPolicy', 'Write');
+    VALUES ('c13a753e-3fdb-4e37-854e-4cbdd7f9c488', '00000001-0000-0000-0000-000000000001', 'GlobalWhitelistPolicy', 'Write');
     END IF;
 END $EF$;
 
@@ -1454,7 +1454,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('1fa94b0b-2d12-4c24-97b8-5540c0451a67', '00000001-0000-0000-0000-000000000001', 'GlobalWhitelistPolicy', 'Delete');
+    VALUES ('b8530494-674b-40e0-91d2-ea753732ea89', '00000001-0000-0000-0000-000000000001', 'GlobalWhitelistPolicy', 'Delete');
     END IF;
 END $EF$;
 
@@ -1462,7 +1462,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('f2d0c72a-285c-49cf-8782-e6bf89783e66', '00000001-0000-0000-0000-000000000001', 'GitProviderSettings', 'Manage');
+    VALUES ('e534ba01-1699-43f9-9856-9c3248e80d1e', '00000001-0000-0000-0000-000000000001', 'GitProviderSettings', 'Manage');
     END IF;
 END $EF$;
 
@@ -1470,7 +1470,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('d67ece09-ee31-4991-b875-4d25ae6f48dd', '00000001-0000-0000-0000-000000000001', 'TicketingProviderSettings', 'Manage');
+    VALUES ('1d01eda6-14a9-410b-9be3-28d131e77d97', '00000001-0000-0000-0000-000000000001', 'TicketingProviderSettings', 'Manage');
     END IF;
 END $EF$;
 
@@ -1478,7 +1478,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('b4b894ab-e9b7-4fd9-ae52-be1363ed1e3d', '00000001-0000-0000-0000-000000000001', 'LdapConnection', 'Manage');
+    VALUES ('47815d7b-07c7-4186-b81b-94991eae7c97', '00000001-0000-0000-0000-000000000001', 'LdapConnection', 'Manage');
     END IF;
 END $EF$;
 
@@ -1486,7 +1486,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('7c122bdb-7dd6-4eeb-aa1c-0e73e57c3d79', '00000001-0000-0000-0000-000000000001', 'OpenShiftIntegration', 'Manage');
+    VALUES ('3e527792-dc6a-46e5-8d74-9937986be83a', '00000001-0000-0000-0000-000000000001', 'OpenShiftIntegration', 'Manage');
     END IF;
 END $EF$;
 
@@ -1494,7 +1494,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('d9e2d0c8-072d-46c4-9f34-dbc7963998fe', '00000001-0000-0000-0000-000000000001', 'License', 'Read');
+    VALUES ('c824a8f8-8ffb-4917-856f-fbadb22ca86d', '00000001-0000-0000-0000-000000000001', 'License', 'Read');
     END IF;
 END $EF$;
 
@@ -1502,7 +1502,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('9ce2d2d2-6317-48e9-81c2-5fd5e915a1ac', '00000001-0000-0000-0000-000000000001', 'License', 'Write');
+    VALUES ('5274fcf4-c918-4991-aec6-e6107ff2d2bc', '00000001-0000-0000-0000-000000000001', 'License', 'Write');
     END IF;
 END $EF$;
 
@@ -1510,7 +1510,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('9dec98e5-8f4a-4535-b55c-0d830bad4c06', '00000001-0000-0000-0000-000000000001', 'SetupThirdParty', 'Read');
+    VALUES ('2fe60428-cbca-4585-86f6-338e52d85e18', '00000001-0000-0000-0000-000000000001', 'SetupThirdParty', 'Read');
     END IF;
 END $EF$;
 
@@ -1518,7 +1518,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('4380de93-bc31-4918-acf6-e11636b522a4', '00000001-0000-0000-0000-000000000001', 'SetupThirdParty', 'Write');
+    VALUES ('5529d148-9985-4e37-9193-cba19a0164df', '00000001-0000-0000-0000-000000000001', 'SetupThirdParty', 'Write');
     END IF;
 END $EF$;
 
@@ -1526,7 +1526,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('8912a774-061b-4c24-9229-0f0b632b7b8b', '00000001-0000-0000-0000-000000000001', 'SetupThirdParty', 'Delete');
+    VALUES ('6ae01f10-cfb3-4386-a6ab-4669d208c732', '00000001-0000-0000-0000-000000000001', 'SetupThirdParty', 'Delete');
     END IF;
 END $EF$;
 
@@ -1534,7 +1534,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('6e302fb0-b755-4fdd-8cec-af42ad0f0638', '00000001-0000-0000-0000-000000000001', 'UserManagement', 'Manage');
+    VALUES ('5f7bf753-20e4-4fd6-a20c-2b9fa467dfc8', '00000001-0000-0000-0000-000000000001', 'UserManagement', 'Manage');
     END IF;
 END $EF$;
 
@@ -1542,7 +1542,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('b7f1be25-4c8d-4c98-ac26-17955468b139', '00000001-0000-0000-0000-000000000001', 'UserSettings', 'Read');
+    VALUES ('0ed90868-1de5-4927-9375-d3395740bece', '00000001-0000-0000-0000-000000000001', 'UserSettings', 'Read');
     END IF;
 END $EF$;
 
@@ -1550,7 +1550,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('cffbc40d-ae2a-498d-b471-c8de27f3ee53', '00000001-0000-0000-0000-000000000001', 'UserSettings', 'Write');
+    VALUES ('e8fbbc3c-c633-48de-8397-1518058b9497', '00000001-0000-0000-0000-000000000001', 'UserSettings', 'Write');
     END IF;
 END $EF$;
 
@@ -1558,7 +1558,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('301424cb-b0e6-44d8-a103-32c0572effeb', '00000001-0000-0000-0000-000000000001', 'KubernetesPush', 'Write');
+    VALUES ('cdad2289-0371-4c32-9e5d-a93ad14e5214', '00000001-0000-0000-0000-000000000001', 'KubernetesPush', 'Write');
     END IF;
 END $EF$;
 
@@ -1566,7 +1566,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('b4307ccd-15f0-44b9-a618-3be0463277e9', '00000001-0000-0000-0000-000000000001', 'NetworkPolicyFlow', 'Write');
+    VALUES ('6f05df36-1c80-4166-8906-1506f76d33e1', '00000001-0000-0000-0000-000000000001', 'NetworkPolicyFlow', 'Write');
     END IF;
 END $EF$;
 
@@ -1574,7 +1574,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('e35c7b2c-93df-4ac8-8992-ca65a8659cbb', '00000001-0000-0000-0000-000000000001', 'Jira', 'Read');
+    VALUES ('4f863180-df2e-46d9-97ff-fc092020492e', '00000001-0000-0000-0000-000000000001', 'Jira', 'Read');
     END IF;
 END $EF$;
 
@@ -1582,47 +1582,16 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('851f80f3-eea2-4060-8779-2df630a8c13c', '00000001-0000-0000-0000-000000000001', 'Jira', 'Write');
+    VALUES ('34011009-8840-4da7-b6f4-4b24d440696e', '00000001-0000-0000-0000-000000000001', 'Jira', 'Write');
     END IF;
 END $EF$;
 
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
-    INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('6aa270a3-ec3a-499b-a27e-c650c92a6dd9', '00000001-0000-0000-0000-000000000001', 'Proxy', 'Read');
-    END IF;
-END $EF$;
-
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
-    INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('437e7bf9-cec6-45d1-99c3-88b5149513c5', '00000001-0000-0000-0000-000000000001', 'RadarFlow', 'Read');
-    END IF;
-END $EF$;
-
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
-    INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('47e77a0e-a55c-4a0c-a7cb-dff793be8ce9', '00000001-0000-0000-0000-000000000001', 'RadarCollection', 'Read');
-    END IF;
-END $EF$;
-
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
-    INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('11339854-fba4-4834-ba81-23b28d28745d', '00000001-0000-0000-0000-000000000001', 'RadarCollection', 'Write');
-    END IF;
-END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('4936a139-0d55-4816-84d7-e508df09f75d', '00000001-0000-0000-0000-000000000001', 'RadarCollection', 'Delete');
+    VALUES ('46e0b147-c03d-4f88-94aa-a1ca63fc97b9', '00000001-0000-0000-0000-000000000001', 'RadarFlow', 'Read');
     END IF;
 END $EF$;
 
@@ -1630,7 +1599,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('46d22803-0a04-4d72-bebf-5dbfa63ed03c', '00000001-0000-0000-0000-000000000001', 'AllowDropMonitor', 'Read');
+    VALUES ('9692a78e-e13c-4420-ade7-f3ece7b39c90', '00000001-0000-0000-0000-000000000001', 'RadarCollection', 'Read');
     END IF;
 END $EF$;
 
@@ -1638,7 +1607,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('f80f3196-1c5e-405a-82bd-431757d297a2', '00000001-0000-0000-0000-000000000001', 'Settings', 'Read');
+    VALUES ('87ff4332-3479-430a-9e32-1234d490c6c5', '00000001-0000-0000-0000-000000000001', 'RadarCollection', 'Write');
     END IF;
 END $EF$;
 
@@ -1646,7 +1615,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('26f86a09-1c00-4e0c-8322-ef600f559c2a', '00000001-0000-0000-0000-000000000001', 'Settings', 'Write');
+    VALUES ('73b01b94-6052-4225-9fba-eb961844eddf', '00000001-0000-0000-0000-000000000001', 'RadarCollection', 'Delete');
     END IF;
 END $EF$;
 
@@ -1654,7 +1623,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('2151ccc9-a604-4856-a5be-23d25f68614c', '00000001-0000-0000-0000-000000000001', 'WatcherSettings', 'Read');
+    VALUES ('f9c8e287-2420-4086-8349-68698bc7a1b9', '00000001-0000-0000-0000-000000000001', 'AllowDropMonitor', 'Read');
     END IF;
 END $EF$;
 
@@ -1662,7 +1631,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('80e8e540-54b0-46e5-bfa0-b10554cc6642', '00000001-0000-0000-0000-000000000001', 'WatcherSettings', 'Write');
+    VALUES ('7133f32d-f674-4933-99ef-0657282782f6', '00000001-0000-0000-0000-000000000001', 'Settings', 'Read');
     END IF;
 END $EF$;
 
@@ -1670,7 +1639,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('1405ccd3-8b70-41ca-bef6-9d652733e602', '00000001-0000-0000-0000-000000000001', 'Analytics', 'Read');
+    VALUES ('6f8968a2-ccad-40cc-be49-2f58f9597c97', '00000001-0000-0000-0000-000000000001', 'Settings', 'Write');
     END IF;
 END $EF$;
 
@@ -1678,7 +1647,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('5c2b2a58-6301-42a3-957f-76b738024e4b', '00000001-0000-0000-0000-000000000001', 'Analytics', 'Write');
+    VALUES ('65efd718-91be-4bf2-9b7e-13f1f1b67f0c', '00000001-0000-0000-0000-000000000001', 'WatcherSettings', 'Read');
     END IF;
 END $EF$;
 
@@ -1686,7 +1655,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('a16b6957-0196-4663-a743-2fcda4511b8e', '00000001-0000-0000-0000-000000000001', 'Analytics', 'Delete');
+    VALUES ('58247341-8919-447b-b119-65b78461ce16', '00000001-0000-0000-0000-000000000001', 'WatcherSettings', 'Write');
     END IF;
 END $EF$;
 
@@ -1694,7 +1663,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('d5caed37-a22b-4e23-806e-82312d7b7347', '00000002-0000-0000-0000-000000000002', 'NetworkPolicy', 'Read');
+    VALUES ('aa45cd9f-a9c5-4cf7-863e-5d6d2ba8989b', '00000001-0000-0000-0000-000000000001', 'Analytics', 'Read');
     END IF;
 END $EF$;
 
@@ -1702,7 +1671,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('c5008c00-1473-4e66-abff-685436c4ad26', '00000002-0000-0000-0000-000000000002', 'NetworkPolicy', 'Write');
+    VALUES ('bb8ca09a-beb7-441a-a9ac-7282bc437a3c', '00000001-0000-0000-0000-000000000001', 'Analytics', 'Write');
     END IF;
 END $EF$;
 
@@ -1710,7 +1679,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('1697d4fb-6dca-4802-b788-17fac35a970b', '00000002-0000-0000-0000-000000000002', 'NetworkPolicy', 'Delete');
+    VALUES ('cdd46363-e1df-4ce3-a945-532fa2c5423c', '00000001-0000-0000-0000-000000000001', 'Analytics', 'Delete');
     END IF;
 END $EF$;
 
@@ -1718,7 +1687,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('aeb58329-a633-4e75-a585-be9054b00989', '00000002-0000-0000-0000-000000000002', 'GlobalWhitelistPolicy', 'Read');
+    VALUES ('c2228c22-a3b0-48ef-b1b1-3e28147b53bd', '00000002-0000-0000-0000-000000000002', 'NetworkPolicy', 'Read');
     END IF;
 END $EF$;
 
@@ -1726,7 +1695,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('74cac46f-88e8-4fa9-af55-084dff64793f', '00000002-0000-0000-0000-000000000002', 'GlobalWhitelistPolicy', 'Write');
+    VALUES ('628245d2-01db-4e21-8b0a-ef193ae63e9d', '00000002-0000-0000-0000-000000000002', 'NetworkPolicy', 'Write');
     END IF;
 END $EF$;
 
@@ -1734,7 +1703,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('c3b3f83e-72d6-48c5-99c8-be4163e761d9', '00000002-0000-0000-0000-000000000002', 'GlobalWhitelistPolicy', 'Delete');
+    VALUES ('1e127d21-509b-4f1b-bf30-ccb92b560a2c', '00000002-0000-0000-0000-000000000002', 'NetworkPolicy', 'Delete');
     END IF;
 END $EF$;
 
@@ -1742,7 +1711,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('daa941e3-374b-40c0-9ef7-1c51a9b4887d', '00000002-0000-0000-0000-000000000002', 'GitProviderSettings', 'Manage');
+    VALUES ('c92633d3-8585-49fa-b340-d65d8d73d731', '00000002-0000-0000-0000-000000000002', 'GlobalWhitelistPolicy', 'Read');
     END IF;
 END $EF$;
 
@@ -1750,7 +1719,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('a1f9030c-96c6-4780-853e-0ae946474c68', '00000002-0000-0000-0000-000000000002', 'TicketingProviderSettings', 'Manage');
+    VALUES ('0faf6930-d579-44fb-84c7-ff397d81c8e4', '00000002-0000-0000-0000-000000000002', 'GlobalWhitelistPolicy', 'Write');
     END IF;
 END $EF$;
 
@@ -1758,7 +1727,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('25fc12ba-ca3d-43e4-9c7d-ab4637271a63', '00000002-0000-0000-0000-000000000002', 'SetupThirdParty', 'Read');
+    VALUES ('cd9c8633-2231-44f1-8f52-ae1dfb684cfd', '00000002-0000-0000-0000-000000000002', 'GlobalWhitelistPolicy', 'Delete');
     END IF;
 END $EF$;
 
@@ -1766,7 +1735,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('a23d88ac-c0d3-4657-bcf7-56ad91182751', '00000002-0000-0000-0000-000000000002', 'UserSettings', 'Read');
+    VALUES ('9f6020b7-577f-4218-a953-ef520de27e7d', '00000002-0000-0000-0000-000000000002', 'GitProviderSettings', 'Manage');
     END IF;
 END $EF$;
 
@@ -1774,7 +1743,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('b5d7c23b-29df-438f-977a-0a8ed0766c33', '00000002-0000-0000-0000-000000000002', 'UserSettings', 'Write');
+    VALUES ('39ee0ca6-3eb1-4101-92f7-1d1da64aa601', '00000002-0000-0000-0000-000000000002', 'TicketingProviderSettings', 'Manage');
     END IF;
 END $EF$;
 
@@ -1782,7 +1751,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('17afab16-649f-48d0-a88e-51120df79f21', '00000002-0000-0000-0000-000000000002', 'KubernetesPush', 'Write');
+    VALUES ('40f44bac-c116-4f90-98db-1566a3e31024', '00000002-0000-0000-0000-000000000002', 'SetupThirdParty', 'Read');
     END IF;
 END $EF$;
 
@@ -1790,7 +1759,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('7f89c03a-e9f9-49c9-a7d9-c2028a95f0d2', '00000002-0000-0000-0000-000000000002', 'NetworkPolicyFlow', 'Write');
+    VALUES ('5bcd2e45-1a8e-4a4b-aee2-cd5cad733f4f', '00000002-0000-0000-0000-000000000002', 'UserSettings', 'Read');
     END IF;
 END $EF$;
 
@@ -1798,7 +1767,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('ceda077e-bd69-4c37-b1d7-ce34f6e2b1ae', '00000002-0000-0000-0000-000000000002', 'Jira', 'Read');
+    VALUES ('361cdd70-16a7-4ead-9d0f-909184e10547', '00000002-0000-0000-0000-000000000002', 'UserSettings', 'Write');
     END IF;
 END $EF$;
 
@@ -1806,7 +1775,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('7de03c47-a092-4614-be6b-356045483895', '00000002-0000-0000-0000-000000000002', 'Jira', 'Write');
+    VALUES ('be58719d-a9f6-40c8-a31a-3b36485e15c4', '00000002-0000-0000-0000-000000000002', 'KubernetesPush', 'Write');
     END IF;
 END $EF$;
 
@@ -1814,7 +1783,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('98823c5e-b692-41d6-8f39-b6b4099ea35b', '00000002-0000-0000-0000-000000000002', 'Proxy', 'Read');
+    VALUES ('4d40141b-57e6-4b5f-ba76-e0747ee1a516', '00000002-0000-0000-0000-000000000002', 'NetworkPolicyFlow', 'Write');
     END IF;
 END $EF$;
 
@@ -1822,7 +1791,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('935f6444-f100-42ef-92ca-5e1a63fbb6b7', '00000002-0000-0000-0000-000000000002', 'RadarFlow', 'Read');
+    VALUES ('2b47a654-d69e-44e9-8297-a5d42cacb6aa', '00000002-0000-0000-0000-000000000002', 'Jira', 'Read');
     END IF;
 END $EF$;
 
@@ -1830,7 +1799,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('0fb10000-8a72-47c4-9fd6-809650aca2d3', '00000002-0000-0000-0000-000000000002', 'RadarCollection', 'Read');
+    VALUES ('2c15933e-9a02-44ba-9cc0-dbfd49d19ba2', '00000002-0000-0000-0000-000000000002', 'Jira', 'Write');
     END IF;
 END $EF$;
 
@@ -1838,7 +1807,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('3d67e580-a94a-4a59-bd12-6fb8f5fe7930', '00000002-0000-0000-0000-000000000002', 'RadarCollection', 'Write');
+    VALUES ('6a7ffdce-55cc-4293-bafb-c33046638066', '00000002-0000-0000-0000-000000000002', 'RadarFlow', 'Read');
     END IF;
 END $EF$;
 
@@ -1846,7 +1815,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('990b091e-bb84-45dc-82c6-057915c0a247', '00000002-0000-0000-0000-000000000002', 'RadarCollection', 'Delete');
+    VALUES ('e271d855-5170-410e-a346-4f40a87b5b1b', '00000002-0000-0000-0000-000000000002', 'RadarCollection', 'Read');
     END IF;
 END $EF$;
 
@@ -1854,7 +1823,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('90bd6d86-ada2-4a47-8dc7-7e2344c9bca6', '00000002-0000-0000-0000-000000000002', 'AllowDropMonitor', 'Read');
+    VALUES ('5bcdb435-61d0-4c92-ade5-0e328e4c2a4e', '00000002-0000-0000-0000-000000000002', 'RadarCollection', 'Write');
     END IF;
 END $EF$;
 
@@ -1862,7 +1831,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('43d54756-9ca4-4815-a573-b73188bb546b', '00000002-0000-0000-0000-000000000002', 'Settings', 'Read');
+    VALUES ('f0bb8063-454e-47e1-99da-936521fcd9b0', '00000002-0000-0000-0000-000000000002', 'RadarCollection', 'Delete');
     END IF;
 END $EF$;
 
@@ -1870,7 +1839,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('b3b0f03c-5e2c-49e5-970b-a80584af7e59', '00000002-0000-0000-0000-000000000002', 'WatcherSettings', 'Read');
+    VALUES ('f86f66dd-0054-435a-a587-13868c7828de', '00000002-0000-0000-0000-000000000002', 'AllowDropMonitor', 'Read');
     END IF;
 END $EF$;
 
@@ -1878,7 +1847,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('12d1a24c-5578-4ab5-91d7-56ad8fffc80a', '00000002-0000-0000-0000-000000000002', 'Analytics', 'Read');
+    VALUES ('5c5f990f-c4dc-48d6-9ccb-922e7b5b92cd', '00000002-0000-0000-0000-000000000002', 'Settings', 'Read');
     END IF;
 END $EF$;
 
@@ -1886,7 +1855,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('f2684e5f-3b0a-48a0-87f1-0afeb74367b9', '00000002-0000-0000-0000-000000000002', 'Analytics', 'Write');
+    VALUES ('240619a5-949b-4222-96b0-e5c0a3911b89', '00000002-0000-0000-0000-000000000002', 'WatcherSettings', 'Read');
     END IF;
 END $EF$;
 
@@ -1894,7 +1863,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('43858364-d263-4b0a-9688-e46068edd41f', '00000002-0000-0000-0000-000000000002', 'Analytics', 'Delete');
+    VALUES ('d59d776f-57cb-42e2-908a-f4b3f609fb5b', '00000002-0000-0000-0000-000000000002', 'Analytics', 'Read');
     END IF;
 END $EF$;
 
@@ -1902,7 +1871,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('59d30269-3392-419d-8ae8-a5642bf993cc', '00000003-0000-0000-0000-000000000003', 'SetupThirdParty', 'Read');
+    VALUES ('e9679c26-8d5d-42b8-9a73-87bf1319714c', '00000002-0000-0000-0000-000000000002', 'Analytics', 'Write');
     END IF;
 END $EF$;
 
@@ -1910,7 +1879,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('f2473e3a-1893-45d9-8bf7-476606afadf3', '00000003-0000-0000-0000-000000000003', 'UserSettings', 'Read');
+    VALUES ('276be16c-c942-47de-bb66-97e5dfe26e3e', '00000002-0000-0000-0000-000000000002', 'Analytics', 'Delete');
     END IF;
 END $EF$;
 
@@ -1918,7 +1887,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('01999dee-e7fd-4a3a-b03d-bf31277c7e98', '00000003-0000-0000-0000-000000000003', 'UserSettings', 'Write');
+    VALUES ('6a008fa4-8d19-4934-a5de-71afcd6a5444', '00000003-0000-0000-0000-000000000003', 'SetupThirdParty', 'Read');
     END IF;
 END $EF$;
 
@@ -1926,7 +1895,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('163e729c-71a8-401f-9d54-a602f9d844ab', '00000003-0000-0000-0000-000000000003', 'Jira', 'Read');
+    VALUES ('f23c5679-47f3-4c39-bb3a-442de596f764', '00000003-0000-0000-0000-000000000003', 'UserSettings', 'Read');
     END IF;
 END $EF$;
 
@@ -1934,7 +1903,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('ca7dab5b-4809-4de7-82de-cf043f13f994', '00000003-0000-0000-0000-000000000003', 'Proxy', 'Read');
+    VALUES ('47c53030-f807-4b0a-b73c-5f4f73f5a19a', '00000003-0000-0000-0000-000000000003', 'UserSettings', 'Write');
     END IF;
 END $EF$;
 
@@ -1942,7 +1911,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('89915200-803d-4251-8d32-e6297df8280f', '00000003-0000-0000-0000-000000000003', 'RadarFlow', 'Read');
+    VALUES ('a45a33be-90c1-4c0a-a29a-ffee4cb3d2a1', '00000003-0000-0000-0000-000000000003', 'Jira', 'Read');
     END IF;
 END $EF$;
 
@@ -1950,7 +1919,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('732879e2-44d6-4a6e-b21d-4b120fb8136c', '00000003-0000-0000-0000-000000000003', 'RadarCollection', 'Read');
+    VALUES ('6f1506ef-5b34-4999-87e2-401369a54235', '00000003-0000-0000-0000-000000000003', 'RadarFlow', 'Read');
     END IF;
 END $EF$;
 
@@ -1958,7 +1927,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('3d984618-2e51-407b-bc94-069ca8e5c053', '00000003-0000-0000-0000-000000000003', 'AllowDropMonitor', 'Read');
+    VALUES ('ff93dd0a-370c-41f2-9a20-4a834a0afe4d', '00000003-0000-0000-0000-000000000003', 'RadarCollection', 'Read');
     END IF;
 END $EF$;
 
@@ -1966,7 +1935,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('08b10e9e-eb8e-491e-ad9b-28c0d3f5bcd8', '00000003-0000-0000-0000-000000000003', 'WatcherSettings', 'Read');
+    VALUES ('7808203e-f73d-46b5-9009-8767ae459893', '00000003-0000-0000-0000-000000000003', 'AllowDropMonitor', 'Read');
     END IF;
 END $EF$;
 
@@ -1974,7 +1943,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('692ab50b-b3aa-4d2d-b8b1-180db96bf0d6', '00000003-0000-0000-0000-000000000003', 'Analytics', 'Read');
+    VALUES ('95c8baf8-e133-497c-afeb-f96e6f555b67', '00000003-0000-0000-0000-000000000003', 'WatcherSettings', 'Read');
     END IF;
 END $EF$;
 
@@ -1982,7 +1951,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('46aa26d3-ab44-4b59-b18d-0cb164263465', '00000004-0000-0000-0000-000000000004', 'SetupThirdParty', 'Read');
+    VALUES ('9f8ca178-29a1-46bc-8221-f29764f2edc6', '00000003-0000-0000-0000-000000000003', 'Analytics', 'Read');
     END IF;
 END $EF$;
 
@@ -1990,7 +1959,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('c1d2ec30-4b3d-4652-8ac7-1303d7a7df45', '00000004-0000-0000-0000-000000000004', 'UserSettings', 'Read');
+    VALUES ('0c7db47b-c924-4632-b43b-ade91e05258c', '00000004-0000-0000-0000-000000000004', 'SetupThirdParty', 'Read');
     END IF;
 END $EF$;
 
@@ -1998,7 +1967,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('e0406ee8-0c63-4c69-9fb5-f7b504653f4c', '00000004-0000-0000-0000-000000000004', 'UserSettings', 'Write');
+    VALUES ('11c16ef3-c7a2-48ff-bb14-36fe814d2cb8', '00000004-0000-0000-0000-000000000004', 'UserSettings', 'Read');
     END IF;
 END $EF$;
 
@@ -2006,7 +1975,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('3cda7f71-907a-49f5-8340-2e6b8000d56d', '00000004-0000-0000-0000-000000000004', 'Proxy', 'Read');
+    VALUES ('ec9a5bab-ee01-4005-a095-78db910bf0aa', '00000004-0000-0000-0000-000000000004', 'UserSettings', 'Write');
     END IF;
 END $EF$;
 
@@ -2014,7 +1983,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('f56bd7a0-757c-4461-824c-176dd459a91b', '00000004-0000-0000-0000-000000000004', 'RadarFlow', 'Read');
+    VALUES ('3f52f17e-a5f7-4c28-9ac6-54f88cede8a9', '00000004-0000-0000-0000-000000000004', 'RadarFlow', 'Read');
     END IF;
 END $EF$;
 
@@ -2022,7 +1991,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('2813dce4-e671-4366-9c00-e4a2f3affc55', '00000004-0000-0000-0000-000000000004', 'RadarCollection', 'Read');
+    VALUES ('84d56412-d9f9-4be8-85e6-6d6522e7f960', '00000004-0000-0000-0000-000000000004', 'RadarCollection', 'Read');
     END IF;
 END $EF$;
 
@@ -2030,7 +1999,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('0b1f63fb-9441-4eaf-b7ee-02e6fb905293', '00000004-0000-0000-0000-000000000004', 'AllowDropMonitor', 'Read');
+    VALUES ('4826e0ea-cec0-46aa-b548-63d1f8da335b', '00000004-0000-0000-0000-000000000004', 'AllowDropMonitor', 'Read');
     END IF;
 END $EF$;
 
@@ -2038,7 +2007,7 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260515000000_CustomRoleBuilder') THEN
     INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
-    VALUES ('3cf6c17d-a4bc-4650-b726-feb5fc6d03e9', '00000004-0000-0000-0000-000000000004', 'WatcherSettings', 'Read');
+    VALUES ('4c10e86e-cfbe-4127-aefa-afb0ef2a0854', '00000004-0000-0000-0000-000000000004', 'WatcherSettings', 'Read');
     END IF;
 END $EF$;
 
@@ -3354,7 +3323,6 @@ BEGIN
         "UpdatedBy" character varying(256),
         CONSTRAINT "PK_SiemDestinations" PRIMARY KEY ("Id")
     );
-    -- Self-heal for a DB that already created SiemDestinations before CaCert existed.
     ALTER TABLE "SiemDestinations" ADD COLUMN IF NOT EXISTS "CaCert" text;
     CREATE UNIQUE INDEX IF NOT EXISTS "IX_SiemDestinations_Name" ON "SiemDestinations" ("Name");
     CREATE UNIQUE INDEX IF NOT EXISTS "IX_SiemDestinations_IsDefault" ON "SiemDestinations" ("IsDefault") WHERE "IsDefault" = true;
@@ -3363,8 +3331,6 @@ BEGIN
     ALTER TABLE "SiemSettings" ADD COLUMN IF NOT EXISTS "PolicyMonitoringDestinationId" uuid;
     ALTER TABLE "SiemSettings" ADD COLUMN IF NOT EXISTS "IncidentsDestinationId" uuid;
 
-    -- Back-compat: migrate the legacy single destination into a "Default" destination
-    -- and point every stream at it. Guarded on data so it's a no-op once applied.
     INSERT INTO "SiemDestinations"
         ("Id","Name","Enabled","Protocol","EndpointUrl","Token","Index",
          "SyslogHost","SyslogPort","AppName","AllowInsecureTls","IsDefault","CreatedAt","UpdatedAt","UpdatedBy")
@@ -7063,6 +7029,7 @@ BEGIN
 END $EF$;
 COMMIT;
 
+
 START TRANSACTION;
 
 DO $EF$
@@ -7112,161 +7079,161 @@ START TRANSACTION;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "SetupThirdParties" ADD "ExcessPrivileges" text[];
+    ALTER TABLE "SetupThirdParties" ADD COLUMN IF NOT EXISTS "ExcessPrivileges" text[];
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "SetupThirdParties" ADD "LastPrivilegeCheckAt" timestamp with time zone;
+    ALTER TABLE "SetupThirdParties" ADD COLUMN IF NOT EXISTS "LastPrivilegeCheckAt" timestamp with time zone;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "SetupThirdParties" ADD "LastPrivilegeCheckError" text;
+    ALTER TABLE "SetupThirdParties" ADD COLUMN IF NOT EXISTS "LastPrivilegeCheckError" text;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "ScanRepositories" ADD "CredentialOwnerUserId" text;
+    ALTER TABLE "ScanRepositories" ADD COLUMN IF NOT EXISTS "CredentialOwnerUserId" text;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "PolicyHitDaily" ADD "AclCount" bigint NOT NULL DEFAULT 0;
+    ALTER TABLE "PolicyHitDaily" ADD COLUMN IF NOT EXISTS "AclCount" bigint NOT NULL DEFAULT 0;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "PolicyHitDaily" ADD "FlowCount" bigint NOT NULL DEFAULT 0;
+    ALTER TABLE "PolicyHitDaily" ADD COLUMN IF NOT EXISTS "FlowCount" bigint NOT NULL DEFAULT 0;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "OldNetworkPolicyRecords" ADD "SavedBy" character varying(256) NOT NULL DEFAULT '';
+    ALTER TABLE "OldNetworkPolicyRecords" ADD COLUMN IF NOT EXISTS "SavedBy" character varying(256) NOT NULL DEFAULT '';
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "NetworkPolicyRecords" ADD "AclHitCount" bigint NOT NULL DEFAULT 0;
+    ALTER TABLE "NetworkPolicyRecords" ADD COLUMN IF NOT EXISTS "AclHitCount" bigint NOT NULL DEFAULT 0;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "NetworkPolicyRecords" ADD "DeployedSpecHash" text;
+    ALTER TABLE "NetworkPolicyRecords" ADD COLUMN IF NOT EXISTS "DeployedSpecHash" text;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "NetworkPolicyRecords" ADD "DeployedVersionNumber" integer;
+    ALTER TABLE "NetworkPolicyRecords" ADD COLUMN IF NOT EXISTS "DeployedVersionNumber" integer;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "NetworkPolicyRecords" ADD "FlowHitCount" bigint NOT NULL DEFAULT 0;
+    ALTER TABLE "NetworkPolicyRecords" ADD COLUMN IF NOT EXISTS "FlowHitCount" bigint NOT NULL DEFAULT 0;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "NetworkPolicyRecords" ADD "LiveDriftDetectedAt" timestamp with time zone;
+    ALTER TABLE "NetworkPolicyRecords" ADD COLUMN IF NOT EXISTS "LiveDriftDetectedAt" timestamp with time zone;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "NetworkPolicyRecords" ADD "SavedBy" character varying(256) NOT NULL DEFAULT '';
+    ALTER TABLE "NetworkPolicyRecords" ADD COLUMN IF NOT EXISTS "SavedBy" character varying(256) NOT NULL DEFAULT '';
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "MeshRecertificationAttestations" ADD "EvidenceFromUtc" timestamp with time zone;
+    ALTER TABLE "MeshRecertificationAttestations" ADD COLUMN IF NOT EXISTS "EvidenceFromUtc" timestamp with time zone;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "McpWriteGateSettings" ADD "AllowAiSettingsWrite" boolean NOT NULL DEFAULT FALSE;
+    ALTER TABLE "McpWriteGateSettings" ADD COLUMN IF NOT EXISTS "AllowAiSettingsWrite" boolean NOT NULL DEFAULT FALSE;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "McpWriteGateSettings" ADD "AllowAnalyticsSettingsWrite" boolean NOT NULL DEFAULT FALSE;
+    ALTER TABLE "McpWriteGateSettings" ADD COLUMN IF NOT EXISTS "AllowAnalyticsSettingsWrite" boolean NOT NULL DEFAULT FALSE;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "McpWriteGateSettings" ADD "AllowBackupCreate" boolean NOT NULL DEFAULT FALSE;
+    ALTER TABLE "McpWriteGateSettings" ADD COLUMN IF NOT EXISTS "AllowBackupCreate" boolean NOT NULL DEFAULT FALSE;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "McpWriteGateSettings" ADD "AllowBackupSettingsWrite" boolean NOT NULL DEFAULT FALSE;
+    ALTER TABLE "McpWriteGateSettings" ADD COLUMN IF NOT EXISTS "AllowBackupSettingsWrite" boolean NOT NULL DEFAULT FALSE;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "McpWriteGateSettings" ADD "AllowCaptureCreate" boolean NOT NULL DEFAULT FALSE;
+    ALTER TABLE "McpWriteGateSettings" ADD COLUMN IF NOT EXISTS "AllowCaptureCreate" boolean NOT NULL DEFAULT FALSE;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "McpWriteGateSettings" ADD "AllowLicenseWrite" boolean NOT NULL DEFAULT FALSE;
+    ALTER TABLE "McpWriteGateSettings" ADD COLUMN IF NOT EXISTS "AllowLicenseWrite" boolean NOT NULL DEFAULT FALSE;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "McpWriteGateSettings" ADD "AllowLoggingReconfigure" boolean NOT NULL DEFAULT FALSE;
+    ALTER TABLE "McpWriteGateSettings" ADD COLUMN IF NOT EXISTS "AllowLoggingReconfigure" boolean NOT NULL DEFAULT FALSE;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "McpWriteGateSettings" ADD "AllowNetworkPolicyRecordMigration" boolean NOT NULL DEFAULT FALSE;
+    ALTER TABLE "McpWriteGateSettings" ADD COLUMN IF NOT EXISTS "AllowNetworkPolicyRecordMigration" boolean NOT NULL DEFAULT FALSE;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "LDAPConnections" ADD "DisplayName" character varying(128);
+    ALTER TABLE "LDAPConnections" ADD COLUMN IF NOT EXISTS "DisplayName" character varying(128);
     END IF;
 END $EF$;
 
@@ -7287,7 +7254,7 @@ END $EF$;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    CREATE TABLE "AnalyticsAlertFirings" (
+    CREATE TABLE IF NOT EXISTS "AnalyticsAlertFirings" (
         "Id" uuid NOT NULL,
         "RuleId" uuid NOT NULL,
         "RuleName" text NOT NULL,
@@ -7306,7 +7273,7 @@ END $EF$;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    CREATE TABLE "PolicyRecommendationSnapshots" (
+    CREATE TABLE IF NOT EXISTS "PolicyRecommendationSnapshots" (
         "ClusterName" character varying(253) NOT NULL,
         "ReportJson" jsonb NOT NULL,
         "GeneratedAt" timestamp with time zone NOT NULL,
@@ -7562,35 +7529,41 @@ END $EF$;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "WatcherSettings" ADD CONSTRAINT "CK_WatcherSettings_AddedEventAction" CHECK ("AddedEventAction" IN (1, 2, 3));
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'CK_WatcherSettings_AddedEventAction' AND conrelid = '"WatcherSettings"'::regclass) THEN
+        ALTER TABLE "WatcherSettings" ADD CONSTRAINT "CK_WatcherSettings_AddedEventAction" CHECK ("AddedEventAction" IN (1, 2, 3));
+    END IF;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "WatcherSettings" ADD CONSTRAINT "CK_WatcherSettings_DeletedEventAction" CHECK ("DeletedEventAction" IN (1, 2, 3));
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'CK_WatcherSettings_DeletedEventAction' AND conrelid = '"WatcherSettings"'::regclass) THEN
+        ALTER TABLE "WatcherSettings" ADD CONSTRAINT "CK_WatcherSettings_DeletedEventAction" CHECK ("DeletedEventAction" IN (1, 2, 3));
+    END IF;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    ALTER TABLE "WatcherSettings" ADD CONSTRAINT "CK_WatcherSettings_ModifiedEventAction" CHECK ("ModifiedEventAction" IN (1, 2, 3));
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'CK_WatcherSettings_ModifiedEventAction' AND conrelid = '"WatcherSettings"'::regclass) THEN
+        ALTER TABLE "WatcherSettings" ADD CONSTRAINT "CK_WatcherSettings_ModifiedEventAction" CHECK ("ModifiedEventAction" IN (1, 2, 3));
+    END IF;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    CREATE UNIQUE INDEX "IX_AnalyticsSavedViews_OwnerUserId_Name" ON "AnalyticsSavedViews" ("OwnerUserId", "Name");
+    CREATE UNIQUE INDEX IF NOT EXISTS "IX_AnalyticsSavedViews_OwnerUserId_Name" ON "AnalyticsSavedViews" ("OwnerUserId", "Name");
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261004085500_AxeraV1330AppSchema') THEN
-    CREATE INDEX "IX_AnalyticsAlertFirings_FiredAt" ON "AnalyticsAlertFirings" ("FiredAt");
+    CREATE INDEX IF NOT EXISTS "IX_AnalyticsAlertFirings_FiredAt" ON "AnalyticsAlertFirings" ("FiredAt");
     END IF;
 END $EF$;
 
@@ -7604,11 +7577,10 @@ END $EF$;
 COMMIT;
 
 START TRANSACTION;
-
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261005081941_AddPersonalAccessTokens') THEN
-    CREATE TABLE "PersonalAccessTokens" (
+    CREATE TABLE IF NOT EXISTS "PersonalAccessTokens" (
         "Id" uuid NOT NULL,
         "UserId" text NOT NULL,
         "Name" character varying(100) NOT NULL,
@@ -7627,7 +7599,7 @@ END $EF$;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261005081941_AddPersonalAccessTokens') THEN
-    CREATE INDEX "IX_PersonalAccessTokens_UserId" ON "PersonalAccessTokens" ("UserId");
+    CREATE INDEX IF NOT EXISTS "IX_PersonalAccessTokens_UserId" ON "PersonalAccessTokens" ("UserId");
     END IF;
 END $EF$;
 
@@ -7660,21 +7632,21 @@ START TRANSACTION;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261007110243_AddApiTokenScopesAndLastUsedAddress') THEN
-    ALTER TABLE "PersonalAccessTokens" ADD "LastUsedIp" character varying(64);
+    ALTER TABLE "PersonalAccessTokens" ADD COLUMN IF NOT EXISTS "LastUsedIp" character varying(64);
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261007110243_AddApiTokenScopesAndLastUsedAddress') THEN
-    ALTER TABLE "PersonalAccessTokens" ADD "LastUsedUserAgent" character varying(256);
+    ALTER TABLE "PersonalAccessTokens" ADD COLUMN IF NOT EXISTS "LastUsedUserAgent" character varying(256);
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261007110243_AddApiTokenScopesAndLastUsedAddress') THEN
-    ALTER TABLE "PersonalAccessTokens" ADD "Scopes" character varying(8000);
+    ALTER TABLE "PersonalAccessTokens" ADD COLUMN IF NOT EXISTS "Scopes" character varying(8000);
     END IF;
 END $EF$;
 
@@ -7692,49 +7664,49 @@ START TRANSACTION;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    ALTER TABLE "PersonalAccessTokens" ADD "Audience" character varying(2000);
+    ALTER TABLE "PersonalAccessTokens" ADD COLUMN IF NOT EXISTS "Audience" character varying(2000);
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    ALTER TABLE "PersonalAccessTokens" ADD "OAuthClientId" uuid;
+    ALTER TABLE "PersonalAccessTokens" ADD COLUMN IF NOT EXISTS "OAuthClientId" uuid;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    ALTER TABLE "PersonalAccessTokens" ADD "PreviousRefreshTokenHash" character varying(64);
+    ALTER TABLE "PersonalAccessTokens" ADD COLUMN IF NOT EXISTS "PreviousRefreshTokenHash" character varying(64);
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    ALTER TABLE "PersonalAccessTokens" ADD "RefreshExpiresAt" timestamp with time zone;
+    ALTER TABLE "PersonalAccessTokens" ADD COLUMN IF NOT EXISTS "RefreshExpiresAt" timestamp with time zone;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    ALTER TABLE "PersonalAccessTokens" ADD "RefreshRotatedAt" timestamp with time zone;
+    ALTER TABLE "PersonalAccessTokens" ADD COLUMN IF NOT EXISTS "RefreshRotatedAt" timestamp with time zone;
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    ALTER TABLE "PersonalAccessTokens" ADD "RefreshTokenHash" character varying(64);
+    ALTER TABLE "PersonalAccessTokens" ADD COLUMN IF NOT EXISTS "RefreshTokenHash" character varying(64);
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    CREATE TABLE "OAuthClients" (
+    CREATE TABLE IF NOT EXISTS "OAuthClients" (
         "Id" uuid NOT NULL,
         "ClientId" character varying(64) NOT NULL,
         "Name" character varying(100) NOT NULL,
@@ -7757,7 +7729,7 @@ END $EF$;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    CREATE TABLE "OAuthAuthorizationCodes" (
+    CREATE TABLE IF NOT EXISTS "OAuthAuthorizationCodes" (
         "Id" uuid NOT NULL,
         "CodeHash" character varying(64) NOT NULL,
         "OAuthClientId" uuid NOT NULL,
@@ -7780,63 +7752,65 @@ END $EF$;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    CREATE INDEX "IX_PersonalAccessTokens_OAuthClientId" ON "PersonalAccessTokens" ("OAuthClientId");
+    CREATE INDEX IF NOT EXISTS "IX_PersonalAccessTokens_OAuthClientId" ON "PersonalAccessTokens" ("OAuthClientId");
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    CREATE INDEX "IX_PersonalAccessTokens_PreviousRefreshTokenHash" ON "PersonalAccessTokens" ("PreviousRefreshTokenHash");
+    CREATE INDEX IF NOT EXISTS "IX_PersonalAccessTokens_PreviousRefreshTokenHash" ON "PersonalAccessTokens" ("PreviousRefreshTokenHash");
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    CREATE UNIQUE INDEX "IX_PersonalAccessTokens_RefreshTokenHash" ON "PersonalAccessTokens" ("RefreshTokenHash");
+    CREATE UNIQUE INDEX IF NOT EXISTS "IX_PersonalAccessTokens_RefreshTokenHash" ON "PersonalAccessTokens" ("RefreshTokenHash");
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    CREATE UNIQUE INDEX "IX_OAuthAuthorizationCodes_CodeHash" ON "OAuthAuthorizationCodes" ("CodeHash");
+    CREATE UNIQUE INDEX IF NOT EXISTS "IX_OAuthAuthorizationCodes_CodeHash" ON "OAuthAuthorizationCodes" ("CodeHash");
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    CREATE INDEX "IX_OAuthAuthorizationCodes_ExpiresAt" ON "OAuthAuthorizationCodes" ("ExpiresAt");
+    CREATE INDEX IF NOT EXISTS "IX_OAuthAuthorizationCodes_ExpiresAt" ON "OAuthAuthorizationCodes" ("ExpiresAt");
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    CREATE INDEX "IX_OAuthAuthorizationCodes_OAuthClientId" ON "OAuthAuthorizationCodes" ("OAuthClientId");
+    CREATE INDEX IF NOT EXISTS "IX_OAuthAuthorizationCodes_OAuthClientId" ON "OAuthAuthorizationCodes" ("OAuthClientId");
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    CREATE INDEX "IX_OAuthAuthorizationCodes_UserId" ON "OAuthAuthorizationCodes" ("UserId");
+    CREATE INDEX IF NOT EXISTS "IX_OAuthAuthorizationCodes_UserId" ON "OAuthAuthorizationCodes" ("UserId");
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
-    CREATE UNIQUE INDEX "IX_OAuthClients_ClientId" ON "OAuthClients" ("ClientId");
+    CREATE UNIQUE INDEX IF NOT EXISTS "IX_OAuthClients_ClientId" ON "OAuthClients" ("ClientId");
     END IF;
 END $EF$;
 
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261008131628_AddOAuthClients') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'FK_PersonalAccessTokens_OAuthClients_OAuthClientId') THEN
     ALTER TABLE "PersonalAccessTokens" ADD CONSTRAINT "FK_PersonalAccessTokens_OAuthClients_OAuthClientId" FOREIGN KEY ("OAuthClientId") REFERENCES "OAuthClients" ("Id") ON DELETE CASCADE;
+    END IF;
     END IF;
 END $EF$;
 
@@ -9779,7 +9753,6 @@ BEGIN
 END $EF$;
 COMMIT;
 
-
 START TRANSACTION;
 
 DO $EF$
@@ -10186,6 +10159,173 @@ START TRANSACTION;
 
 DO $EF$
 BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020124104_AddSigmaRules') THEN
+    ALTER TABLE "ThreatIntelSettings" ADD "SigmaRulesEnabled" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020124104_AddSigmaRules') THEN
+    CREATE TABLE "SigmaRuleMatches" (
+        "Id" uuid NOT NULL,
+        "RuleId" uuid NOT NULL,
+        "RuleName" character varying(128) NOT NULL,
+        "GroupKey" character varying(1024) NOT NULL,
+        "ClusterName" character varying(256),
+        "Namespace" character varying(256),
+        "Workload" character varying(256),
+        "NodeName" character varying(256),
+        "GroupJson" text,
+        "Detail" text,
+        "Level" character varying(16) NOT NULL,
+        "MaxIncidentSeverity" character varying(16) NOT NULL,
+        "IncidentIds" text NOT NULL,
+        "IncidentCount" integer NOT NULL,
+        "Fingerprint" character varying(32) NOT NULL,
+        "FirstSeenAt" timestamp with time zone NOT NULL,
+        "LastSeenAt" timestamp with time zone NOT NULL,
+        "FirstMatchedAt" timestamp with time zone NOT NULL,
+        "LastMatchedAt" timestamp with time zone NOT NULL,
+        "LastEmittedAt" timestamp with time zone,
+        "IncidentId" uuid,
+        "Suppressed" boolean NOT NULL,
+        CONSTRAINT "PK_SigmaRuleMatches" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020124104_AddSigmaRules') THEN
+    CREATE TABLE "SigmaRuleRevisions" (
+        "Id" uuid NOT NULL,
+        "RuleId" uuid NOT NULL,
+        "Version" integer NOT NULL,
+        "Yaml" text NOT NULL,
+        "Change" character varying(16) NOT NULL,
+        "ChangedAt" timestamp with time zone NOT NULL,
+        "ChangedBy" character varying(256),
+        CONSTRAINT "PK_SigmaRuleRevisions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020124104_AddSigmaRules') THEN
+    CREATE TABLE "SigmaRules" (
+        "Id" uuid NOT NULL,
+        "Name" character varying(128) NOT NULL,
+        "SigmaId" character varying(128),
+        "Title" character varying(512) NOT NULL,
+        "Description" text,
+        "Level" character varying(16) NOT NULL,
+        "RuleStatus" character varying(32),
+        "Kind" character varying(32) NOT NULL,
+        "Yaml" text NOT NULL,
+        "Tags" text,
+        "Techniques" character varying(1024),
+        "Detectors" character varying(2048),
+        "Author" character varying(256),
+        "Enabled" boolean NOT NULL,
+        "Builtin" boolean NOT NULL,
+        "BuiltinKey" character varying(128),
+        "BuiltinVersion" integer NOT NULL,
+        "BuiltinModified" boolean NOT NULL,
+        "Version" integer NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        "UpdatedBy" character varying(256),
+        "LastEvaluatedAt" timestamp with time zone,
+        "LastMatchAt" timestamp with time zone,
+        "LastError" text,
+        CONSTRAINT "PK_SigmaRules" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020124104_AddSigmaRules') THEN
+    CREATE TABLE "SigmaSuppressions" (
+        "Id" uuid NOT NULL,
+        "RuleId" uuid,
+        "Cluster" character varying(256),
+        "Namespace" character varying(256),
+        "Workload" character varying(256),
+        "Reason" character varying(1024) NOT NULL,
+        "ExpiresAt" timestamp with time zone,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        CONSTRAINT "PK_SigmaSuppressions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020124104_AddSigmaRules') THEN
+    CREATE INDEX "IX_SigmaRuleMatches_LastMatchedAt" ON "SigmaRuleMatches" ("LastMatchedAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020124104_AddSigmaRules') THEN
+    CREATE UNIQUE INDEX "IX_SigmaRuleMatches_RuleId_GroupKey" ON "SigmaRuleMatches" ("RuleId", "GroupKey");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020124104_AddSigmaRules') THEN
+    CREATE INDEX "IX_SigmaRuleRevisions_RuleId_Version" ON "SigmaRuleRevisions" ("RuleId", "Version");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020124104_AddSigmaRules') THEN
+    CREATE INDEX "IX_SigmaRules_BuiltinKey" ON "SigmaRules" ("BuiltinKey");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020124104_AddSigmaRules') THEN
+    CREATE INDEX "IX_SigmaRules_Enabled" ON "SigmaRules" ("Enabled");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020124104_AddSigmaRules') THEN
+    CREATE UNIQUE INDEX "IX_SigmaRules_Name" ON "SigmaRules" ("Name");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020124104_AddSigmaRules') THEN
+    CREATE INDEX "IX_SigmaSuppressions_RuleId" ON "SigmaSuppressions" ("RuleId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020124104_AddSigmaRules') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261020124104_AddSigmaRules', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261020130000_KiamReadinessRound4') THEN
     ALTER TABLE "IamClusterSyncStates" ADD "LastSuccessfulSyncStartedAt" timestamp with time zone;
     END IF;
@@ -10396,3 +10536,996 @@ BEGIN
     END IF;
 END $EF$;
 COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024111801_AddThreatIntelFeedLastSizeBytes') THEN
+    ALTER TABLE "ThreatIntelFeeds" ADD "LastSizeBytes" bigint;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024111801_AddThreatIntelFeedLastSizeBytes') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261024111801_AddThreatIntelFeedLastSizeBytes', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024120221_AddThreatContext') THEN
+    ALTER TABLE "ThreatIntelSettings" ADD "OrganizationIndustry" character varying(32);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024120221_AddThreatContext') THEN
+    ALTER TABLE "ThreatIntelSettings" ADD "ThreatContextEnabled" boolean NOT NULL DEFAULT TRUE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024120221_AddThreatContext') THEN
+    ALTER TABLE "ThreatIntelSettings" ADD "ThreatContextInWebhooks" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024120221_AddThreatContext') THEN
+    CREATE TABLE "ThreatGroupCatalogImports" (
+        "Id" uuid NOT NULL,
+        "DatasetId" character varying(96) NOT NULL,
+        "AttackVersion" character varying(16) NOT NULL,
+        "AttackModified" date,
+        "Curation" character varying(16) NOT NULL,
+        "Profiles" integer NOT NULL,
+        "Campaigns" integer NOT NULL,
+        "Source" character varying(16) NOT NULL,
+        "SourceDetail" character varying(512),
+        "Sha256" character varying(64) NOT NULL,
+        "Status" character varying(16) NOT NULL,
+        "Message" character varying(1000),
+        "Active" boolean NOT NULL,
+        "Content" text,
+        "ImportedAt" timestamp with time zone NOT NULL,
+        "ImportedBy" character varying(256),
+        CONSTRAINT "PK_ThreatGroupCatalogImports" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024120221_AddThreatContext') THEN
+    CREATE INDEX "IX_ThreatGroupCatalogImports_ImportedAt" ON "ThreatGroupCatalogImports" ("ImportedAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024120221_AddThreatContext') THEN
+    CREATE UNIQUE INDEX "UX_ThreatGroupCatalogImports_Active" ON "ThreatGroupCatalogImports" ("Active") WHERE "Active";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261024120221_AddThreatContext') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261024120221_AddThreatContext', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025114907_HotPathRbacBindingChangesIndex') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025114907_HotPathRbacBindingChangesIndex') THEN
+    CREATE INDEX "IX_RbacBindingChanges_ClusterName_Source_At" ON "RbacBindingChanges" ("ClusterName", "Source", "At");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025114907_HotPathRbacBindingChangesIndex') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261025114907_HotPathRbacBindingChangesIndex', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025114908_HotPathPolicyHitDailyHotUpdates') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025114908_HotPathPolicyHitDailyHotUpdates') THEN
+    ALTER TABLE "PolicyHitDaily" SET (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.05', fillfactor='80');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025114908_HotPathPolicyHitDailyHotUpdates') THEN
+    CREATE INDEX "IX_PolicyHitDaily_Siem_Pending" ON "PolicyHitDaily" ("Day") WHERE "ForwardedAt" IS NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025114908_HotPathPolicyHitDailyHotUpdates') THEN
+    DROP INDEX IF EXISTS "IX_PolicyHitDaily_ForwardedAt_UpdatedAt";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025114908_HotPathPolicyHitDailyHotUpdates') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261025114908_HotPathPolicyHitDailyHotUpdates', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025174031_KubeAuditFeedGapHistogram') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025174031_KubeAuditFeedGapHistogram') THEN
+    ALTER TABLE "KubeAuditFeedWatermarks" ADD "GapHistogram" character varying(256);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025174031_KubeAuditFeedGapHistogram') THEN
+    ALTER TABLE "KubeAuditFeedWatermarks" ADD "GapHistogramPrevious" character varying(256);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025174031_KubeAuditFeedGapHistogram') THEN
+    ALTER TABLE "KubeAuditFeedWatermarks" ADD "GapWindowStartedAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025174031_KubeAuditFeedGapHistogram') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261025174031_KubeAuditFeedGapHistogram', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025183951_HotPathRbacSecondarySightingIndex') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025183951_HotPathRbacSecondarySightingIndex') THEN
+    CREATE INDEX "IX_RbacBindingChanges_Cluster_Secondary_At" ON "RbacBindingChanges" ("ClusterName", "SecondarySource", "SecondaryAt") WHERE "SecondarySource" IS NOT NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261025183951_HotPathRbacSecondarySightingIndex') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261025183951_HotPathRbacSecondarySightingIndex', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029090126_SigmaRulesAsCode') THEN
+    ALTER TABLE "SigmaSuppressions" ADD "Managed" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029090126_SigmaRulesAsCode') THEN
+    ALTER TABLE "SigmaSuppressions" ADD "ManagedAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029090126_SigmaRulesAsCode') THEN
+    ALTER TABLE "SigmaSuppressions" ADD "ManagedSource" character varying(256);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029090126_SigmaRulesAsCode') THEN
+    ALTER TABLE "SigmaRules" ADD "Managed" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029090126_SigmaRulesAsCode') THEN
+    ALTER TABLE "SigmaRules" ADD "ManagedAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029090126_SigmaRulesAsCode') THEN
+    ALTER TABLE "SigmaRules" ADD "ManagedPath" character varying(512);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029090126_SigmaRulesAsCode') THEN
+    ALTER TABLE "SigmaRules" ADD "ManagedSource" character varying(256);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261029090126_SigmaRulesAsCode') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261029090126_SigmaRulesAsCode', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030095536_KerberosIntegration') THEN
+    CREATE TABLE "KerberosIntegrations" (
+        "Id" uuid NOT NULL,
+        "DisplayName" character varying(128) NOT NULL,
+        "Realm" character varying(255) NOT NULL,
+        "ServicePrincipalName" character varying(512) NOT NULL,
+        "LdapConnectionId" uuid,
+        "AutoSignIn" boolean NOT NULL,
+        "IsEnabled" boolean NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_KerberosIntegrations" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_KerberosIntegrations_LDAPConnections_LdapConnectionId" FOREIGN KEY ("LdapConnectionId") REFERENCES "LDAPConnections" ("Id") ON DELETE SET NULL
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030095536_KerberosIntegration') THEN
+    CREATE INDEX "IX_KerberosIntegrations_LdapConnectionId" ON "KerberosIntegrations" ("LdapConnectionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030095536_KerberosIntegration') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261030095536_KerberosIntegration', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030130123_AddAdminPolicyRecords') THEN
+    CREATE TABLE "AdminPolicyRecords" (
+        "Id" uuid NOT NULL,
+        "ClusterName" character varying(200) NOT NULL,
+        "Kind" character varying(64) NOT NULL,
+        "Name" character varying(253) NOT NULL,
+        "Manifest" jsonb NOT NULL,
+        "Priority" integer,
+        "ApiVersion" character varying(128),
+        "VersionNumber" integer NOT NULL,
+        "CreatedBy" character varying(200) NOT NULL,
+        "Created" timestamp with time zone NOT NULL DEFAULT (now()),
+        "SavedBy" character varying(256) NOT NULL DEFAULT '',
+        "RevertedBy" character varying(200) NOT NULL DEFAULT '',
+        "LastRevertedTime" timestamp with time zone,
+        "LastModifiedTime" timestamp with time zone NOT NULL DEFAULT (now()),
+        "LastHitTime" timestamp with time zone NOT NULL DEFAULT TIMESTAMPTZ '-infinity',
+        "DeploymentState" character varying(32) NOT NULL DEFAULT 'Draft',
+        "LastDeployedAt" timestamp with time zone,
+        "DeployedVersionNumber" integer,
+        "DeployedSpecHash" text,
+        "DeployedObjectUid" character varying(64),
+        "LiveDriftDetectedAt" timestamp with time zone,
+        "LiveMissingDetectedAt" timestamp with time zone,
+        "LiveMissingReason" character varying(32),
+        "DeletedAt" timestamp with time zone,
+        "RecoveredAt" timestamp with time zone,
+        "LastModifiedBy" text,
+        "LastModifiedByGroups" text,
+        "LastModifiedVia" text,
+        "LastModifiedAudit" text,
+        "LastAttributedAt" timestamp with time zone,
+        CONSTRAINT "PK_AdminPolicyRecords" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030130123_AddAdminPolicyRecords') THEN
+    CREATE TABLE "BlockedAddresses" (
+        "Id" uuid NOT NULL,
+        "ClusterName" character varying(200) NOT NULL,
+        "Cidr" character varying(64) NOT NULL,
+        "Direction" character varying(16) NOT NULL,
+        "Ports" text[] NOT NULL,
+        "ScopeKind" character varying(32) NOT NULL,
+        "ScopeNamespaces" text[] NOT NULL,
+        "ScopeWorkload" character varying(512),
+        "ScopeText" character varying(1024) NOT NULL DEFAULT '',
+        "Reason" character varying(1024),
+        "CreatedBy" character varying(256) NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL DEFAULT (now()),
+        "LiftedAt" timestamp with time zone,
+        "LiftedBy" character varying(256),
+        CONSTRAINT "PK_BlockedAddresses" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030130123_AddAdminPolicyRecords') THEN
+    CREATE TABLE "OldAdminPolicyRecords" (
+        "Id" uuid NOT NULL,
+        "RecordId" uuid NOT NULL,
+        "ClusterName" character varying(200) NOT NULL,
+        "Kind" character varying(64) NOT NULL,
+        "Name" character varying(253) NOT NULL,
+        "VersionNumber" integer NOT NULL DEFAULT 1,
+        "Manifest" jsonb NOT NULL,
+        "Priority" integer,
+        "ApiVersion" character varying(128),
+        "CreatedBy" character varying(200) NOT NULL,
+        "Created" timestamp with time zone NOT NULL DEFAULT (now()),
+        "SavedBy" character varying(256) NOT NULL DEFAULT '',
+        "Via" character varying(64),
+        "LastModifiedTime" timestamp with time zone NOT NULL DEFAULT (now()),
+        CONSTRAINT "PK_OldAdminPolicyRecords" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_OldAdminPolicyRecords_AdminPolicyRecords_RecordId" FOREIGN KEY ("RecordId") REFERENCES "AdminPolicyRecords" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030130123_AddAdminPolicyRecords') THEN
+    CREATE UNIQUE INDEX "IX_AdminPolicyRecords_Cluster_Kind_Name" ON "AdminPolicyRecords" ("ClusterName", "Kind", "Name");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030130123_AddAdminPolicyRecords') THEN
+    CREATE INDEX "IX_BlockedAddresses_Cluster_LiftedAt" ON "BlockedAddresses" ("ClusterName", "LiftedAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030130123_AddAdminPolicyRecords') THEN
+    CREATE UNIQUE INDEX "IX_OldAdminPolicyRecords_Cluster_Kind_Name_Version" ON "OldAdminPolicyRecords" ("ClusterName", "Kind", "Name", "VersionNumber");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030130123_AddAdminPolicyRecords') THEN
+    CREATE INDEX "IX_OldAdminPolicyRecords_RecordId" ON "OldAdminPolicyRecords" ("RecordId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030130123_AddAdminPolicyRecords') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261030130123_AddAdminPolicyRecords', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030130208_OverridePolicyRbac') THEN
+    INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
+    SELECT gen_random_uuid(), g.role_id, 'OverridePolicy', g.override_scope
+    FROM (
+        SELECT DISTINCT np."CustomRoleId" AS role_id, m.override_scope
+        FROM "CustomRolePermissions" np
+        JOIN (VALUES
+            ('Read', 'Read'),
+            ('Manage', 'Read'),
+            ('Manage', 'Write'),
+            ('Manage', 'Delete')
+        ) AS m(np_scope, override_scope) ON m.np_scope = np."Scope"
+        WHERE np."Resource" = 'NetworkPolicy'
+    ) AS g
+    WHERE NOT EXISTS (
+        SELECT 1 FROM "CustomRolePermissions" p
+        WHERE p."CustomRoleId" = g.role_id
+          AND p."Resource"     = 'OverridePolicy'
+          AND p."Scope"        = g.override_scope
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030130208_OverridePolicyRbac') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261030130208_OverridePolicyRbac', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030173215_AdminPolicyRecordVia') THEN
+    ALTER TABLE "AdminPolicyRecords" ADD "Via" character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261030173215_AdminPolicyRecordVia') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261030173215_AdminPolicyRecordVia', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261031064521_AdminPolicyRuleHits') THEN
+    CREATE TABLE "AdminPolicyRuleHits" (
+        "ClusterName" character varying(200) NOT NULL,
+        "Kind" character varying(64) NOT NULL,
+        "Name" character varying(253) NOT NULL,
+        "Direction" character varying(16) NOT NULL,
+        "RuleIndex" integer NOT NULL,
+        "HourStart" timestamp with time zone NOT NULL,
+        "AclCount" bigint NOT NULL,
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_AdminPolicyRuleHits" PRIMARY KEY ("ClusterName", "Kind", "Name", "Direction", "RuleIndex", "HourStart")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261031064521_AdminPolicyRuleHits') THEN
+    CREATE INDEX "IX_AdminPolicyRuleHits_HourStart" ON "AdminPolicyRuleHits" ("HourStart");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261031064521_AdminPolicyRuleHits') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261031064521_AdminPolicyRuleHits', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261101061918_ThreatIntelAbuseChAuthKey') THEN
+    ALTER TABLE "ThreatIntelSettings" ADD "AbuseChAuthKey" character varying(512);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261101061918_ThreatIntelAbuseChAuthKey') THEN
+    UPDATE "ThreatIntelFeeds"
+       SET "Url" = 'https://urlhaus-api.abuse.ch/v2/files/exports/{auth-key}/hostfile.txt',
+           "EntryCount" = 0, "LastSizeBytes" = NULL, "LastError" = NULL
+     WHERE "Key" = 'urlhaus' AND "IsBuiltIn"
+       AND "Url" IN ('https://urlhaus.abuse.ch/downloads/text/',
+                     'https://urlhaus.abuse.ch/downloads/text_online/',
+                     'https://urlhaus.abuse.ch/downloads/hostfile/');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261101061918_ThreatIntelAbuseChAuthKey') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261101061918_ThreatIntelAbuseChAuthKey', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261102140505_LdapConnectionCaCertificate') THEN
+    ALTER TABLE "LDAPConnections" ADD "CaCertificatePem" character varying(65536);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261102140505_LdapConnectionCaCertificate') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261102140505_LdapConnectionCaCertificate', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261104131828_EgressFirewallApply') THEN
+    ALTER TABLE "McpWriteGateSettings" ADD "AllowEgressRuleApply" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261104131828_EgressFirewallApply') THEN
+    ALTER TABLE "EgressRuleIntents" ADD "AppliedAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261104131828_EgressFirewallApply') THEN
+    ALTER TABLE "EgressRuleIntents" ADD "AppliedHash" text NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261104131828_EgressFirewallApply') THEN
+    ALTER TABLE "EgressRuleIntents" ADD "AppliedVersionNumber" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261104131828_EgressFirewallApply') THEN
+    CREATE TABLE "EgressFirewallVersions" (
+        "Id" uuid NOT NULL,
+        "ClusterName" text NOT NULL,
+        "Namespace" text NOT NULL,
+        "VersionNumber" integer NOT NULL,
+        "Action" text NOT NULL,
+        "Origin" text NOT NULL,
+        "ObjectUid" text NOT NULL,
+        "ResourceVersion" text NOT NULL,
+        "AxeraRulesJson" text NOT NULL,
+        "SpecSentJson" text NOT NULL,
+        "PriorSpecJson" text,
+        "PriorAnnotationsJson" text,
+        "IntentIds" text NOT NULL,
+        "IntentsSnapshotJson" text NOT NULL,
+        "RulesHash" text NOT NULL,
+        "Enforcement" text NOT NULL,
+        "AppliedBy" text NOT NULL,
+        "AppliedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_EgressFirewallVersions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261104131828_EgressFirewallApply') THEN
+    CREATE INDEX "IX_EgressRuleIntents_ClusterName_Namespace" ON "EgressRuleIntents" ("ClusterName", "Namespace");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261104131828_EgressFirewallApply') THEN
+    CREATE UNIQUE INDEX "IX_EgressFirewallVersions_ClusterName_Namespace_VersionNumber" ON "EgressFirewallVersions" ("ClusterName", "Namespace", "VersionNumber");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261104131828_EgressFirewallApply') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261104131828_EgressFirewallApply', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261105115830_CollectionDataScope') THEN
+    ALTER TABLE "CustomRoles" ADD "DataScopeMode" integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261105115830_CollectionDataScope') THEN
+    ALTER TABLE "AspNetUsers" ADD "DataScopeMode" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261105115830_CollectionDataScope') THEN
+    CREATE TABLE "CustomRoleDataScopes" (
+        "CustomRoleId" uuid NOT NULL,
+        "CollectionId" uuid NOT NULL,
+        "AddedAt" timestamp with time zone NOT NULL,
+        "AddedBy" character varying(256),
+        CONSTRAINT "PK_CustomRoleDataScopes" PRIMARY KEY ("CustomRoleId", "CollectionId"),
+        CONSTRAINT "FK_CustomRoleDataScopes_CustomRoles_CustomRoleId" FOREIGN KEY ("CustomRoleId") REFERENCES "CustomRoles" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261105115830_CollectionDataScope') THEN
+    CREATE TABLE "UserDataScopes" (
+        "UserId" text NOT NULL,
+        "CollectionId" uuid NOT NULL,
+        "AddedAt" timestamp with time zone NOT NULL,
+        "AddedBy" character varying(256),
+        CONSTRAINT "PK_UserDataScopes" PRIMARY KEY ("UserId", "CollectionId"),
+        CONSTRAINT "FK_UserDataScopes_AspNetUsers_UserId" FOREIGN KEY ("UserId") REFERENCES "AspNetUsers" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261105115830_CollectionDataScope') THEN
+    CREATE INDEX "IX_CustomRoleDataScopes_CollectionId" ON "CustomRoleDataScopes" ("CollectionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261105115830_CollectionDataScope') THEN
+    CREATE INDEX "IX_UserDataScopes_CollectionId" ON "UserDataScopes" ("CollectionId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261105115830_CollectionDataScope') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261105115830_CollectionDataScope', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261113134809_EgressRuleTimeLimits') THEN
+    ALTER TABLE "EgressRuleIntents" ADD "ActiveFrom" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261113134809_EgressRuleTimeLimits') THEN
+    ALTER TABLE "EgressRuleIntents" ADD "TimeLimitFrom" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261113134809_EgressRuleTimeLimits') THEN
+    ALTER TABLE "EgressRuleIntents" ADD "TimeLimitKind" text NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261113134809_EgressRuleTimeLimits') THEN
+    ALTER TABLE "EgressRuleIntents" ADD "TimeLimitMinutes" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261113134809_EgressRuleTimeLimits') THEN
+    ALTER TABLE "EgressRuleIntents" ADD "TimeLimitTo" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261113134809_EgressRuleTimeLimits') THEN
+    ALTER TABLE "EgressRuleIntents" ADD "TimeLimitZone" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261113134809_EgressRuleTimeLimits') THEN
+    ALTER TABLE "EgressFirewallVersions" ADD "NextSwitchAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261113134809_EgressRuleTimeLimits') THEN
+    ALTER TABLE "EgressFirewallVersions" ADD "SwitchProblem" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261113134809_EgressRuleTimeLimits') THEN
+    ALTER TABLE "EgressFirewallVersions" ADD "SwitchTriedAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261113134809_EgressRuleTimeLimits') THEN
+    ALTER TABLE "EgressFirewallVersions" ADD "Trigger" text NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261113134809_EgressRuleTimeLimits') THEN
+    CREATE INDEX "IX_EgressFirewallVersions_NextSwitchAt" ON "EgressFirewallVersions" ("NextSwitchAt") WHERE "NextSwitchAt" IS NOT NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261113134809_EgressRuleTimeLimits') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261113134809_EgressRuleTimeLimits', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "OldNetworkPolicyRecords" ADD "ActiveFrom" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "OldNetworkPolicyRecords" ADD "TimeLimitFrom" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "OldNetworkPolicyRecords" ADD "TimeLimitKind" text NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "OldNetworkPolicyRecords" ADD "TimeLimitMinutes" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "OldNetworkPolicyRecords" ADD "TimeLimitTo" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "OldNetworkPolicyRecords" ADD "TimeLimitZone" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "ActiveFrom" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "NextSwitchAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "SwitchProblem" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "SwitchTriedAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "TimeLimitFrom" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "TimeLimitKind" text NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "TimeLimitMinutes" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "TimeLimitOffSince" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "TimeLimitSetBy" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "TimeLimitState" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "TimeLimitTo" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "TimeLimitZone" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    CREATE INDEX "IX_NetworkPolicyRecords_NextSwitchAt" ON "NetworkPolicyRecords" ("NextSwitchAt") WHERE "NextSwitchAt" IS NOT NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261114092202_NetworkPolicyTimeLimits') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261114092202_NetworkPolicyTimeLimits', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261121060823_EgressFirewallRuleHits') THEN
+    CREATE TABLE "EgressFirewallRuleHits" (
+        "ClusterName" character varying(200) NOT NULL,
+        "Namespace" character varying(63) NOT NULL,
+        "VersionNumber" integer NOT NULL,
+        "RuleIndex" integer NOT NULL,
+        "Verdict" character varying(8) NOT NULL,
+        "HourStart" timestamp with time zone NOT NULL,
+        "AclCount" bigint NOT NULL,
+        "LastHitAt" timestamp with time zone NOT NULL,
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_EgressFirewallRuleHits" PRIMARY KEY ("ClusterName", "Namespace", "VersionNumber", "RuleIndex", "Verdict", "HourStart")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261121060823_EgressFirewallRuleHits') THEN
+    CREATE INDEX "IX_EgressFirewallRuleHits_HourStart" ON "EgressFirewallRuleHits" ("HourStart");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261121060823_EgressFirewallRuleHits') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261121060823_EgressFirewallRuleHits', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
