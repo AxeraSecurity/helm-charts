@@ -428,6 +428,17 @@ data:
                 output: time
               - input: SrcPort
                 output: src_port
+              # Agents with ENABLE_PKT_TRANSLATION only: the address and port the connection left the
+              # node with (source NAT: EgressIP or the node's own address) and, when the destination was
+              # translated, the address it went to. Radar reads them as the connection's NAT facts.
+              - input: XlatSrcAddr
+                output: xlat_src_addr
+              - input: XlatSrcPort
+                output: xlat_src_port
+              - input: XlatDstAddr
+                output: xlat_dst_addr
+              - input: XlatDstPort
+                output: xlat_dst_port
               - input: DstPort
                 output: dst_port
               - input: Flags
