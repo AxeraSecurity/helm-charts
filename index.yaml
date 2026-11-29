@@ -4,6 +4,78 @@ entries:
   - annotations:
       artifacthub.io/images: |
         - name: api
+          image: quay.io/axera/microsegmentation-api:v19.13.0@sha256:460f468d49fa8987ea586aad73e2784953be9f5f04103c57e4e59e4056e4a867
+        - name: allowdropmonitor
+          image: quay.io/axera/microsegmentation-allowdropmonitor:v19.13.0@sha256:040c3d14601b38ca772a99a1b9f91400eefae8514744f12471934ed811d14574
+        - name: radar
+          image: quay.io/axera/microsegmentation-radar:v19.13.0@sha256:68f2a1141a4811a89f757561c5da5bed6f01210e01eeb34b930bc7ca67e86699
+        - name: networkpolicywatcher
+          image: quay.io/axera/microsegmentation-networkpolicywatcher:v19.13.0@sha256:3d50c1041cf6e67d3ddff7635b41a4a08aa7e1662313b35fe3b28b117cf9b30b
+        - name: mcp
+          image: quay.io/axera/microsegmentation-mcp:v19.13.0@sha256:96c4bb52df7baa45fb88e34960a96887856decf915c672c9993b659247242d04
+        - name: frontend
+          image: quay.io/axera/microsegmentation-frontend:v19.13.0@sha256:587bfb27c25d715983bb56f3ab418e54bffb86815c23896b8ff7fab1071ddc90
+        - name: postgres-rhel
+          image: registry.redhat.io/rhel9/postgresql-16:9.8-1787043427@sha256:8fd1bbd8d006ae5bb892c6d633c9d92fb980caed470199effaf2343099fcdb89
+        - name: postgres-alpine
+          image: quay.io/axera/postgres:16-alpine@sha256:60b180625695e90b6e450405d5f0bcb74bc8c52c65d1cd11aeb3da46cac06dd8
+        - name: postgres-backup-rhel
+          image: registry.redhat.io/rhel9/postgresql-18:9.8-1790730421@sha256:2191ac24e592c0f7ade04f72b62b7c85f75e744c2d5e1595db8712081943f1c7
+        - name: postgres-backup-alpine
+          image: quay.io/axera/postgres:18-alpine@sha256:0752ea635cca3015e574a4a467f1c54409fdfaf7ed5ba1bc0a6d32568714ab2e
+        - name: kafka
+          image: quay.io/axera/kafka:4.0.0@sha256:821720633cf189f4852051569f0794ffbb3aeef3de9e5b47684901af81176852
+        - name: kafka-ui
+          image: quay.io/axera/kafka-ui:v0.7.2@sha256:0d8ba24237b0b6520f8218c7d3c659ee1cc0cedcf2ee7d356ba17590fdb4811f
+        - name: ai-model
+          image: quay.io/axera/microsegmentation-ollama:0.24.0@sha256:a4e95f0a14e6773d2507c593336d94dd5f73fe134fb13438ce069a5a1fefd9fe
+        - name: helm-test
+          image: registry.access.redhat.com/ubi9/ubi-minimal:9.8-1791279563@sha256:5ed244b62bbf4095080144d9d35eb8fcd3d39a9801f94aadd63b9d10978a01ae
+      charts.openshift.io/archs: amd64
+      charts.openshift.io/name: Axera Microsegmentation & NDR
+      charts.openshift.io/provider: Axera Security
+      charts.openshift.io/supportURL: https://axerasecurity.com/support
+    apiVersion: v2
+    appVersion: 19.13.0
+    created: "2026-11-30T02:45:34.709928+03:00"
+    description: Axera — Kubernetes microsegmentation and network detection & response
+      (NDR). The central platform (console, API, flow analytics, policy engine) for
+      OpenShift, k3s, RKE2 / Rancher, Anthos and vanilla Kubernetes. Maps east-west
+      and egress flows, turns observed traffic into least-privilege NetworkPolicy
+      and raises incidents. Observes first and enforces nothing until you choose.
+      Runs all-internal (PostgreSQL + Kafka in the namespace) or against your own
+      PostgreSQL and Kafka. Pair it with the axera-force chart on every monitored
+      cluster.
+    digest: 7265bcee755756549618c041e969e186fcaa3a717e56176c6202363eaf00dc18
+    home: https://axerasecurity.com
+    icon: https://axerasecurity.github.io/helm-charts/axera-logo.svg
+    keywords:
+    - microsegmentation
+    - network-detection-and-response
+    - ndr
+    - kubernetes-network-policy
+    - zero-trust
+    - security
+    - openshift
+    - k3s
+    - rke2
+    - rancher
+    - anthos
+    kubeVersion: '>=1.25.0-0'
+    maintainers:
+    - email: support@axerasecurity.com
+      name: Axera Security
+      url: https://axerasecurity.com
+    name: axera
+    sources:
+    - https://github.com/AxeraSecurity/helm-charts
+    type: application
+    urls:
+    - https://axerasecurity.github.io/helm-charts/axera-3.3.0.tgz
+    version: 3.3.0
+  - annotations:
+      artifacthub.io/images: |
+        - name: api
           image: quay.io/axera/microsegmentation-api:v19.12.0@sha256:d28632e6a4780a171d3914282016eae63b8e0071a90a89d71b356b51099e5e4a
         - name: allowdropmonitor
           image: quay.io/axera/microsegmentation-allowdropmonitor:v19.12.0@sha256:90254260990c8b0f41f21c47f93d9f0b0f66bb2003cd2389c93397ebdd0f0f34
@@ -677,4 +749,4 @@ entries:
     urls:
     - https://axerasecurity.github.io/helm-charts/axera-force-2.0.0.tgz
     version: 2.0.0
-generated: "2026-11-29T17:02:18.901248+03:00"
+generated: "2026-11-30T02:45:34.699826+03:00"

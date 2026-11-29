@@ -460,6 +460,17 @@ because an offline render would otherwise resolve to vanilla.
 
 Within 3.x: `helm upgrade` with the same `-f` files as the install.
 
+### 3.2.0 to 3.3.0
+
+- Axera 19.13.0. The schema is unchanged (156 application and 71 analytics migrations), so the
+  migration Jobs keep their names and do not run again. Only the six Axera images change.
+- Backups: with `backup.enabled` and no backup volume (the default: no `backup.storage.createPvc`,
+  `pvcClaimName` or NFS share), the api mounts nothing at `/backups` and every scheduled and manual
+  backup is refused. `helm install` and `helm upgrade` now print a WARNING for it, and Settings >
+  System > System Health shows it too. Set one of the three (see `backup.storage.*` in
+  `values.yaml`), or `backup.enabled=false`.
+- No agent change: axera-force 2.2.0 stays the agent chart.
+
 ### 3.1.0 to 3.2.0
 
 - Axera 19.12.0. The schema moves to 156 application and 71 analytics migrations; the migration Jobs
