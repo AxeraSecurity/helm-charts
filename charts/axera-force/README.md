@@ -517,6 +517,17 @@ kubectl apply --server-side --force-conflicts -f axera-force/crds/
 Renders without cluster access (GitOps) must carry `global.distribution` and `podCIDR`, and
 `--include-crds` for the CRDs.
 
+### 2.1.0 to 2.1.1
+
+- The flow pipeline's egress lane carries the packet-translation fields (`xlat_src_addr`,
+  `xlat_src_port`, `xlat_dst_addr`, `xlat_dst_port`). With `flow.enablePktTranslation: true` (the
+  default), the console can show the address and port each external connection left the cluster with
+  (an EgressIP or the node's own address) and, when the destination was translated, where it went.
+  Axera 19.9.0 or later reads them (the destination from 19.11.0). Connections from before the
+  upgrade stay "not recorded".
+- No value, image or RBAC changes. The flow pipeline's configuration changes, so the upgrade restarts
+  the agent pods once.
+
 ### 2.0.0 to 2.1.0
 
 - New optional `flow.collectorPort` (default 2055, as before).
