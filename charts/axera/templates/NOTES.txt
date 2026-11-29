@@ -222,6 +222,15 @@ WARNING: backup.storage.createPvc asks for a ReadWriteMany claim on the default 
          on a single node.
 {{- end }}
 {{- end }}
+{{- if and .Values.backup.enabled (not (include "axera.backupVolumeEnabled" .)) }}
+{{- $bst := .Values.backup.storage | default dict }}
+
+WARNING: no backup can run. The api mounts no volume at /backups, so scheduled and manual backups
+         are refused{{ if eq $bst.type "nfs" }} (type nfs needs both backup.storage.nfs.server and nfs.path){{ end }}.
+         Set backup.storage.createPvc=true (the claim needs a ReadWriteMany StorageClass: the cluster
+         default, or set storageClass and accessMode), backup.storage.pvcClaimName to a claim you
+         created, or backup.storage.type=nfs with nfs.server and nfs.path. Or set backup.enabled=false.
+{{- end }}
 {{- if and .Values.ai.enabled (not .Values.ai.external) .Values.ai.pullModel (eq (.Values.ai.modelSource | default "registry") "registry") }}
 
 NOTE: the local AI model is pulled from the public model registry by a Job. On a disconnected
