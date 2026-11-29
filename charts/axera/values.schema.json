@@ -1355,6 +1355,47 @@
             }
           }
         },
+        "egressConnections": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Egress NAT per connection (Policy Monitoring's Egress NAT cell and Connections drawer). Anything but an explicit enabled: false is on.",
+          "properties": {
+            "enabled": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "flowWindows": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Flow windows' install defaults: idle minutes and live window days; each cluster can override both in the console. Empty or null = the built-in 15 minutes and 7 days.",
+          "additionalProperties": false,
+          "properties": {
+            "idleMinutes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 1440
+            },
+            "liveWindowDays": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 14
+            }
+          }
+        },
         "performance": {
           "type": "object",
           "description": "Throughput and retention knobs, each rendered only when set (backend defaults otherwise).",
@@ -1448,7 +1489,8 @@
             },
             "days": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "description": "Capped by Axera 19.10.0+: a trial lasts at most 60 days from its first start; a larger value is clamped to 60."
             },
             "maxWorkerNodes": {
               "type": "integer",
@@ -1465,7 +1507,7 @@
                 2,
                 3
               ],
-              "description": "0=Observe 1=Segment 2=NDR (full) 3=Mesh. The numbers are not the tier order (Observe < Segment < Mesh < NDR). Default NDR so evaluators see every module."
+              "description": "Ignored by Axera 19.10.0+: every trial runs as NDR (full). 0=Observe 1=Segment 2=NDR (full) 3=Mesh. The numbers are not the tier order (Observe < Segment < Mesh < NDR)."
             }
           }
         }
@@ -1589,7 +1631,7 @@
         },
         "auditIngest": {
           "type": "object",
-          "description": "Publish POST /api/Internal/Audit (the remote agents' audit stream, token-guarded) on the UI host: an Exact-path Ingress api-audit, or a first VirtualService route. Ingress and Istio only (refused with LoadBalancer and ClusterIP); OpenShift Routes use routes.api.enabled.",
+          "description": "Publish POST /api/ingest/audit (the remote agents' audit stream, each with its own cluster's audit-ingest token) on the UI host: an Exact-path Ingress api-audit, or a first VirtualService route. Ingress and Istio only (refused with LoadBalancer and ClusterIP); OpenShift Routes use routes.api.enabled. /api/Internal/Audit is never published.",
           "properties": {
             "enabled": {
               "type": "boolean"
@@ -1683,13 +1725,14 @@
           "properties": {
             "enabled": {
               "type": "boolean",
-              "description": "Path-scoped Route so REMOTE agent audit forwarders can POST /api/Internal/Audit. Off by default; token-guarded; exposes ONLY `path`."
+              "description": "Path-scoped Route so REMOTE agent audit forwarders can POST /api/ingest/audit, each with its own cluster's audit-ingest token. Off by default; exposes ONLY that path."
             },
             "host": {
               "type": "string"
             },
             "path": {
-              "type": "string"
+              "type": "string",
+              "description": "Ignored since 3.2.0: the Route publishes only /api/ingest/audit."
             },
             "tls": {
               "type": "object",
@@ -1869,7 +1912,7 @@
         },
         "apiClients": {
           "type": "object",
-          "description": "In-cluster callers of the API (port 8080) from other namespaces. List \"axera\" when the agent's audit forwarder on this cluster posts to http://api.<namespace>.svc.<clusterDnsDomain>:8080/api/Internal/Audit.",
+          "description": "In-cluster callers of the API (port 8080) from other namespaces. List \"axera\" when the agent's audit forwarder on this cluster posts to http://api.<namespace>.svc:8080/api/Internal/Audit (axera-force 2.2.0+ treats only a bare Service name, *.svc or *.svc.cluster.local as this cluster).",
           "properties": {
             "namespaces": {
               "type": "array",
@@ -2263,6 +2306,24 @@
         }
       },
       "additionalProperties": false
+    },
+    "systemHealth": {
+      "type": "object",
+      "description": "System Health (Settings > System > System Health): read-only Roles for the API (pods, PVCs, pod metrics) in global.namespace, \"axera-central\", \"axera\" and the namespaces listed here, rendered as integration.namespacedRoles allows. The same list reaches the API as SystemHealth__Namespaces.",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "namespaces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+            "maxLength": 63
+          }
+        }
+      }
     },
     "backup": {
       "type": "object",

@@ -63,10 +63,12 @@ spec:
 {{- end }}
 {{- if (.Values.routes.api).enabled }}
 ---
-# PATH-SCOPED API Route — exposes ONLY the audit ingest path so REMOTE agent audit
-# forwarders (the axera-force agent on monitored clusters) can POST /api/Internal/Audit to this
-# central. Token-guarded (X-Internal-Token). Off by default; NOT the whole API. The
-# browser-facing API stays behind the frontend Route (which blocks /api/Internal).
+# PATH-SCOPED API Route — exposes ONLY the audit ingest, /api/ingest/audit, so REMOTE agent
+# audit forwarders (the axera-force agent on monitored clusters) can POST to this central, each
+# with its own cluster's audit-ingest token. Off by default; NOT the whole API. Since 3.2.0
+# (Axera 19.10.0+) the path is fixed and routes.api.path is ignored: /api/Internal is never
+# published, so the shared internal token never has to leave the cluster. The browser-facing
+# API stays behind the frontend Route (which blocks /api/Internal).
 apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
@@ -82,7 +84,7 @@ spec:
   {{- if $ahost }}
   host: {{ $ahost }}
   {{- end }}
-  path: {{ (.Values.routes.api).path | default "/api/Internal/Audit" | quote }}
+  path: /api/ingest/audit
   to: { kind: Service, name: api }
   port: { targetPort: http }
   tls:

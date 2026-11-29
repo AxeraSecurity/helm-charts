@@ -200,17 +200,50 @@ PodSecurity"), run:
 {{- end }}
 {{- end }}
 {{- if (.Values.auditForwarder).enabled }}
+{{- $afMode := include "axeraforce.auditForwarder.mode" . }}
+{{- if has $afMode (list "internal" "ingest") }}
 
 6. Audit forwarder: DaemonSet axera-audit-forwarder on the control-plane nodes reads
    {{ include "axeraforce.auditLogDir" . }}/audit.log on each of them. The API server must write that file, with an
    audit policy that logs the forwarded resources at level RequestResponse (see the chart README).
      kubectl -n {{ $ns }} get pods -l app=axera-audit-forwarder -o wide
-   It posts to {{ (.Values.auditForwarder).targetUri }}. That must reach the central api Service, not
-   the console host (the console answers 404 to /api/Internal/*). Check the answers it gets:
+{{- if eq $afMode "ingest" }}
+   It posts to {{ (.Values.auditForwarder).targetUri }} with this cluster's own audit-ingest token
+   (Secret {{ .Values.auditForwarder.ingestToken.secretName }}, key {{ .Values.auditForwarder.ingestToken.key | default "token" }}); the central Axera must be 19.10.0 or newer.
+{{- $tokenSecret := lookup "v1" "Secret" $ns .Values.auditForwarder.ingestToken.secretName }}
+{{- if not $tokenSecret }}
+   WARNING: Secret {{ .Values.auditForwarder.ingestToken.secretName }} was not found in namespace {{ $ns }} at render time,
+   so the forwarder pods cannot start. Create it with the token minted for this cluster:
+     kubectl -n {{ $ns }} create secret generic {{ .Values.auditForwarder.ingestToken.secretName }} --from-literal={{ .Values.auditForwarder.ingestToken.key | default "token" }}=<axai_... token>
+{{- end }}
+   After a token rotation: kubectl -n {{ $ns }} rollout restart ds/axera-audit-forwarder
+{{- else }}
+   It posts to {{ (.Values.auditForwarder).targetUri }} (the central api Service on this cluster) with the
+   shared internal token.
+{{- end }}
+   Check the answers it gets:
      kubectl -n {{ $ns }} port-forward <forwarder pod> 9598
      curl -s localhost:9598/metrics | grep http_client_responses_total
-   (the series whose name ends in http_client_responses_total) status 404: targetUri is the console
-   host; 401 / 403: wrong auditForwarder.internalToken.
+   (the series whose name ends in http_client_responses_total) status 401: {{ if eq $afMode "ingest" }}the token is not this cluster's, or was rotated or revoked{{ else }}wrong auditForwarder.internalToken{{ end }};
+   404 / 503: targetUri does not reach the audit ingest path.
+{{- else }}
+
+WARNING: auditForwarder.enabled=true, but NO audit forwarder was rendered ({{ $afMode }}){{ if not .Release.IsInstall }}; this upgrade removes any forwarder that was running{{ end }}.
+{{- if eq $afMode "IngestTokenRequired" }}
+   targetUri is another cluster's /api/ingest/audit: set auditForwarder.ingestToken.secretName to the Secret
+   holding this cluster's own audit-ingest token.
+{{- else }}
+   A forwarder posting off this cluster may only target https://<central host>/api/ingest/audit, with this
+   cluster's own audit-ingest token (auditForwarder.ingestToken); the shared internal token stays in its
+   cluster (Axera 19.10.0+). targetUri is {{ (.Values.auditForwarder).targetUri | quote }}.
+{{- end }}
+   To restore it: mint this cluster's token on the central Axera (a user who may edit cluster registrations:
+   POST /api/SetupThirdParty/<this cluster's registration id>/audit-ingest-token, shown once), then
+     kubectl -n {{ $ns }} create secret generic axera-audit-ingest-token --from-literal=token=<axai_... token>
+   and upgrade with auditForwarder.targetUri=https://<central host>/api/ingest/audit and
+   auditForwarder.ingestToken.secretName=axera-audit-ingest-token (see the chart README, "Audit forwarder").
+   A central Axera on THIS cluster: target http://api.<platform namespace>.svc:8080/api/Internal/Audit instead.
+{{- end }}
 {{- end }}
 {{- if not $p.openshift }}
 

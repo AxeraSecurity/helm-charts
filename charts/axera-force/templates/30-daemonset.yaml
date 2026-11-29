@@ -90,7 +90,7 @@ spec:
       {{- end }}
       initContainers:
         - name: btf-check
-          image: {{ .Values.images.processSensor | quote }}
+          image: {{ include "axeraforce.sensorImage" . | quote }}
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c"]
           args:
@@ -262,9 +262,9 @@ spec:
             {{- end }}
         # ---- PROCESS: the process sensor (container name kept for compatibility) ----
         - name: tetragon
-          image: {{ .Values.images.processSensor | quote }}
+          image: {{ include "axeraforce.sensorImage" . | quote }}
           imagePullPolicy: IfNotPresent
-          # Not privileged: six capabilities, each with a job.
+          # Not privileged: six capabilities, each with a job, plus IPC_LOCK where the SCC allows it.
           #   BPF, PERFMON   load the programs and attach kprobes / tracepoints
           #   SYS_ADMIN      the policy filter: every namespaced or podSelector policy (process enforcement, NDR
           #                  containment) matches through it
@@ -272,13 +272,21 @@ spec:
           #   DAC_OVERRIDE   the sensor creates its bpffs pin directories with mode 0000
           #   SYSLOG         /proc/kallsyms addresses for every kprobe (kptr_restrict)
           #   SYS_RESOURCE   off OpenShift only: RLIMIT_MEMLOCK on 5.8-5.10 kernels (no memory-cgroup accounting)
+          #   IPC_LOCK       the per-CPU perf event rings (68 KiB each) the sensor maps next to its BPF ring buffer.
+          #                  The kernel charges them to root's perf allowance (perf_event_mlock_kb x CPUs) and, once
+          #                  another root eBPF tool on the node has used that up, to RLIMIT_MEMLOCK (8 MiB under
+          #                  CRI-O): past ~120 CPUs the sensor then dies "failed to create perf ring for CPU 120:
+          #                  can't mmap: operation not permitted". Only with the chart's own SCC (createSCC) or off
+          #                  OpenShift: an SCC an admin pre-created without it would refuse the whole agent pod.
+          #                  Without it, process.sensorConfig {"rb-size-total": "4194304"} keeps a 128-CPU node's
+          #                  rings at 4.5 MiB.
           securityContext:
             privileged: false
             runAsUser: 0
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
-              add: ["BPF", "PERFMON", "SYS_ADMIN", "SYS_PTRACE", "DAC_OVERRIDE", "SYSLOG"{{ if not $platform.openshift }}, "SYS_RESOURCE"{{ end }}]
+              add: ["BPF", "PERFMON", "SYS_ADMIN", "SYS_PTRACE", "DAC_OVERRIDE", "SYSLOG"{{ if or (include "axeraforce.createSCC" .) (not $platform.openshift) }}, "IPC_LOCK"{{ end }}{{ if not $platform.openshift }}, "SYS_RESOURCE"{{ end }}]
             seccompProfile: { type: RuntimeDefault }
             seLinuxOptions: { type: spc_t }
             {{- if $apparmorField }}

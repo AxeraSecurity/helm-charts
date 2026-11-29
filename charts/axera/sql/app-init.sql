@@ -9557,3 +9557,656 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261121060823_EgressFirewallRuleHits') THEN
+    CREATE TABLE "EgressFirewallRuleHits" (
+        "ClusterName" character varying(200) NOT NULL,
+        "Namespace" character varying(63) NOT NULL,
+        "VersionNumber" integer NOT NULL,
+        "RuleIndex" integer NOT NULL,
+        "Verdict" character varying(8) NOT NULL,
+        "HourStart" timestamp with time zone NOT NULL,
+        "AclCount" bigint NOT NULL,
+        "LastHitAt" timestamp with time zone NOT NULL,
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_EgressFirewallRuleHits" PRIMARY KEY ("ClusterName", "Namespace", "VersionNumber", "RuleIndex", "Verdict", "HourStart")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261121060823_EgressFirewallRuleHits') THEN
+    CREATE INDEX "IX_EgressFirewallRuleHits_HourStart" ON "EgressFirewallRuleHits" ("HourStart");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261121060823_EgressFirewallRuleHits') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261121060823_EgressFirewallRuleHits', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127070506_GraphVisibility') THEN
+    CREATE TABLE "GraphVisibilityEntries" (
+        "Id" uuid NOT NULL,
+        "Class" character varying(32) NOT NULL,
+        "Match" character varying(32) NOT NULL,
+        "Cluster" character varying(200),
+        "Namespace" character varying(64),
+        "Workload" character varying(253),
+        "Cidr" character varying(64),
+        "Fqdn" character varying(255),
+        "Reason" character varying(500),
+        "Source" character varying(200),
+        "ActiveFrom" timestamp with time zone,
+        "ActiveUntil" timestamp with time zone,
+        "Key" character varying(1024) NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_GraphVisibilityEntries" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127070506_GraphVisibility') THEN
+    CREATE TABLE "GraphVisibilitySettings" (
+        "Id" uuid NOT NULL,
+        "Config" jsonb NOT NULL,
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        "UpdatedBy" text,
+        CONSTRAINT "PK_GraphVisibilitySettings" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127070506_GraphVisibility') THEN
+    CREATE UNIQUE INDEX "IX_GraphVisibilityEntries_Key" ON "GraphVisibilityEntries" ("Key");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127070506_GraphVisibility') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261127070506_GraphVisibility', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127082404_FlowWindowOverrides') THEN
+    CREATE TABLE "FlowWindowOverrides" (
+        "ClusterName" character varying(200) NOT NULL,
+        "IdleMinutes" integer,
+        "LiveWindowDays" integer,
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        "UpdatedBy" character varying(256),
+        CONSTRAINT "PK_FlowWindowOverrides" PRIMARY KEY ("ClusterName")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127082404_FlowWindowOverrides') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261127082404_FlowWindowOverrides', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127113820_ConnectionEvidenceStream') THEN
+    ALTER TABLE "SiemSettings" ADD "ConnectionsDestinationId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127113820_ConnectionEvidenceStream') THEN
+    ALTER TABLE "SiemSettings" ADD "ConnectionsExcludedClusters" text[];
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127113820_ConnectionEvidenceStream') THEN
+    ALTER TABLE "SiemSettings" ADD "ConnectionsExcludedNamespaces" text[];
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127113820_ConnectionEvidenceStream') THEN
+    ALTER TABLE "SiemSettings" ADD "ForwardConnections" boolean NOT NULL DEFAULT TRUE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127113820_ConnectionEvidenceStream') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261127113820_ConnectionEvidenceStream', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127143923_PolicySets') THEN
+    CREATE TABLE "PolicySetSnapshots" (
+        "Id" uuid NOT NULL,
+        "ClusterName" text NOT NULL,
+        "CollectionId" uuid NOT NULL,
+        "CollectionName" text NOT NULL,
+        "Trigger" text NOT NULL,
+        "TakenAt" timestamp with time zone NOT NULL,
+        "TakenBy" text,
+        "ItemsJson" jsonb NOT NULL,
+        "SetHash" text NOT NULL,
+        "PolicyCount" integer NOT NULL,
+        "RevertOfSnapshotId" uuid,
+        CONSTRAINT "PK_PolicySetSnapshots" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127143923_PolicySets') THEN
+    CREATE TABLE "PolicySetStates" (
+        "ClusterName" text NOT NULL,
+        "CollectionId" uuid NOT NULL,
+        "CollectionName" text NOT NULL,
+        "LastChangeAt" timestamp with time zone,
+        "LastActionAt" timestamp with time zone NOT NULL,
+        "ManualChoiceAt" timestamp with time zone,
+        "StableSnapshotId" uuid,
+        "StableKind" text,
+        "StableAt" timestamp with time zone,
+        "StableBy" text,
+        CONSTRAINT "PK_PolicySetStates" PRIMARY KEY ("ClusterName", "CollectionId")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127143923_PolicySets') THEN
+    CREATE INDEX "IX_PolicySetSnapshots_ClusterName_CollectionId_TakenAt" ON "PolicySetSnapshots" ("ClusterName", "CollectionId", "TakenAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127143923_PolicySets') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261127143923_PolicySets', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127155338_DirectoryGroupCollections') THEN
+    ALTER TABLE "OpenShiftIntegrations" ADD "DefaultCollectionId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127155338_DirectoryGroupCollections') THEN
+    ALTER TABLE "OcpGroupMappings" ADD "CollectionId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127155338_DirectoryGroupCollections') THEN
+    ALTER TABLE "LDAPConnections" ADD "DefaultCollectionId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127155338_DirectoryGroupCollections') THEN
+    ALTER TABLE "AspNetUsers" ADD "DataScopeSource" character varying(16);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127155338_DirectoryGroupCollections') THEN
+    ALTER TABLE "ADRoleMappings" ADD "CollectionId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261127155338_DirectoryGroupCollections') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261127155338_DirectoryGroupCollections', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128155938_LicenceTrialAndBinding') THEN
+    ALTER TABLE "LicenseInfos" ADD "LastIdentityMatchAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128155938_LicenceTrialAndBinding') THEN
+    ALTER TABLE "LicenseInfos" ADD "TrialStartedAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128155938_LicenceTrialAndBinding') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261128155938_LicenceTrialAndBinding', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128175008_AccountSessions') THEN
+    CREATE TABLE "AccountSessions" (
+        "Id" character varying(32) NOT NULL,
+        "UserId" text NOT NULL,
+        "RefreshTokenHash" character varying(64),
+        "PreviousRefreshTokenHash" character varying(64),
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "ExpiresAt" timestamp with time zone NOT NULL,
+        "LastRefreshedAt" timestamp with time zone,
+        "RevokedAt" timestamp with time zone,
+        CONSTRAINT "PK_AccountSessions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_AccountSessions_AspNetUsers_UserId" FOREIGN KEY ("UserId") REFERENCES "AspNetUsers" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128175008_AccountSessions') THEN
+    CREATE INDEX "IX_AccountSessions_PreviousRefreshTokenHash" ON "AccountSessions" ("PreviousRefreshTokenHash");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128175008_AccountSessions') THEN
+    CREATE UNIQUE INDEX "IX_AccountSessions_RefreshTokenHash" ON "AccountSessions" ("RefreshTokenHash");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128175008_AccountSessions') THEN
+    CREATE INDEX "IX_AccountSessions_UserId" ON "AccountSessions" ("UserId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128175008_AccountSessions') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261128175008_AccountSessions', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128175503_IncidentSourcesAndExpectedActivity') THEN
+    ALTER TABLE "ThreatIntelExclusions" ADD "Actor" character varying(256);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128175503_IncidentSourcesAndExpectedActivity') THEN
+    ALTER TABLE "ThreatIntelExclusions" ADD "AddressRange" character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128175503_IncidentSourcesAndExpectedActivity') THEN
+    ALTER TABLE "ThreatIntelExclusions" ADD "AuditRule" character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128175503_IncidentSourcesAndExpectedActivity') THEN
+    ALTER TABLE "ThreatIntelExclusions" ADD "ClientFamily" character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128175503_IncidentSourcesAndExpectedActivity') THEN
+    ALTER TABLE "ThreatIntelExclusions" ADD "ExpiresAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128175503_IncidentSourcesAndExpectedActivity') THEN
+    ALTER TABLE "ThreatIntelExclusions" ADD "HitCount" integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128175503_IncidentSourcesAndExpectedActivity') THEN
+    ALTER TABLE "ThreatIntelExclusions" ADD "LastHitAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128175503_IncidentSourcesAndExpectedActivity') THEN
+    ALTER TABLE "Incidents" ADD "SourceKeys" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128175503_IncidentSourcesAndExpectedActivity') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261128175503_IncidentSourcesAndExpectedActivity', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128182949_ClusterAuditIngestTokens') THEN
+    CREATE TABLE "ClusterAuditIngestTokens" (
+        "Id" uuid NOT NULL,
+        "SetupThirdPartyId" uuid NOT NULL,
+        "TokenHash" character varying(64) NOT NULL,
+        "MintedAt" timestamp with time zone NOT NULL,
+        "MintedBy" character varying(256),
+        CONSTRAINT "PK_ClusterAuditIngestTokens" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ClusterAuditIngestTokens_SetupThirdParties_SetupThirdPartyId" FOREIGN KEY ("SetupThirdPartyId") REFERENCES "SetupThirdParties" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128182949_ClusterAuditIngestTokens') THEN
+    CREATE UNIQUE INDEX "IX_ClusterAuditIngestTokens_Cluster" ON "ClusterAuditIngestTokens" ("SetupThirdPartyId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128182949_ClusterAuditIngestTokens') THEN
+    CREATE UNIQUE INDEX "IX_ClusterAuditIngestTokens_TokenHash" ON "ClusterAuditIngestTokens" ("TokenHash");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128182949_ClusterAuditIngestTokens') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261128182949_ClusterAuditIngestTokens', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128214236_ChangeControlEvidence') THEN
+    ALTER TABLE "OldNetworkPolicyRecords" ADD "ChangeGitRef" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128214236_ChangeControlEvidence') THEN
+    ALTER TABLE "OldNetworkPolicyRecords" ADD "ChangeTicketKey" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128214236_ChangeControlEvidence') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "ChangeControlVersion" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128214236_ChangeControlEvidence') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "ChangeGitRef" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128214236_ChangeControlEvidence') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "ChangeTicketKey" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128214236_ChangeControlEvidence') THEN
+    CREATE TABLE "ChangeTickets" (
+        "Id" uuid NOT NULL,
+        "Key" text NOT NULL,
+        "Provider" text NOT NULL,
+        "ClusterName" text NOT NULL,
+        "Namespace" text NOT NULL,
+        "FiledByAppUserId" text,
+        "FiledBy" text,
+        "FiledAt" timestamp with time zone NOT NULL,
+        "RequestId" text,
+        CONSTRAINT "PK_ChangeTickets" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128214236_ChangeControlEvidence') THEN
+    CREATE INDEX "IX_ChangeTickets_Key" ON "ChangeTickets" ("Key", "ClusterName", "Namespace");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128214236_ChangeControlEvidence') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261128214236_ChangeControlEvidence', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128223211_GitConnectionTls') THEN
+    ALTER TABLE "GitLabProviderSettings" ADD "AllowInsecureTls" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128223211_GitConnectionTls') THEN
+    ALTER TABLE "GitLabProviderSettings" ADD "CaCertPem" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128223211_GitConnectionTls') THEN
+    ALTER TABLE "GitHubProviderSettings" ADD "AllowInsecureTls" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128223211_GitConnectionTls') THEN
+    ALTER TABLE "GitHubProviderSettings" ADD "CaCertPem" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128223211_GitConnectionTls') THEN
+    ALTER TABLE "BitBucketProviderSettings" ADD "AllowInsecureTls" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128223211_GitConnectionTls') THEN
+    ALTER TABLE "BitBucketProviderSettings" ADD "CaCertPem" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128223211_GitConnectionTls') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261128223211_GitConnectionTls', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128224908_SiemForwardSkipped') THEN
+    ALTER TABLE "Incidents" ADD "ForwardSkipped" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128224908_SiemForwardSkipped') THEN
+    ALTER TABLE "AuditEntries" ADD "ForwardSkipped" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128224908_SiemForwardSkipped') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261128224908_SiemForwardSkipped', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128230429_BitbucketDataCenter') THEN
+    ALTER TABLE "BitBucketProviderSettings" ADD "BaseUrl" character varying(200);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128230429_BitbucketDataCenter') THEN
+    ALTER TABLE "BitBucketProviderSettings" ADD "Deployment" character varying(20) NOT NULL DEFAULT 'cloud';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128230429_BitbucketDataCenter') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261128230429_BitbucketDataCenter', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128233242_AzureDevOpsGitProvider') THEN
+    CREATE TABLE "AzureDevOpsGitProviderSettings" (
+        "Id" uuid NOT NULL,
+        "GitProviderSettingsId" uuid NOT NULL,
+        "ServerUrl" character varying(200) NOT NULL,
+        "Token" character varying(500),
+        "DefaultProject" character varying(200),
+        "DefaultRepository" character varying(200),
+        "DefaultBaseBranch" character varying(100) NOT NULL DEFAULT 'main',
+        "CaCertPem" text,
+        "AllowInsecureTls" boolean NOT NULL DEFAULT FALSE,
+        "CreatedAt" timestamp with time zone,
+        "UpdatedAt" timestamp with time zone,
+        CONSTRAINT "PK_AzureDevOpsGitProviderSettings" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_AzureDevOpsGitProviderSettings_GitProviderSettings_GitProvi~" FOREIGN KEY ("GitProviderSettingsId") REFERENCES "GitProviderSettings" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128233242_AzureDevOpsGitProvider') THEN
+    CREATE UNIQUE INDEX "IX_AzureDevOpsGitProviderSettings_GitProviderSettingsId" ON "AzureDevOpsGitProviderSettings" ("GitProviderSettingsId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261128233242_AzureDevOpsGitProvider') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261128233242_AzureDevOpsGitProvider', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;

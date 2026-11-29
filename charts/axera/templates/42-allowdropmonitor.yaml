@@ -52,6 +52,10 @@ spec:
             - { name: ASPNETCORE_URLS, value: "http://+:8080" }
             - name: ConnectionStrings__DefaultConnection
               valueFrom: { secretKeyRef: { name: {{ include "axera.dbSecretName" . }}, key: APP_DB_CONNSTR } }
+            # Data scope: a collection-scoped caller's collections are read from Radar's database.
+            # Without it such a caller reads no OVN counters; unrestricted callers are unaffected.
+            - name: ConnectionStrings__Radar
+              valueFrom: { secretKeyRef: { name: {{ include "axera.dbSecretName" . }}, key: RADAR_DB_CONNSTR } }
             {{- include "axera.pgCaAppEnv" . | nindent 12 }}
           # Startup, readiness and liveness probes with 5 s timeouts. operands.v1330 picks
           # httpGet /healthz (the first middleware: ahead of CORS, auth, the licence check and the

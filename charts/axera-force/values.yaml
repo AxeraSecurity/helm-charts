@@ -249,6 +249,17 @@ images:
   # The audit forwarder (auditForwarder.enabled only).
   auditForwarder: "docker.io/timberio/vector:0.40.1-debian@sha256:881a3728091fab7a39dade6ca70f1e76e14e0a308bdb57a00009dc3d0b54e74d"
 
+# The process sensor's policy filter fix. With the sensor's cgroup id map on (a CRI socket hint in effect:
+# k3s, RKE2 and Anthos by default, or process.criSocket), an images.processSensor equal to `replaces` runs
+# `image` instead: the same upstream v1.7.1 with only its BPF objects rebuilt (the policy filter check also
+# looks up the process's own cgroup id), so podSelector policies (process enforcement, NDR containment) fire on
+# nodes whose runtime puts a container's processes in a child cgroup. Any other images.processSensor is kept as
+# given. A private mirror: mirror both images and set images.processSensor and replaces to the mirrored stock
+# image and image to the mirrored fix (or point images.processSensor at the mirrored fix directly).
+sensorPolicyFilterFix:
+  replaces: "quay.io/cilium/tetragon:v1.7.1@sha256:afc9458ba4bc3f2795da3df6b03d88ce50e175ac3903027de8036e2046b84a02"
+  image: "quay.io/axera/process-sensor:v1.7.1-axera-pf1@sha256:221cf0b8c6cfded692454f4a16a2ccf7ef633be34594e42b9c76310ec9d73c34"
+
 # Pull secrets for a private mirror (kubernetes.io/dockerconfigjson Secrets in namespace axera), for
 # the agent and the audit forwarder: [ "my-registry" ] or [ { name: my-registry } ].
 imagePullSecrets: []
@@ -364,16 +375,27 @@ resourceDefaults:
 # RequestResponse (see the README).
 auditForwarder:
   enabled: false
-  # https://<host that reaches the central api Service>/api/Internal/Audit. NOT the console host: the
-  # console answers 404 to /api/Internal/*, and the forwarder drops a batch answered 404.
-  #   Central from the axera chart on OpenShift: set routes.api.enabled=true and routes.api.host there,
-  #     then use https://<routes.api.host>/api/Internal/Audit.
-  #   Operator-installed central: https://api-axera-central.apps.<clusterDomain>/api/Internal/Audit.
-  #   Central behind an Ingress or Istio: expose only the path /api/Internal/Audit (pathType Exact) to
-  #     Service api, port 8080, in the platform namespace (see the README).
+  # Where to post (2.2.0; the central Axera must be 19.10.0 or newer):
+  #   Central Axera on ANOTHER cluster: https://<central host>/api/ingest/audit, with this cluster's own
+  #     audit-ingest token (ingestToken below). That one path is published by the axera chart's
+  #     routes.api.enabled (OpenShift: https://<routes.api.host>/api/ingest/audit) or
+  #     expose.auditIngest.enabled (Ingress / Istio: https://<expose.frontend.host>/api/ingest/audit), or
+  #     by the operator's spec.routes.api. Any other off-cluster target (the /api/Internal/Audit of
+  #     earlier charts included) renders NO forwarder: the shared internal token never leaves its cluster.
+  #   Central Axera on THIS cluster: http://api.<platform namespace>.svc:8080/api/Internal/Audit, with
+  #     internalToken (the axera chart's networkPolicies.apiClients.namespaces must list "axera").
   targetUri: ""
-  # The central platform's internal token. Pass it with --set-file / a values file kept out of git.
+  # The central platform's internal token, only for a target on THIS cluster (a bare Service name, *.svc
+  # or *.svc.cluster.local). Pass it with --set-file / a values file kept out of git.
   internalToken: ""
+  # This cluster's own audit-ingest token, for a target on another cluster: a Secret in this namespace
+  # (kubectl -n axera create secret generic axera-audit-ingest-token --from-literal=token=<axai_...>).
+  # Mint it on the central Axera as a user who may edit cluster registrations:
+  # POST /api/SetupThirdParty/<this cluster's registration id>/audit-ingest-token (shown once; a new mint
+  # stops the previous token). After a rotation: kubectl -n axera rollout restart ds/axera-audit-forwarder.
+  ingestToken:
+    secretName: ""
+    key: token
   caCert: ""                         # PEM of the CA that signed the central API's certificate
   insecureSkipVerify: false          # test only
   # The host directory holding audit.log. Empty: /var/log/kube-apiserver on OpenShift; required elsewhere

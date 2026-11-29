@@ -7,8 +7,8 @@ description: >-
   Axera platform through Kafka, with an optional packet-capture sidecar, an optional API audit
   forwarder, and the integration ServiceAccount used to register the cluster in Axera.
 type: application
-version: 2.1.1
-appVersion: "19.0.0"
+version: 2.2.0
+appVersion: "19.12.0"
 # Pod Security Admission (namespace "axera" must be privileged) is GA from 1.25.
 kubeVersion: ">=1.25.0-0"
 home: https://axerasecurity.com
@@ -40,6 +40,8 @@ annotations:
       image: quay.io/netobserv/flowlogs-pipeline:v1.11.5-community@sha256:d6c6a1cc9ac181689f9f317ae06f485d4dab19edc3aa3a083bc78d203b3be7b9
     - name: process-sensor
       image: quay.io/cilium/tetragon:v1.7.1@sha256:afc9458ba4bc3f2795da3df6b03d88ce50e175ac3903027de8036e2046b84a02
+    - name: process-sensor-policy-filter-fix
+      image: quay.io/axera/process-sensor:v1.7.1-axera-pf1@sha256:221cf0b8c6cfded692454f4a16a2ccf7ef633be34594e42b9c76310ec9d73c34
     - name: shipper
       image: quay.io/axera/fluent-bit:4.2.8@sha256:f8c65280140252318fb5a20450face7e6af505245546d62f4a3cc7166489f764
       platforms:

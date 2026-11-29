@@ -233,7 +233,7 @@ true
 {{- printf "%ss" (trimSuffix "s" $t) -}}
 {{- end }}
 
-{{/* "true" when the agents' audit ingest path (POST /api/Internal/Audit, exact) is published on the
+{{/* "true" when the agents' audit ingest path (POST /api/ingest/audit, exact) is published on the
      UI host for remote audit forwarders: expose.auditIngest.enabled with an Ingress or Istio front
      door. A Route publishes it with routes.api.enabled instead; a LoadBalancer or ClusterIP front
      door cannot route by path, so asking for it there fails. */}}
@@ -1068,3 +1068,24 @@ Create
 - { name: Metrics__Enabled, value: {{ if include "axera.metricsEnabled" . }}"true"{{ else }}"false"{{ end }} }
 - { name: Metrics__Port, value: "9090" }
 {{- end }}
+
+{{/* The flow windows' install defaults (app.flowWindows) as env for Radar and the API: each key renders
+     only when set and not null, so an unset block renders nothing and an upgrade restarts nothing; a set
+     value lives in the pod template, so changing it restarts both pods. Axera 19.9.0+ reads them. */}}
+{{- define "axera.flowWindowsEnv" -}}
+{{- $fw := (.Values.app).flowWindows | default dict -}}
+{{- if and (hasKey $fw "idleMinutes") (ne $fw.idleMinutes nil) }}
+- { name: Radar__Flows__StaleDropMinutes, value: {{ printf "%d" (int64 $fw.idleMinutes) | quote }} }
+{{- end }}
+{{- if and (hasKey $fw "liveWindowDays") (ne $fw.liveWindowDays nil) }}
+- { name: Radar__Flows__LiveWindowDays, value: {{ printf "%d" (int64 $fw.liveWindowDays) | quote }} }
+{{- end }}
+{{- end -}}
+
+{{/* Settings > System > System Health: the namespaces the API reads (SystemHealth__Namespaces, 40-api.yaml)
+     and is granted (03-system-health-rbac.yaml), comma-joined: global.namespace, "axera-central", "axera"
+     and systemHealth.namespaces. */}}
+{{- define "axera.systemHealthNamespaces" -}}
+{{- $extra := (.Values.systemHealth | default dict).namespaces | default list -}}
+{{- concat (list .Values.global.namespace "axera-central" "axera") $extra | compact | uniq | join "," -}}
+{{- end -}}

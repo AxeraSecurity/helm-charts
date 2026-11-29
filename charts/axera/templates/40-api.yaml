@@ -97,6 +97,8 @@ spec:
           env:
             - { name: ASPNETCORE_ENVIRONMENT, value: Production }
             - { name: ASPNETCORE_URLS, value: "http://+:8080" }
+            # Flow windows' install defaults (app.flowWindows), only the keys that are set.
+            {{- with include "axera.flowWindowsEnv" . | trim }}{{ . | nindent 12 }}{{- end }}
             # The metrics endpoint: the process adds the 9090 listener itself, next to the
             # URLs above; Metrics__Enabled false serves nothing there.
             {{- include "axera.metricsEnv" . | nindent 12 }}
@@ -126,6 +128,9 @@ spec:
             # and, from v13.3.0, the shipped agent namespaces). Listed explicitly as well, so the
             # install says what it protects: "axera" is where the AxeraForce agent DaemonSet runs.
             - { name: AXERA_PROTECTED_NAMESPACES, value: "{{ .Values.app.protectedNamespaces | default "axera,axera-flow,axera-process,axera-force" }}" }
+            # Settings > System > System Health reads the pods of these namespaces; 03-system-health-rbac.yaml
+            # grants the same list (axera.systemHealthNamespaces).
+            - { name: SystemHealth__Namespaces, value: {{ include "axera.systemHealthNamespaces" . | quote }} }
             # Axera's own ServiceAccounts, matched EXACTLY (namespace:name). The mesh-policy-tamper
             # and rbac-escalation detectors, Mesh > Policies > Hygiene (write authority) and NetworkPolicy "who modified"
             # treat a write by one of these as Axera's own; any other identity, including a tenant

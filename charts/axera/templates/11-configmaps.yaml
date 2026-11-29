@@ -284,6 +284,8 @@ data:
   Radar__FlowVerdictLedger__Enabled: {{ .Values.app.flowVerdictLedger.enabled | quote }}
   Radar__FlowVerdictLedger__PairHourlyRetentionDays: {{ .Values.app.flowVerdictLedger.pairHourlyRetentionDays | quote }}
   Radar__FlowVerdictLedger__RetentionDays: {{ .Values.app.flowVerdictLedger.retentionDays | quote }}
+  # Egress NAT per connection (app.egressConnections.enabled); anything but an explicit false is on.
+  Radar__EgressConnections__Enabled: {{ ne (toString ((.Values.app).egressConnections).enabled) "false" | quote }}
   {{- /* app.performance: rendered only when set, so an unset knob
          keeps Radar's own default. int64 so a large value never renders as 1e+06. */}}
   {{- $perf := (.Values.app).performance | default dict }}

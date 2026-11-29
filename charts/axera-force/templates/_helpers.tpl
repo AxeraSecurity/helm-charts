@@ -324,7 +324,30 @@ is version {{ $ver }}, older than v1.11.4
 {{/* The sensor image's version, the only part of the image reference the association health reports: the tag
      (a digest shortened to its first 12 hex), never the registry or repository. "" when it has neither. */}}
 {{- define "axeraforce.sensorVersion" -}}
-{{- include "axeraforce.imageVersion" .Values.images.processSensor -}}
+{{- include "axeraforce.imageVersion" (include "axeraforce.sensorImage" .) -}}
+{{- end }}
+
+{{/* The sensor image the agent runs (btf-check and the sensor container): images.processSensor, except in one
+     case. When the sensor's cgroup id map is on (a CRI socket hint in effect, so the sensor starts with
+     --enable-cgidmap; or process.sensorConfig enable-cgidmap "true" without a TracingPolicy podSelector) and
+     images.processSensor is still the stock image this chart ships (sensorPolicyFilterFix.replaces), the agent runs
+     sensorPolicyFilterFix.image instead: the same upstream release with ONLY its BPF objects rebuilt with the
+     policy filter fix. Without it, on a node whose runtime puts a container's processes in a child cgroup, the
+     policy filter registers the child while the BPF check looks up the tracker id (the parent scope): every
+     podSelector policy (process enforcement, NDR containment) silently never fires there. Any other
+     images.processSensor is kept as given; without the cgroup id map there is no tracker and the stock image
+     behaves the same. */}}
+{{- define "axeraforce.sensorImage" -}}
+{{- $img := toString .Values.images.processSensor -}}
+{{- $fix := .Values.sensorPolicyFilterFix | default dict -}}
+{{- $p := .Values.process | default dict -}}
+{{- $cgidmap := (include "axeraforce.criHint" . | fromJson).cgidmap -}}
+{{- if and (not $p.tracingPolicyPodSelector) (eq (toString (get ($p.sensorConfig | default dict) "enable-cgidmap")) "true") }}{{ $cgidmap = true }}{{ end -}}
+{{- if and $fix.image (eq $img (toString $fix.replaces)) $cgidmap -}}
+{{- toString $fix.image -}}
+{{- else -}}
+{{- $img -}}
+{{- end -}}
 {{- end }}
 
 {{/* The version part of an image reference: its tag, else a digest shortened to "sha256:<12 hex>", else "". */}}
@@ -849,10 +872,10 @@ is version {{ $ver }}, older than v1.11.4
 {{- fail "auditForwarder.enabled is not supported on Anthos: the API server's audit log is not a file on user-cluster nodes (it goes to a volume or to Cloud Audit Logs). Set auditForwarder.enabled: false." -}}
 {{- end -}}
 {{- if not (.Values.auditForwarder).targetUri -}}
-{{- fail "auditForwarder.enabled needs auditForwarder.targetUri: the central Axera API's audit endpoint, https://<central API host>/api/Internal/Audit" -}}
+{{- fail "auditForwarder.enabled needs auditForwarder.targetUri: https://<central host>/api/ingest/audit (with auditForwarder.ingestToken) for a central Axera on another cluster, or http://api.<platform namespace>.svc:8080/api/Internal/Audit (with auditForwarder.internalToken) for one on this cluster" -}}
 {{- end -}}
-{{- if not (.Values.auditForwarder).internalToken -}}
-{{- fail "auditForwarder.enabled needs auditForwarder.internalToken: the central platform's internal token (pass it with --set or a values file kept out of version control)" -}}
+{{- if and (eq (include "axeraforce.auditForwarder.mode" .) "internal") (not (.Values.auditForwarder).internalToken) -}}
+{{- fail "auditForwarder.targetUri is a Service of this cluster, so auditForwarder.internalToken is needed: the central platform's internal token (pass it with --set-file or a values file kept out of version control)" -}}
 {{- end -}}
 {{- $dir := include "axeraforce.auditLogDir" . -}}
 {{- if not $dir -}}

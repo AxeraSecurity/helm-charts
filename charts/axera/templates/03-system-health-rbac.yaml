@@ -1,0 +1,54 @@
+{{- include "axera.init" . }}
+{{- /*
+Settings > System > System Health: the API pod (axera-sa) reads Axera's platform namespaces: the pods
+(status, restarts, resources), their PersistentVolumeClaims (capacity, so a database disk can be measured)
+and the pods' live usage from the metrics server. Read-only.
+
+The namespaces are this release's own (global.namespace), the two the shipped installs use, "axera-central"
+(this chart's usual namespace) and "axera" (the agents' namespace, axera-force), and any listed in
+systemHealth.namespaces. 40-api.yaml passes the same list to the API as SystemHealth__Namespaces, so what it
+reads and what it may read are one list.
+
+A Role cannot be created in a namespace that does not exist, so the Roles outside global.namespace follow
+integration.namespacedRoles (02-integration-rbac.yaml): auto renders one when Helm lookup finds the namespace
+(a namespace created later gets its Role on the next helm upgrade), always renders every one without asking
+(helm template / GitOps: create the namespaces first), never renders only the own namespace's. A namespace
+without a Role reads on the page as "no access", never as healthy.
+*/}}
+{{- $sh := .Values.systemHealth | default dict }}
+{{- if ne (toString (dig "enabled" true $sh)) "false" }}
+{{- $namespacedRoles := dig "namespacedRoles" "auto" (.Values.integration | default dict) | default "auto" | toString }}
+{{- range $ns := include "axera.systemHealthNamespaces" . | splitList "," }}
+{{- if or (eq $ns $.Values.global.namespace) (eq $namespacedRoles "always") (and (eq $namespacedRoles "auto") (lookup "v1" "Namespace" "" $ns)) }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: axera-system-health-reader-{{ $.Values.global.namespace }}
+  namespace: {{ $ns }}
+  labels: {{- include "axera.labels" $ | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "persistentvolumeclaims"]
+    verbs: ["get", "list"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: axera-system-health-reader-{{ $.Values.global.namespace }}
+  namespace: {{ $ns }}
+  labels: {{- include "axera.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: axera-system-health-reader-{{ $.Values.global.namespace }}
+subjects:
+  - kind: ServiceAccount
+    name: axera-sa
+    namespace: {{ $.Values.global.namespace }}
+{{- end }}
+{{- end }}
+{{- end }}
