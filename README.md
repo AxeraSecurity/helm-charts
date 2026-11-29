@@ -14,8 +14,8 @@ helm search repo axera
 
 | Chart | Version | Axera | What it installs | Namespace |
 |---|---|---|---|---|
-| [`axera`](charts/axera) | 3.1.0 | 19.0.0 | The **platform**: web console, API, analysis engine, policy watcher and, optionally, its own PostgreSQL and Kafka | any except `axera` (the examples use `axera-central`) |
-| [`axera-force`](charts/axera-force) | 2.1.1 | 19.0.0 | The **cluster agent**, one DaemonSet: network flows, process activity and packet capture for one cluster, sent to the platform through Kafka | must be `axera` |
+| [`axera`](charts/axera) | 3.2.0 | 19.12.0 | The **platform**: web console, API, analysis engine, policy watcher and, optionally, its own PostgreSQL and Kafka | any except `axera` (the examples use `axera-central`) |
+| [`axera-force`](charts/axera-force) | 2.2.0 | 19.12.0 | The **cluster agent**, one DaemonSet: network flows, process activity and packet capture for one cluster, sent to the platform through Kafka | must be `axera` |
 | `axera` (legacy, OpenShift only) | 1.4.0 | 8.3.0 | The earlier platform chart for OpenShift, kept in this repository | `axera` |
 
 `helm install` or `helm upgrade` of `axera/axera` without `--version` takes the newest 3.x. To stay on
@@ -209,8 +209,8 @@ per distribution.
 ## Offline / air-gapped
 
 ```bash
-helm pull axera/axera --version 3.1.0
-helm pull axera/axera-force --version 2.1.1
+helm pull axera/axera --version 3.2.0
+helm pull axera/axera-force --version 2.2.0
 helm show chart axera/axera         # the artifacthub.io/images annotation lists every image
 helm show chart axera/axera-force
 ```

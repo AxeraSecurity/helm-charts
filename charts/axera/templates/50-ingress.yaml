@@ -47,9 +47,9 @@
   cut slow reads into a 504), edge TLS termination and the HSTS header (expose.frontend.hstsHeader).
 
   Audit ingest (expose.auditIngest.enabled): a second Ingress, api-audit, on the same host, class
-  and TLS, with ONE exact path, /api/Internal/Audit → Service api:8080, for remote agents' audit
-  forwarders (token-guarded by the API). The UI path cannot carry it: the console refuses
-  /api/Internal/* on purpose.
+  and TLS, with ONE exact path, /api/ingest/audit → Service api:8080, for remote agents' audit
+  forwarders, each posting with its own cluster's audit-ingest token (Axera 19.10.0+). Since 3.2.0
+  /api/Internal/Audit is no longer published: the shared internal token stays in the cluster.
 */}}
 {{- if eq (include "axera.exposeType" .) "Ingress" }}
 {{- $fe := .Values.expose.frontend | default dict }}
@@ -176,7 +176,7 @@ spec:
     - http:
     {{- end }}
         paths:
-          - path: /api/Internal/Audit
+          - path: /api/ingest/audit
             pathType: Exact
             backend:
               service:

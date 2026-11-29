@@ -135,6 +135,10 @@ template:
   Trial license bootstrap. Runs once after migration jobs and seeds a
   signature-less "Trial" license row when LicenseInfos is empty.
   Idempotent: re-runs are a no-op once any license (trial or real) exists.
+  Since Axera 19.10.0 the backend caps every trial in code: it runs as the NDR
+  edition whatever is seeded (licensing.trial.edition is ignored), it lasts at
+  most 60 days from its first evaluation (a larger licensing.trial.days is
+  clamped to 60), and it gets the clock-rollback check.
 */}}
 {{- /* Named by a hash of its own spec: a Job whose pod template changes under the same name is refused ("field is immutable"). A changed spec is a new Job; Helm removes the superseded one. */}}
 {{- $jobSpec := include "axera.trialBootstrapJobSpec" . }}

@@ -35,12 +35,13 @@
 #      same -f files.
 #   6. Register it in the UI with that cluster's direct API URL and its axera/axera-sa-token token,
 #      under the same name as clusterName.
-#   Audit stream (optional, auditForwarder in the agent chart): targetUri
-#   https://<audit host>/api/Internal/Audit, where <audit host> is routes.api.host (default
+#   Audit stream (optional, auditForwarder in the agent chart 2.2.0+): targetUri
+#   https://<audit host>/api/ingest/audit, where <audit host> is routes.api.host (default
 #   api-axera-central.<global.clusterDomain>) with the OpenShift Route, or expose.frontend.host with
-#   expose.auditIngest on Ingress / Istio. internalToken = key Internal__Token of
-#   axera-central/axera-app-secret:
-#     kubectl -n axera-central get secret axera-app-secret -o jsonpath='{.data.Internal__Token}' | base64 -d
+#   expose.auditIngest on Ingress / Istio, and auditForwarder.ingestToken.secretName naming a Secret in
+#   the agent's namespace that holds THAT cluster's own audit-ingest token, minted here by a user who
+#   may edit cluster registrations: POST /api/SetupThirdParty/<registration id>/audit-ingest-token.
+#   The platform's internal token never leaves this cluster.
 
 postgres:
   external: true
@@ -73,7 +74,7 @@ app:
   dpKeysStore: Database
 
 # Remote agents post the cluster API audit stream to the platform on ONE exact path,
-# /api/Internal/Audit (token-guarded): through the path-scoped Route on OpenShift ...
+# /api/ingest/audit (each with its own cluster's token): through the path-scoped Route on OpenShift ...
 routes:
   api:
     enabled: true

@@ -106,7 +106,8 @@ subjects:
 # License module RBAC (every distribution).
 # API pod needs to:
 #   1. List worker nodes (count vs license maxWorkerNodes)
-#   2. On OpenShift, read ClusterVersion (config.openshift.io) for cluster UID binding
+#   2. Read the cluster identity a bound licence is checked against: on OpenShift the
+#      ClusterVersion ID (config.openshift.io), elsewhere the kube-system namespace UID
 # ----------------------------------------------------------------------------
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -122,6 +123,11 @@ rules:
     resources: ["clusterversions"]
     verbs: ["get", "list"]
   {{- end }}
+  # Off OpenShift a bound licence is checked against the kube-system namespace UID (Axera 19.10.0+).
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    resourceNames: ["kube-system"]
+    verbs: ["get"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

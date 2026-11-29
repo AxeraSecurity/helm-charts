@@ -60,6 +60,8 @@ spec:
           env:
             - { name: ASPNETCORE_ENVIRONMENT, value: Production }
             - { name: ASPNETCORE_URLS, value: "http://+:8080" }
+            # Flow windows' install defaults (app.flowWindows), only the keys that are set.
+            {{- with include "axera.flowWindowsEnv" . | trim }}{{ . | nindent 12 }}{{- end }}
             # The metrics endpoint: the process adds the 9090 listener itself, next to the
             # URLs above; Metrics__Enabled false serves nothing there.
             {{- include "axera.metricsEnv" . | nindent 12 }}
@@ -70,6 +72,9 @@ spec:
             # never delivers, not as a bad value on screen.
             - name: POD_NAMESPACE
               valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            # The same protected list the API pod gets (40-api.yaml): the Graph hides protected
+            # namespaces in Radar, which must resolve exactly the set the API shows as ticked.
+            - { name: AXERA_PROTECTED_NAMESPACES, value: "{{ .Values.app.protectedNamespaces | default "axera,axera-flow,axera-process,axera-force" }}" }
             # Axera's own ServiceAccounts, matched EXACTLY (namespace:name). The mesh-policy-tamper
             # and rbac-escalation detectors, Mesh > Policies > Hygiene (write authority) and NetworkPolicy "who modified"
             # treat a write by one of these as Axera's own; any other identity, including a tenant

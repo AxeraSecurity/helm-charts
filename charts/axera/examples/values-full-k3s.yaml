@@ -31,7 +31,7 @@
 #    Audit stream (optional): add to the agent's values
 #        auditForwarder:
 #          enabled: true
-#          targetUri: http://api.axera-central.svc.cluster.local:8080/api/Internal/Audit
+#          targetUri: http://api.axera-central.svc:8080/api/Internal/Audit
 #    and pass the platform's internal token with --set-file auditForwarder.internalToken=<file>, the
 #    file holding key Internal__Token of axera-central/axera-app-secret:
 #        kubectl -n axera-central get secret axera-app-secret \

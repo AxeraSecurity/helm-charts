@@ -189,6 +189,23 @@ NOTE: NetworkPolicy allow-agents-to-kafka admits ANY source on 9092 (namespaceSe
 WARNING: routes.api.enabled applies to OpenShift Routes only; expose.type={{ $exposeType }} renders no
          audit ingest path from it.{{ if has $exposeType (list "Ingress" "Istio") }} Set expose.auditIngest.enabled=true for remote audit forwarders.{{ end }}
 {{- end }}
+{{- $auditHost := "" }}
+{{- if and (eq $exposeType "Route") (.Values.routes.api).enabled }}{{ $auditHost = include "axera.apiHost" . | default "<the api Route's host>" }}{{ end }}
+{{- if include "axera.auditIngestExposed" . }}{{ $auditHost = ((.Values.expose).frontend).host | default "<the UI host>" }}{{ end }}
+{{- if $auditHost }}
+
+Audit ingest for remote clusters: https://{{ $auditHost }}/api/ingest/audit (only this path is published).
+   Each remote cluster's forwarder posts with that cluster's own audit-ingest token (axera-force 2.2.0+:
+   auditForwarder.ingestToken), minted for its registration by a user who may edit cluster registrations:
+   POST /api/SetupThirdParty/<registration id>/audit-ingest-token (shown once; the console has no screen
+   for it yet). /api/Internal/Audit is no longer published: forwarders from axera-force 2.1.x that post
+   there with the shared internal token are refused (404 or 503) until they move to the ingest token.
+{{- end }}
+{{- with (.Values.routes.api).path }}{{ if ne (toString .) "/api/ingest/audit" }}
+
+WARNING: routes.api.path ({{ . }}) is ignored since chart 3.2.0: the api Route publishes only
+         /api/ingest/audit. Remove routes.api.path from your values.
+{{- end }}{{ end }}
 {{- if include "axera.backupVolumeEnabled" . }}
 {{- $bst := .Values.backup.storage }}
 {{- if or (eq $bst.type "nfs") $bst.pvcClaimName }}
