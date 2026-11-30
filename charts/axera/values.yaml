@@ -552,6 +552,12 @@ auth:
   accessTokenLifetimeMinutes: 30
   # Token refresh requests allowed per client per minute. null keeps the API's default.
   refreshPermitPerMinute: null
+  # Break-glass (8c): local Admin sign-in stays possible although a directory or OpenShift admin exists.
+  # For an emergency only: set it, sign in, fix the directory, then clear it.
+  localSignInBreakGlass: false
+  # Legacy: the sign-in and refresh answers carry the refresh token in the body again. Only for
+  # automation that cannot keep the cookie; the browser console never needs it.
+  browserRefreshTokenInBody: false
 
 # Radar's process-to-pod association mode (off | shadow | on) with optional clusters / nodes
 # lists. Normally left unset (Radar's default, shadow).

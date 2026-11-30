@@ -1572,6 +1572,14 @@
           ],
           "minimum": 1,
           "description": "Token refresh requests allowed per client per minute (RateLimiting__AuthRefresh__PermitPerMinute). null keeps the API's default."
+        },
+        "localSignInBreakGlass": {
+          "type": "boolean",
+          "description": "Break-glass: local Admin sign-in stays possible although a directory or OpenShift admin exists (Auth__LocalSignInBreakGlass). Emergency only; clear it afterwards."
+        },
+        "browserRefreshTokenInBody": {
+          "type": "boolean",
+          "description": "Legacy: the sign-in and refresh answers carry the refresh token in the body (Auth__BrowserRefreshTokenInBody). Only for automation that cannot keep the cookie."
         }
       }
     },
