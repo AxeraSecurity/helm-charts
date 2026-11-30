@@ -482,6 +482,11 @@ Within 3.x: `helm upgrade` with the same `-f` files as the install.
 
 ### 3.3.0 to 3.4.0
 
+- The schema moves to 158 application migrations (`McpReadOnlyMode`, `EgressRuleNeededBy`; 71
+  analytics migrations, unchanged). The application migration Job has a new name and runs once on
+  the upgrade; every block is guarded, so a rerun changes nothing. The pods wait for
+  `EgressRuleNeededBy`. With an external PostgreSQL the pods do not wait: check that the Job
+  completed (`kubectl -n <ns> get jobs`).
 - New optional `secrets.source: Files` (with `secrets.files`) and `secrets.vault`: secrets read from
   files instead of Kubernetes Secrets (Secrets, "Secrets as files"). Unset, nothing changes.
 - New optional `kafka.saslMechanism: Gssapi` with `kafka.kerberos.*`: Radar's Kafka clients over
