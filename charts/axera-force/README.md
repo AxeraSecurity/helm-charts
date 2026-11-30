@@ -185,8 +185,9 @@ The flow pipeline cannot log in with Kerberos, so every flow lane goes over OTLP
 `127.0.0.1` (ports `kafka.kerberos.relayBasePort` and up, one per lane, five at most; the agent runs on
 the host network, so keep that range free on the nodes) and the shipper writes it to the same topic with
 the keytab. Each lane holds up to 8 MB in the shipper's input buffer plus `relayQueueMaxKbytes` (4096 KiB)
-in its Kafka queue; with all five lanes full the defaults stay under the shipper's 192Mi memory limit. Raising
-`relayQueueMaxKbytes` needs a matching raise of `resources.shipper.limits.memory`. After rotating the keytab,
+in its Kafka queue. With Gssapi the shipper's memory limit is `shipperKerberos.memoryLimit` (384Mi) unless
+`resources.shipper` is set: with the broker down and every lane full the shipper needs about 300 MiB, and
+192Mi was OOMKilled. Raising `relayQueueMaxKbytes` needs a matching raise of that limit. After rotating the keytab,
 change `kafka.kerberos.keytabVersion` and upgrade, or restart the agent.
 
 The flow pipeline uses only the **first** entry of `kafka.bootstrapServers` and discovers the other
@@ -574,10 +575,9 @@ Renders without cluster access (GitOps) must carry `global.distribution` and `po
 
 - Kafka over Kerberos: `kafka.saslMechanism: Gssapi` with `kafka.kerberos.*` (see
   [3. Create the Kafka Secrets](#3-create-the-kafka-secrets)). The flow lanes then reach Kafka through
-  the shipper. Its defaults (8 MB input buffer and 4096 KiB queue per lane) fit the shipper's 192Mi
-  memory limit with all five lanes; raise `relayQueueMaxKbytes` only together with
-  `resources.shipper.limits.memory`. Other mechanisms render exactly as in 2.2.0, so the upgrade restarts
-  no agent pod.
+  the shipper, whose memory limit defaults to `shipperKerberos.memoryLimit` (384Mi) unless
+  `resources.shipper` is set; raise it together with `relayQueueMaxKbytes`. Other mechanisms render
+  exactly as in 2.2.0 (shipper limit 192Mi), so the upgrade restarts no agent pod.
 - With Gssapi and the default `images.shipper`, the shipper runs `quay.io/axera/fluent-bit:4.2.8-axera-krb1`
   (`shipperKerberos`): the same fluent-bit with only the GSSAPI plugin, which the stock image lacks. Mirror
   it for air-gapped installs. A custom `images.shipper` is kept as given and must carry the plugin.

@@ -129,8 +129,9 @@ kafka:
     # on the node uses.
     relayBasePort: 28110
     # The shipper's Kafka queue cap per flow lane, in KiB, at least 1024. Every queued KiB is shipper
-    # memory: the default keeps the shipper's worst case (broker down, all five lanes full) under its 192Mi
-    # limit; raise it only together with resources.shipper.limits.memory.
+    # memory: the default keeps the shipper's worst case (broker down, all five lanes full, ~300 MiB) under
+    # shipperKerberos.memoryLimit (384Mi); raise it only together with that limit (or with
+    # resources.shipper.limits.memory when that block is set).
     relayQueueMaxKbytes: 4096
   # Where the credentials come from.
   #   createSecret: false (default, recommended): create these Secrets in namespace axera yourself,

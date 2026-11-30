@@ -485,10 +485,12 @@ Within 3.x: `helm upgrade` with the same `-f` files as the install.
 
 ### 3.3.0 to 3.4.0
 
-- The schema moves to 158 application migrations (`McpReadOnlyMode`, `EgressRuleNeededBy`; 71
-  analytics migrations, unchanged). The application migration Job has a new name and runs once on
-  the upgrade; every block is guarded, so a rerun changes nothing. The pods wait for
-  `EgressRuleNeededBy`. With an external PostgreSQL the pods do not wait: check that the Job
+- Axera 19.14.0. The schema moves to 161 application migrations (`McpReadOnlyMode`,
+  `LocalAdminSignInSetting`, `EgressRuleNeededBy`, `PolicySetsByNamespace`,
+  `AdminPolicyScopedNamespace`; 71 analytics migrations, unchanged). The application migration Job
+  has a new name and runs once on the upgrade; every block is guarded, so a rerun changes nothing.
+  The analytics Job keeps its name and does not run again. The pods wait for
+  `AdminPolicyScopedNamespace`. With an external PostgreSQL the pods do not wait: check that the Job
   completed (`kubectl -n <ns> get jobs`).
 - New optional `secrets.source: Files` (with `secrets.files`) and `secrets.vault`: secrets read from
   files instead of Kubernetes Secrets (Secrets, "Secrets as files"). Unset, nothing changes.
@@ -499,6 +501,9 @@ Within 3.x: `helm upgrade` with the same `-f` files as the install.
   create ConsoleLinks; set `consoleLink.enabled=false` otherwise.
 - Sign-in access tokens last 30 minutes (`auth.accessTokenLifetimeMinutes`, 5–1440). The new key in
   `axera-app-config` restarts the pods that read it once.
+- The browser keeps the refresh token only in an HttpOnly, Secure cookie. A console served over
+  plain http needs `auth.refreshCookieOverHttp=true`: without it the browser drops the cookie and
+  every reload signs the user out. Leave it off behind TLS.
 
 ### 3.2.0 to 3.3.0
 
