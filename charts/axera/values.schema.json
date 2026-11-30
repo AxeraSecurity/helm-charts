@@ -889,9 +889,10 @@
             "",
             "Plain",
             "ScramSha256",
-            "ScramSha512"
+            "ScramSha512",
+            "Gssapi"
           ],
-          "description": "Plain | ScramSha256 | ScramSha512. Required with SaslPlaintext / SaslSsl (kept from the existing Secret on upgrade). The agents support Plain and ScramSha512 on a shared broker."
+          "description": "Plain | ScramSha256 | ScramSha512 | Gssapi. Required with SaslPlaintext / SaslSsl (kept from the existing Secret on upgrade). Gssapi (Kerberos) logs Radar in with kafka.kerberos instead of a user and password. The agents support Plain and ScramSha512 on a shared broker."
         },
         "saslUsername": {
           "type": "string",
@@ -904,6 +905,37 @@
         "caCert": {
           "type": "string",
           "description": "Custom CA certificate (PEM). Empty → the system CA bundle."
+        },
+        "kerberos": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "SASL GSSAPI (Kerberos) for kafka.saslMechanism Gssapi: Radar's Kafka clients log in with this principal and keytab.",
+          "properties": {
+            "principal": {
+              "type": "string",
+              "description": "Kerberos principal, e.g. axera-radar@EXAMPLE.COM. Required with Gssapi."
+            },
+            "serviceName": {
+              "type": "string",
+              "description": "The brokers' Kerberos service name (sasl.kerberos.service.name). Empty: kafka."
+            },
+            "keytabSecret": {
+              "type": "string",
+              "description": "Secret in this namespace holding the keytab. Empty with secrets.source Files: the keytab is the secret file named keytabKey."
+            },
+            "keytabKey": {
+              "type": "string",
+              "description": "Key of the keytab in keytabSecret (or its file name with secrets.source Files). Empty: krb5.keytab."
+            },
+            "keytabVersion": {
+              "type": "string",
+              "description": "Bump after rotating the keytab to roll Radar onto it."
+            },
+            "krb5Conf": {
+              "type": "string",
+              "description": "krb5.conf with the realm and its KDCs (Radar's client contacts the KDC). Required with Gssapi."
+            }
+          }
         },
         "topics": {
           "type": "array",

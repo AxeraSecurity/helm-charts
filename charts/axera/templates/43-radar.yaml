@@ -1,4 +1,17 @@
 {{- include "axera.init" . }}
+{{- /* Kafka over Kerberos (kafka.saslMechanism Gssapi). Radar's clients log in with
+       kafka.kerberos.principal and its keytab (a Secret, or with secrets.source Files the secret file
+       keytabKey), the customer's krb5.conf, and a writable in-memory ticket cache. */ -}}
+{{- $kk := .Values.kafka.kerberos | default dict }}
+{{- $kkOn := eq (toString .Values.kafka.saslMechanism) "Gssapi" }}
+{{- $kkKey := $kk.keytabKey | default "krb5.keytab" }}
+{{- $kkFromFiles := false }}
+{{- if and $kkOn (include "axera.secretsFromFiles" .) (not $kk.keytabSecret) }}{{ $kkFromFiles = true }}{{ end }}
+{{- if $kkOn }}
+{{- if not $kk.principal }}{{ fail "kafka.saslMechanism Gssapi needs kafka.kerberos.principal" }}{{ end }}
+{{- if not $kk.krb5Conf }}{{ fail "kafka.saslMechanism Gssapi needs kafka.kerberos.krb5Conf (the realm and its KDCs)" }}{{ end }}
+{{- if and (not $kk.keytabSecret) (not $kkFromFiles) }}{{ fail "kafka.saslMechanism Gssapi needs kafka.kerberos.keytabSecret (a Secret holding the keytab), or secrets.source Files with the keytab as the secret file kafka.kerberos.keytabKey" }}{{ end }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -26,6 +39,11 @@ spec:
         # Rolls the pod when a secret value set through values changes (axera.secretValuesChecksum).
         checksum/secret: {{ include "axera.secretValuesChecksum" . }}
         {{- with (include "axera.secretFilesAnnotations" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 8 }}{{- end }}
+        {{- if $kkOn }}
+        # Rolls the pod when krb5.conf changes or the admin bumps kafka.kerberos.keytabVersion after
+        # rotating the keytab.
+        axerasecurity.com/kafka-kerberos: {{ printf "%s/%s/%s" $kk.krb5Conf (toString ($kk.keytabVersion | default "")) $kk.principal | sha256sum | trunc 16 | quote }}
+        {{- end }}
     spec:
       serviceAccountName: axera-sa
       # Uses its ServiceAccount token and namespace file (axera-sa itself mounts no token).
@@ -64,6 +82,14 @@ spec:
             - { name: ASPNETCORE_ENVIRONMENT, value: Production }
             - { name: ASPNETCORE_URLS, value: "http://+:8080" }
             {{- with (include "axera.secretFilesEnv" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 12 }}{{- end }}
+            {{- if $kkOn }}
+            # Kafka over Kerberos: principal, keytab, krb5.conf and an in-memory ticket cache.
+            - { name: Kafka__SaslKerberosPrincipal, value: {{ $kk.principal | quote }} }
+            - { name: Kafka__SaslKerberosServiceName, value: {{ $kk.serviceName | default "kafka" | quote }} }
+            - { name: Kafka__SaslKerberosKeytab, value: {{ ternary (printf "%s/%s" (include "axera.secretFilesDir" $) $kkKey) (printf "/etc/axera/kafka-kerberos/keytab/%s" $kkKey) $kkFromFiles | quote }} }
+            - { name: KRB5_CONFIG, value: /etc/axera/kafka-kerberos/conf/krb5.conf }
+            - { name: KRB5CCNAME, value: "FILE:/var/tmp/kafka-krb5/ccache" }
+            {{- end }}
             # Flow windows' install defaults (app.flowWindows), only the keys that are set.
             {{- with include "axera.flowWindowsEnv" . | trim }}{{ . | nindent 12 }}{{- end }}
             # The metrics endpoint: the process adds the 9090 listener itself, next to the
@@ -108,6 +134,13 @@ spec:
             {{- end }}
             {{- include "axera.pgCaAppMount" . | nindent 12 }}
             {{- with (include "axera.secretFilesMounts" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 12 }}{{- end }}
+            {{- if $kkOn }}
+            {{- if not $kkFromFiles }}
+            - { name: kafka-kerberos-keytab, mountPath: /etc/axera/kafka-kerberos/keytab, readOnly: true }
+            {{- end }}
+            - { name: kafka-kerberos-conf, mountPath: /etc/axera/kafka-kerberos/conf, readOnly: true }
+            - { name: kafka-kerberos-ccache, mountPath: /var/tmp/kafka-krb5 }
+            {{- end }}
       volumes:
         {{- include "axera.pgCaAppVolume" . | nindent 8 }}
         {{- if not (include "axera.secretsFromFiles" $) }}
@@ -120,6 +153,32 @@ spec:
               - { key: ca.crt, path: ca.crt }
         {{- end }}
         {{- with (include "axera.secretFilesVolumes" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 8 }}{{- end }}
+        {{- if $kkOn }}
+        {{- if not $kkFromFiles }}
+        - name: kafka-kerberos-keytab
+          secret:
+            secretName: {{ $kk.keytabSecret }}
+            defaultMode: 0440
+            items:
+              - { key: {{ $kkKey | quote }}, path: {{ $kkKey | quote }} }
+        {{- end }}
+        - name: kafka-kerberos-conf
+          configMap: { name: axera-kafka-krb5-conf }
+        - name: kafka-kerberos-ccache
+          emptyDir: { medium: Memory, sizeLimit: 16Mi }
+        {{- end }}
+{{- if $kkOn }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: axera-kafka-krb5-conf
+  namespace: {{ .Values.global.namespace }}
+  labels: {{- include "axera.labels" . | nindent 4 }}
+data:
+  krb5.conf: |
+{{ $kk.krb5Conf | indent 4 }}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service

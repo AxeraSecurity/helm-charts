@@ -287,6 +287,12 @@ password). With an external database, set `backup.pgImage` to a PostgreSQL image
 major version (`pg_dump` must be at least as new as the server; a newer `pg_restore` fails against
 an older server).
 
+Kafka over Kerberos: `kafka.saslMechanism: Gssapi` logs Radar in with `kafka.kerberos.principal`, its
+keytab (a Secret named in `kafka.kerberos.keytabSecret`, or with `secrets.source: Files` the secret
+file `kafka.kerberos.keytabKey`) and your `kafka.kerberos.krb5Conf`; no SASL user or password. Bump
+`kafka.kerberos.keytabVersion` after rotating the keytab. The axera-force 2.2.0 agents still need Plain or
+ScramSha512 on that broker.
+
 ### Kafka topics
 
 List the agent clusters by their registered names in `kafka.clusters`: Radar then consumes
@@ -477,6 +483,8 @@ Within 3.x: `helm upgrade` with the same `-f` files as the install.
 
 - New optional `secrets.source: Files` (with `secrets.files`) and `secrets.vault`: secrets read from
   files instead of Kubernetes Secrets (Secrets, "Secrets as files"). Unset, nothing changes.
+- New optional `kafka.saslMechanism: Gssapi` with `kafka.kerberos.*`: Radar's Kafka clients over
+  Kerberos (Data, "External"). Other mechanisms render as before.
 - Sign-in access tokens last 30 minutes (`auth.accessTokenLifetimeMinutes`, 5–1440). The new key in
   `axera-app-config` restarts the pods that read it once.
 
