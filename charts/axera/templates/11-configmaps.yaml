@@ -31,6 +31,23 @@ data:
   Serilog__MinimumLevel__Override__{{ $src }}: "Information"
   {{- end }}
   {{- end }}
+  # Sign-in access token lifetime in minutes (auth.accessTokenLifetimeMinutes, 30 when unset). The
+  # console renews the token shortly before it expires; the refresh token stays at 7 days.
+  {{- $auth := .Values.auth | default dict }}
+  Auth__AccessTokenLifetimeMinutes: {{ $auth.accessTokenLifetimeMinutes | default 30 | int64 | toString | quote }}
+  {{- with $auth.refreshPermitPerMinute }}
+  RateLimiting__AuthRefresh__PermitPerMinute: {{ . | int64 | toString | quote }}
+  {{- end }}
+  {{- /* PR 9: 8c's break-glass and 9A's legacy refresh-token-in-body switch; rendered only when on. */}}
+  {{- if $auth.localSignInBreakGlass }}
+  Auth__LocalSignInBreakGlass: "true"
+  {{- end }}
+  {{- if $auth.browserRefreshTokenInBody }}
+  Auth__BrowserRefreshTokenInBody: "true"
+  {{- end }}
+  {{- if $auth.refreshCookieOverHttp }}
+  Auth__RefreshCookieOverHttp: "true"
+  {{- end }}
   # CORS — the public UI URL (Route host, or expose.frontend.host) prepended when a host is known.
   {{- $origins := .Values.app.corsOrigins | default list }}
   {{- $pubUrl := include "axera.publicUrl" . }}

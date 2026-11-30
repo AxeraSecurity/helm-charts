@@ -287,6 +287,12 @@ password). With an external database, set `backup.pgImage` to a PostgreSQL image
 major version (`pg_dump` must be at least as new as the server; a newer `pg_restore` fails against
 an older server).
 
+Kafka over Kerberos: `kafka.saslMechanism: Gssapi` logs Radar in with `kafka.kerberos.principal`, its
+keytab (a Secret named in `kafka.kerberos.keytabSecret`, or with `secrets.source: Files` the secret
+file `kafka.kerberos.keytabKey`) and your `kafka.kerberos.krb5Conf`; no SASL user or password. Bump
+`kafka.kerberos.keytabVersion` after rotating the keytab. The axera-force 2.2.0 agents still need Plain or
+ScramSha512 on that broker.
+
 ### Kafka topics
 
 List the agent clusters by their registered names in `kafka.clusters`: Radar then consumes
@@ -349,6 +355,18 @@ To bring your own, create a Secret with the same keys and name it in
 `secrets.create=false` and create all three under the names above. A value changed through the
 chart's values restarts the pods that read it; after rotating a Secret you manage yourself, run
 `kubectl -n axera-central rollout restart deploy`.
+
+### Secrets as files
+
+`secrets.source: Files` renders no Secret. Every pod that read one reads files named like the keys
+above (all three Secrets') from `secrets.files`: a Secrets Store CSI volume (`secrets.files.csi`,
+mounted read-only at `/var/run/secrets/axera`) or the directory an injecting vault agent writes
+(`secrets.files.directory` plus its `secrets.files.podAnnotations`). The scripts stop when a file is
+missing. With an external Kafka over TLS, the file `Kafka__SslCaLocation` names the CA file in that
+directory. `secrets.vault` (same shape) mounts the integration credentials whose console field holds
+`vault:<key>`, read from `<directory>/<integration>/<key>`, in every .NET service.
+`meshMonitoring.ingestTokens` is refused with `Files`: add `MeshMonitoring__IngestTokens__<cluster>`
+files instead. Switching an install to `Files` leaves its old Secrets in place.
 
 ### GitOps (Argo CD, Flux with `helm template`)
 
@@ -418,6 +436,7 @@ UI. Packet capture needs the Role the chart renders in the agent namespace `axer
 | `backup.storage.createPvc` | `false` | Volume for Settings > System > Backup & Restore, `backup.storage.accessMode` ReadWriteMany by default (needs an RWX StorageClass; the k3s profile sets ReadWriteOnce). A custom `pvcClaimName` or an NFS share must also be entered, identically, on that Settings page. |
 | `allowDropMonitor.enabled` | `auto` | OVN-Kubernetes ACL log collector: OpenShift only. |
 | `kerberos.enabled` | `false` | SPNEGO sign-in with a keytab Secret. |
+| `consoleLink.enabled` | `true` | OpenShift only: "Axera Console" in the console's application menu (section "Axera"), where the cluster serves ConsoleLink and the UI has an https address (`consoleLink.url`, else the UI URL or the frontend Route's host). |
 
 ## Air-gapped installs
 
@@ -445,13 +464,17 @@ because an offline render would otherwise resolve to vanilla.
 | `istio.*` | | VirtualService, Gateway, Job sidecar opt-out |
 | `images.postgres.flavor` | `auto` | `rhel` or `alpine` |
 | `postgres.*`, `kafka.*` | in-cluster | data tier |
-| `secrets.*`, `dataTier.allowChange` | | see above |
+| `secrets.*`, `dataTier.allowChange` | | see above; `secrets.source` `Kubernetes` or `Files` |
 | `networkPolicies.*`, `monitoring.*` | | see above |
 | `scheduling.<component>` | `{}` | nodeSelector, affinity, tolerations, priorityClassName |
 | `resources.<component>` | | requests and limits of every container |
 | `app.collectionExclude` | `[]` | per registered cluster (`cluster` `""` = every cluster): `namespaces` (exact or `prefix*`) and `cidrs` whose records Radar drops before storage; `crossTraffic` `Keep` (default) or `Drop`. Keep CIDRs in an entry of their own: one invalid value voids its whole entry |
 | `app.flowWindows` | `{}` | install defaults of the flow windows: `idleMinutes` (1–1440, built-in 15) and `liveWindowDays` (1–14, built-in 7); each cluster can override both in the console |
 | `app.egressConnections.enabled` | `true` | per-connection egress NAT (needs axera-force 2.1.1+ agents) |
+| `auth.accessTokenLifetimeMinutes` | `30` | minutes a sign-in access token lasts (5–1440); `auth.refreshPermitPerMinute` caps token refreshes per client (null: the API's default) |
+| `auth.localSignInBreakGlass` | `false` | break-glass: local Admin sign-in stays possible although a directory or OpenShift admin exists; emergency only, clear it afterwards |
+| `auth.browserRefreshTokenInBody` | `false` | legacy: the sign-in and refresh answers carry the refresh token in the body, for automation that cannot keep the cookie |
+| `auth.refreshCookieOverHttp` | `false` | plain-http console only: the refresh cookie is written without Secure and with SameSite=Lax, so a reload keeps the session; leave it off behind TLS |
 | `systemHealth.enabled`, `systemHealth.namespaces` | `true`, `[]` | read-only Roles for Settings > System > System Health in this namespace, `axera-central`, `axera` and the listed ones |
 
 `values.yaml` documents every key; `values.schema.json` validates them.
@@ -459,6 +482,28 @@ because an offline render would otherwise resolve to vanilla.
 ## Upgrading
 
 Within 3.x: `helm upgrade` with the same `-f` files as the install.
+
+### 3.3.0 to 3.4.0
+
+- Axera 19.14.0. The schema moves to 161 application migrations (`McpReadOnlyMode`,
+  `LocalAdminSignInSetting`, `EgressRuleNeededBy`, `PolicySetsByNamespace`,
+  `AdminPolicyScopedNamespace`; 71 analytics migrations, unchanged). The application migration Job
+  has a new name and runs once on the upgrade; every block is guarded, so a rerun changes nothing.
+  The analytics Job keeps its name and does not run again. The pods wait for
+  `AdminPolicyScopedNamespace`. With an external PostgreSQL the pods do not wait: check that the Job
+  completed (`kubectl -n <ns> get jobs`).
+- New optional `secrets.source: Files` (with `secrets.files`) and `secrets.vault`: secrets read from
+  files instead of Kubernetes Secrets (Secrets, "Secrets as files"). Unset, nothing changes.
+- New optional `kafka.saslMechanism: Gssapi` with `kafka.kerberos.*`: Radar's Kafka clients over
+  Kerberos (Data, "External"). Other mechanisms render as before.
+- OpenShift: a cluster-scoped ConsoleLink `axera-console-<ns>` puts "Axera Console" in the console's
+  application menu (`consoleLink.enabled`, `consoleLink.url`). The installing user needs permission to
+  create ConsoleLinks; set `consoleLink.enabled=false` otherwise.
+- Sign-in access tokens last 30 minutes (`auth.accessTokenLifetimeMinutes`, 5–1440). The new key in
+  `axera-app-config` restarts the pods that read it once.
+- The browser keeps the refresh token only in an HttpOnly, Secure cookie. A console served over
+  plain http needs `auth.refreshCookieOverHttp=true`: without it the browser drops the cookie and
+  every reload signs the user out. Leave it off behind TLS.
 
 ### 3.2.0 to 3.3.0
 

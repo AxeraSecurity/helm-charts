@@ -17,6 +17,7 @@
 {{- $dbLabel := ternary "MicrosegmentationDB" "AxeraRadarDB" $isApp -}}
 {{- $dbSecret := include "axera.dbSecretName" $ctx -}}
 {{- $u := $ctx.Values.postgres.user | default "postgres" -}}
+{{- $files := include "axera.secretsFromFiles" $ctx -}}
 ttlSecondsAfterFinished: 86400
 backoffLimit: 20
 template:
@@ -27,7 +28,7 @@ template:
       {{- with include "axera.jobPodSidecarLabel" $ctx }}
       {{- . | nindent 6 }}
       {{- end }}
-    {{- with include "axera.jobPodSidecarAnnotation" $ctx }}
+    {{- with (list (include "axera.jobPodSidecarAnnotation" $ctx | trim) (include "axera.secretFilesAnnotations" (dict "ctx" $ctx "vault" false) | trim) | compact | join "\n") }}
     annotations:
       {{- . | nindent 6 }}
     {{- end }}
@@ -44,13 +45,22 @@ template:
         {{- with ($ctx.Values.resources).initContainers }}
         resources: {{- toYaml . | nindent 10 }}
         {{- end }}
+        {{- if $files }}
+        {{- with (include "axera.secretFilesMounts" (dict "ctx" $ctx "vault" false) | trim) }}
+        volumeMounts: {{- . | nindent 10 }}
+        {{- end }}
+        {{- else }}
         env:
           - name: PGPASSWORD
             valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: POSTGRES_PASSWORD } }
+        {{- end }}
         command:
           - sh
           - -c
           - |
+            {{- if $files }}
+            {{- include "axera.secretFileExports" (dict "ctx" $ctx "env" (list "PGPASSWORD=POSTGRES_PASSWORD")) | nindent 12 }}
+            {{- end }}
             {{- if $ctx.Values.postgres.external }}
             # External PostgreSQL: the migrate container reports a connection failure itself.
             echo "[wait] external PostgreSQL reachable check (best-effort)..."
@@ -70,15 +80,9 @@ template:
         resources: {{- toYaml . | nindent 10 }}
         {{- end }}
         env:
-          - name: PGPASSWORD
-            valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: POSTGRES_PASSWORD } }
-          - name: PGUSER
-            valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: POSTGRES_USER } }
-          - name: PGDATABASE
-            valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: {{ $dbKey }} } }
+          {{- with (include "axera.pgSecretEnv" (dict "ctx" $ctx "env" (list "PGPASSWORD=POSTGRES_PASSWORD" "PGUSER=POSTGRES_USER" (printf "PGDATABASE=%s" $dbKey))) | trim) }}{{ . | nindent 10 }}{{- end }}
           {{- if $ctx.Values.postgres.external }}
-          - name: PG_CONNSTR
-            valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: {{ $connKey }} } }
+          {{- with (include "axera.pgSecretEnv" (dict "ctx" $ctx "env" (list (printf "PG_CONNSTR=%s" $connKey))) | trim) }}{{ . | nindent 10 }}{{- end }}
           {{- include "axera.pgCaEnv" $ctx | nindent 10 }}
           {{- else }}
           - { name: PGHOST, value: {{ $host | quote }} }
@@ -87,6 +91,12 @@ template:
           - sh
           - -c
           - |
+            {{- if $files }}
+            {{- include "axera.secretFileExports" (dict "ctx" $ctx "env" (list "PGPASSWORD=POSTGRES_PASSWORD" "PGUSER=POSTGRES_USER" (printf "PGDATABASE=%s" $dbKey))) | nindent 12 }}
+            {{- if $ctx.Values.postgres.external }}
+            {{- include "axera.secretFileExports" (dict "ctx" $ctx "env" (list (printf "PG_CONNSTR=%s" $connKey))) | nindent 12 }}
+            {{- end }}
+            {{- end }}
             set -e
             echo "[migrate] applying the {{ $dbLabel }} migrations..."
             {{- if $ctx.Values.postgres.external }}
@@ -100,6 +110,7 @@ template:
           {{- if and $ctx.Values.postgres.external $ctx.Values.postgres.caSecret }}
           - { name: pg-ca, mountPath: /etc/axera/pg-ca, readOnly: true }
           {{- end }}
+          {{- with (include "axera.secretFilesMounts" (dict "ctx" $ctx "vault" false) | trim) }}{{ . | nindent 10 }}{{- end }}
     volumes:
       - name: sql
         configMap:
@@ -109,6 +120,7 @@ template:
       - name: pg-ca
         secret: { secretName: {{ $ctx.Values.postgres.caSecret }}, items: [{ key: ca.crt, path: ca.crt }] }
       {{- end }}
+      {{- with (include "axera.secretFilesVolumes" (dict "ctx" $ctx "vault" false) | trim) }}{{ . | nindent 6 }}{{- end }}
 {{- end }}
 {{- if .Values.postgres.runMigrations }}
 {{/*

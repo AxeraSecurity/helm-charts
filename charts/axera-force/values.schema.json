@@ -150,9 +150,63 @@
           "enum": [
             "Plain",
             "ScramSha512",
-            "ScramSha256"
+            "ScramSha256",
+            "Gssapi"
           ],
-          "description": "ScramSha512 | Plain. ScramSha256 is refused by the chart (the flow pipeline cannot log in with it)."
+          "description": "ScramSha512 | Plain | Gssapi. ScramSha256 is refused by the chart (the flow pipeline cannot log in with it). Gssapi (Kerberos) needs kafka.kerberos."
+        },
+        "kerberos": {
+          "type": "object",
+          "description": "Kerberos identity for saslMechanism Gssapi (ignored otherwise). The flow lanes go to the shipper on 127.0.0.1, which writes them to Kafka with the keytab.",
+          "properties": {
+            "principal": {
+              "type": "string",
+              "pattern": "^([^\\s@]+(@[^\\s@]+)?)?$",
+              "description": "The agent's Kerberos principal, e.g. axera-agent@EXAMPLE.COM.",
+              "not": {
+                "pattern": "<<<|>>>"
+              }
+            },
+            "serviceName": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]*$",
+              "description": "The brokers' Kerberos service name; empty = kafka."
+            },
+            "keytabSecret": {
+              "type": "string",
+              "pattern": "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$",
+              "maxLength": 253,
+              "description": "Secret in namespace axera holding the keytab.",
+              "not": {
+                "pattern": "<<<|>>>"
+              }
+            },
+            "keytabKey": {
+              "type": "string",
+              "pattern": "^[-._a-zA-Z0-9]*$",
+              "description": "Key of the keytab inside keytabSecret; empty = krb5.keytab."
+            },
+            "keytabVersion": {
+              "type": "string",
+              "description": "Change it after rotating the keytab to roll the agent pods."
+            },
+            "krb5Conf": {
+              "type": "string",
+              "description": "krb5.conf with the realm and its KDCs."
+            },
+            "relayBasePort": {
+              "type": "integer",
+              "minimum": 1024,
+              "maximum": 65530,
+              "description": "First of the 127.0.0.1 ports the shipper takes the flow lanes on (one per lane, five at most)."
+            },
+            "relayQueueMaxKbytes": {
+              "type": "integer",
+              "minimum": 1024,
+              "description": "The shipper's Kafka queue cap per flow lane, in KiB (default 4096). Raise it only together with resources.shipper.limits.memory."
+            }
+          },
+          "additionalProperties": false
         },
         "createSecret": {
           "type": "boolean",
@@ -450,6 +504,35 @@
         }
       },
       "additionalProperties": false
+    },
+    "shipperKerberos": {
+      "type": "object",
+      "description": "The shipper for Kafka over Kerberos: with kafka.saslMechanism Gssapi, an images.shipper equal to replaces runs image instead (the same fluent-bit with only the GSSAPI plugin added). Any other images.shipper is kept.",
+      "properties": {
+        "replaces": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "memoryLimit": {
+          "type": "string",
+          "description": "The shipper's memory limit with Gssapi when resources.shipper is not set (the flow lanes relay through it; measured worst case ~300 MiB). Default 384Mi."
+        }
+      },
+      "additionalProperties": false
+    },
+    "consoleLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "OpenShift console application-menu entry (section \"Axera\", link \"Axera Console\") to the central Axera console, rendered only where the cluster serves console.openshift.io/v1 ConsoleLink.",
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^$|^https://[^\\s/]+(/\\S*)?$",
+          "description": "The central Axera console's https address. Empty: no link."
+        }
+      }
     },
     "imagePullSecrets": {
       "type": "array",

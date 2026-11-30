@@ -17,6 +17,8 @@
 {{- $flavor := include "axera.pgFlavor" $ctx -}}
 {{- $t := $ctx.Values.postgres.tuning -}}
 {{- $dbSecret := include "axera.dbSecretName" $ctx -}}
+{{- $files := include "axera.secretsFromFiles" $ctx -}}
+{{- $filesDir := include "axera.secretFilesDir" $ctx -}}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -33,6 +35,9 @@ spec:
   template:
     metadata:
       labels: { app: {{ .name }} }
+      {{- with (include "axera.secretFilesAnnotations" (dict "ctx" $ctx "vault" false) | trim) }}
+      annotations: {{- . | nindent 8 }}
+      {{- end }}
     spec:
       serviceAccountName: axera-sa
       {{- with (include "axera.scheduling" (dict "component" "postgres" "ctx" $ctx) | trim) }}{{ . | nindent 6 }}{{- end }}
@@ -86,18 +91,29 @@ spec:
             # Red Hat sclorg postgresql image conventions. Apps + migrate jobs connect
             # as the 'postgres' superuser (password = ADMIN_PASSWORD); the required
             # non-superuser account owns the auto-created database.
+            {{- /* secrets.source=Files: the command below reads the three secret values from the files. */}}
+            {{- if not $files }}
             - name: POSTGRESQL_DATABASE
               valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: {{ .dbKey }} } }
+            {{- end }}
             - { name: POSTGRESQL_USER, value: axera_app }
+            {{- if not $files }}
             - name: POSTGRESQL_PASSWORD
               valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: POSTGRES_PASSWORD } }
             - name: POSTGRESQL_ADMIN_PASSWORD
               valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: POSTGRES_PASSWORD } }
+            {{- end }}
             # Server sizing (postgres.tuning); the rest of the settings come from the mounted
             # postgres-tuning ConfigMap (22-postgres-tuning.yaml).
             - { name: POSTGRESQL_SHARED_BUFFERS, value: {{ $t.sharedBuffers | quote }} }
             - { name: POSTGRESQL_EFFECTIVE_CACHE_SIZE, value: {{ $t.effectiveCacheSize | quote }} }
             - { name: POSTGRESQL_MAX_CONNECTIONS, value: {{ $t.maxConnections | quote }} }
+            {{- else if $files }}
+            # secrets.source=Files: the image's entrypoint reads these from the secret files.
+            - { name: POSTGRES_USER_FILE, value: {{ printf "%s/POSTGRES_USER" $filesDir | quote }} }
+            - { name: POSTGRES_PASSWORD_FILE, value: {{ printf "%s/POSTGRES_PASSWORD" $filesDir | quote }} }
+            - { name: POSTGRES_DB_FILE, value: {{ printf "%s/%s" $filesDir .dbKey | quote }} }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
             {{- else }}
             - name: POSTGRES_USER
               valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: POSTGRES_USER } }
@@ -107,12 +123,22 @@ spec:
               valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: {{ .dbKey }} } }
             - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
             {{- end }}
+          {{- if and $files (eq $flavor "rhel") }}
+          command:
+            - sh
+            - -c
+            - |
+              {{- include "axera.secretFileExports" (dict "ctx" $ctx "env" (list (printf "POSTGRESQL_DATABASE=%s" .dbKey) "POSTGRESQL_PASSWORD=POSTGRES_PASSWORD" "POSTGRESQL_ADMIN_PASSWORD=POSTGRES_PASSWORD")) | nindent 14 }}
+              exec run-postgresql
+          {{- end }}
           volumeMounts:
             {{- if eq $flavor "rhel" }}
             - { name: data, mountPath: /var/lib/pgsql/data }
+            {{- with (include "axera.secretFilesMounts" (dict "ctx" $ctx "vault" false) | trim) }}{{ . | nindent 12 }}{{- end }}
             - { name: tuning, mountPath: /opt/app-root/src/postgresql-cfg, readOnly: true }
             {{- else }}
             - { name: data, mountPath: /var/lib/postgresql/data }
+            {{- with (include "axera.secretFilesMounts" (dict "ctx" $ctx "vault" false) | trim) }}{{ . | nindent 12 }}{{- end }}
             {{- end }}
           readinessProbe:
             exec: { command: ["pg_isready", "-U", "postgres"] }
@@ -123,10 +149,14 @@ spec:
             initialDelaySeconds: 30
             {{- include "axera.livenessBudget" $ctx | nindent 12 }}
           resources: {{- toYaml $ctx.Values.resources.postgres | nindent 12 }}
-      {{- if eq $flavor "rhel" }}
+      {{- $fileVolumes := include "axera.secretFilesVolumes" (dict "ctx" $ctx "vault" false) | trim }}
+      {{- if or (eq $flavor "rhel") $fileVolumes }}
       volumes:
+        {{- with $fileVolumes }}{{ . | nindent 8 }}{{- end }}
+        {{- if eq $flavor "rhel" }}
         - name: tuning
           configMap: { name: postgres-tuning }
+        {{- end }}
       {{- end }}
   volumeClaimTemplates:
     - metadata:

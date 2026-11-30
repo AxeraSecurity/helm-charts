@@ -110,6 +110,32 @@ secrets:
     db: ""
     app: ""
     kafka: ""
+  # Where the platform secrets come from. Kubernetes (default): the Secrets above. Files: the chart
+  # renders no Secret; every pod reads files named like the keys above (POSTGRES_PASSWORD,
+  # APP_DB_CONNSTR, Encryption__Key, Kafka__BootstrapServers, ...; all three Secrets' keys) from
+  # secrets.files, mounted by the Secrets Store CSI driver or written by an injecting vault agent.
+  # With an external Kafka over TLS, the file Kafka__SslCaLocation names the CA file in that
+  # directory (for example /var/run/secrets/axera/ca.crt). A Secret an earlier install left stays.
+  source: Kubernetes
+  # The platform secret files (source: Files): set csi, or directory alone for an injecting agent.
+  files:
+    # A Secrets Store CSI volume source, mounted read-only, e.g.
+    #   csi: { driver: secrets-store.csi.k8s.io, volumeAttributes: { secretProviderClass: axera } }
+    csi: {}
+    # Where the files are in each pod. Empty with csi: /var/run/secrets/axera. Without csi: the
+    # directory the agent writes (e.g. /vault/secrets).
+    directory: ""
+    # Annotations for every pod that reads the files (an injecting agent's).
+    podAnnotations: {}
+  # Integration credentials "from the vault": a password or token field holding vault:<key> is read
+  # from <directory>/<integration>/<key> on each use (integration = ldap, siem, git, ticketing, ai,
+  # openshift, connections, security-feeds or threat-intel). Mounted in every .NET service. Off while
+  # neither csi nor directory is set. Same shape as files (csi default directory
+  # /var/run/secrets/axera-vault).
+  vault:
+    csi: {}
+    directory: ""
+    podAnnotations: {}
 
 # -----------------------------------------------------------------------------
 # Data tier guard (templates/00-validate.yaml)
@@ -143,12 +169,12 @@ logging:
 # Chart.yaml (artifacthub.io/images) and set global.imageRegistry or images.<name>.registry.
 # -----------------------------------------------------------------------------
 images:
-  api:                  { repo: microsegmentation-api,                  tag: v19.13.0, digest: "sha256:460f468d49fa8987ea586aad73e2784953be9f5f04103c57e4e59e4056e4a867" }
-  allowdropmonitor:     { repo: microsegmentation-allowdropmonitor,     tag: v19.13.0, digest: "sha256:040c3d14601b38ca772a99a1b9f91400eefae8514744f12471934ed811d14574" }
-  radar:                { repo: microsegmentation-radar,                tag: v19.13.0, digest: "sha256:68f2a1141a4811a89f757561c5da5bed6f01210e01eeb34b930bc7ca67e86699" }
-  networkpolicywatcher: { repo: microsegmentation-networkpolicywatcher, tag: v19.13.0, digest: "sha256:3d50c1041cf6e67d3ddff7635b41a4a08aa7e1662313b35fe3b28b117cf9b30b" }
-  mcp:                  { repo: microsegmentation-mcp,                  tag: v19.13.0, digest: "sha256:96c4bb52df7baa45fb88e34960a96887856decf915c672c9993b659247242d04" }
-  frontend:             { repo: microsegmentation-frontend,             tag: v19.13.0, digest: "sha256:587bfb27c25d715983bb56f3ab418e54bffb86815c23896b8ff7fab1071ddc90" }
+  api:                  { repo: microsegmentation-api,                  tag: v19.14.0, digest: "sha256:5c8cfa98ae9187e192f3e0789f5c990e8d902ea715a086978614d29e9755eb8c" }
+  allowdropmonitor:     { repo: microsegmentation-allowdropmonitor,     tag: v19.14.0, digest: "sha256:a4712b19f3474695ea411db82ceb9b059f1b5c3a39dd6ca469814a83ad7ff8a5" }
+  radar:                { repo: microsegmentation-radar,                tag: v19.14.0, digest: "sha256:111b7145f6d9a957302f23dcf563ee97bdbe6dd8c14a3e758f014b4b3d4f613a" }
+  networkpolicywatcher: { repo: microsegmentation-networkpolicywatcher, tag: v19.14.0, digest: "sha256:6deb67a4eb6ddd9a6991f762312d2596cdb3a806ca3b0d33ab459a4e22fcc985" }
+  mcp:                  { repo: microsegmentation-mcp,                  tag: v19.14.0, digest: "sha256:ac048456259560091c6c043120bc8cb7e2a60622344bb5a2eda1d0f35ebc7f5c" }
+  frontend:             { repo: microsegmentation-frontend,             tag: v19.14.0, digest: "sha256:d4f640fc4a452f02ab55d157ef67afa63d7cc9f1f89e6141872428ba2d9bf775" }
   # The in-cluster PostgreSQL. flavor: auto (rhel on OpenShift, alpine elsewhere) | rhel | alpine.
   #   rhel   — Red Hat-certified PostgreSQL 16 (registry.redhat.io; covered by the OpenShift pull
   #            secret). Data in /var/lib/pgsql/data, uid 26.
@@ -300,13 +326,28 @@ kafka:
   bootstrapServers: ""        # host1:9093,host2:9093,host3:9093
   # Plaintext | Ssl | SaslPlaintext | SaslSsl. Empty: Plaintext in-cluster, SaslSsl external.
   securityProtocol: ""
-  # Plain | ScramSha256 | ScramSha512 (required with SaslPlaintext / SaslSsl; an upgrade keeps the
-  # installed one when empty). The agents support Plain and ScramSha512 on a shared broker.
+  # Plain | ScramSha256 | ScramSha512 | Gssapi (required with SaslPlaintext / SaslSsl; an upgrade
+  # keeps the installed one when empty). Gssapi (Kerberos) logs Radar in with kafka.kerberos below
+  # instead of saslUsername / saslPassword. The agents support Plain and ScramSha512 on a shared broker.
   saslMechanism: ""
   saslUsername: ""
   saslPassword: ""
   # Custom CA certificate (PEM). Empty → the system CA bundle.
   caCert: ""
+  # saslMechanism Gssapi only: Radar's Kerberos identity. Create the keytab Secret in this namespace,
+  # e.g. kubectl -n <ns> create secret generic axera-kafka-keytab --from-file=krb5.keytab=radar.keytab
+  kerberos:
+    # Kerberos principal, e.g. axera-radar@EXAMPLE.COM.
+    principal: ""
+    # The brokers' Kerberos service name (sasl.kerberos.service.name).
+    serviceName: kafka
+    # Secret holding the keytab. Empty with secrets.source Files: the secret file named keytabKey.
+    keytabSecret: ""
+    keytabKey: krb5.keytab
+    # Bump after rotating the keytab to roll Radar onto it.
+    keytabVersion: ""
+    # krb5.conf with the realm and its KDCs (Radar's client contacts the KDC).
+    krb5Conf: ""
 
   # Flow topics consumed by Radar (explicit list). With kafka.clusters below, the per-cluster
   # topics are derived and this list can stay as it is.
@@ -503,6 +544,25 @@ app:
   #     - cidrs: ["203.0.113.0/24"]
   collectionExclude: []
 
+# Sign-in tokens (templates/11-configmaps.yaml). Personal access tokens and MCP OAuth clients keep
+# their own lifetimes.
+auth:
+  # Minutes a sign-in access token lasts (5-1440). The console renews it shortly before it expires;
+  # the refresh token stays at 7 days.
+  accessTokenLifetimeMinutes: 30
+  # Token refresh requests allowed per client per minute. null keeps the API's default.
+  refreshPermitPerMinute: null
+  # Break-glass (8c): local Admin sign-in stays possible although a directory or OpenShift admin exists.
+  # For an emergency only: set it, sign in, fix the directory, then clear it.
+  localSignInBreakGlass: false
+  # Legacy: the sign-in and refresh answers carry the refresh token in the body again. Only for
+  # automation that cannot keep the cookie; the browser console never needs it.
+  browserRefreshTokenInBody: false
+  # Plain-http console only: the refresh cookie is written without Secure and with SameSite=Lax (still
+  # HttpOnly). A browser on an http page drops a Secure cookie, so without it every reload signs the user
+  # out. Leave it off behind TLS.
+  refreshCookieOverHttp: false
+
 # Radar's process-to-pod association mode (off | shadow | on) with optional clusters / nodes
 # lists. Normally left unset (Radar's default, shadow).
 # processAssociation: { mode: shadow, clusters: [], nodes: [] }
@@ -649,6 +709,19 @@ routes:
     tls:
       termination: edge
       insecureEdgeTerminationPolicy: Redirect
+
+# =============================================================================
+# OpenShift console application menu (templates/53-consolelink.yaml)
+# =============================================================================
+# A ConsoleLink (section "Axera", link "Axera Console"), rendered only where the cluster serves
+# console.openshift.io/v1 ConsoleLink and only with an https address: url, else the public UI URL
+# when it is https, else the host OpenShift assigned to the frontend Route (read back on a later
+# helm upgrade). Installing it needs permission to create the cluster-scoped ConsoleLink.
+consoleLink:
+  enabled: true
+  # https address the link opens, for a console reached through an external load balancer or WAF
+  # host. Empty: the address above.
+  url: ""
 
 # =============================================================================
 # Istio / Cloud Service Mesh (Anthos)

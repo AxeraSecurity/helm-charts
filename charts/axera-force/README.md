@@ -121,8 +121,8 @@ With `flow.dnsVisibility` add `--topic $C-dns` to the two topic commands and `--
 the group command; with `flow.ingress.enabled` add `--topic ingress-flows`, and with `submariner`
 `--topic intercluster-flows` (or your `submariner.topic`), to the two topic commands.
 
-The SASL mechanism must be **SCRAM-SHA-512** (or PLAIN): the flow pipeline cannot log in with
-SCRAM-SHA-256, and the chart refuses it.
+The SASL mechanism must be **SCRAM-SHA-512**, PLAIN or **GSSAPI** (Kerberos): the flow pipeline cannot
+log in with SCRAM-SHA-256, and the chart refuses it.
 
 ### 2. Tell the central platform to consume them
 
@@ -159,6 +159,36 @@ kubectl -n axera rollout restart daemonset/axera-agent
 
 `helm upgrade` rolls the pods by itself only when it can read the Secrets; `helm template` and GitOps
 renders cannot, so add the restart to your rotation procedure there.
+
+**Kafka over Kerberos** (`kafka.saslMechanism: Gssapi` with `SaslPlaintext` / `SaslSsl`): no `kafka-sasl`.
+Put the agent's keytab in a Secret of your own and give the chart its principal and the realm's
+`krb5.conf`:
+
+```bash
+kubectl -n axera create secret generic kafka-keytab --from-file=krb5.keytab=./axera-agent.keytab
+```
+
+```yaml
+kafka:
+  saslMechanism: Gssapi
+  kerberos:
+    principal: axera-agent@EXAMPLE.COM
+    keytabSecret: kafka-keytab
+    krb5Conf: |
+      [libdefaults]
+        default_realm = EXAMPLE.COM
+      [realms]
+        EXAMPLE.COM = { kdc = kdc.example.com }
+```
+
+The flow pipeline cannot log in with Kerberos, so every flow lane goes over OTLP to the shipper on
+`127.0.0.1` (ports `kafka.kerberos.relayBasePort` and up, one per lane, five at most; the agent runs on
+the host network, so keep that range free on the nodes) and the shipper writes it to the same topic with
+the keytab. Each lane holds up to 8 MB in the shipper's input buffer plus `relayQueueMaxKbytes` (4096 KiB)
+in its Kafka queue. With Gssapi the shipper's memory limit is `shipperKerberos.memoryLimit` (384Mi) unless
+`resources.shipper` is set: with the broker down and every lane full the shipper needs about 300 MiB, and
+192Mi was OOMKilled. Raising `relayQueueMaxKbytes` needs a matching raise of that limit. After rotating the keytab,
+change `kafka.kerberos.keytabVersion` and upgrade, or restart the agent.
 
 The flow pipeline uses only the **first** entry of `kafka.bootstrapServers` and discovers the other
 brokers from its metadata; the shipper uses the whole list. Every node must reach every broker the
@@ -304,7 +334,8 @@ patch to copy and apply yourself.
 | `podCIDR`, `serviceCIDR`, `extraPodCIDRs` | read or checked on a live install; required offline | In-cluster ranges (labelled ClusterSubnet). |
 | `localNetworkCIDR`, `extraLocalNetworkCIDRs` | `192.168.0.0/16` | Corporate ranges (labelled LocalNetwork); must not lie inside an in-cluster range. |
 | `kafka.bootstrapServers` | `""` | **Required.** `host:port` of the central Kafka. |
-| `kafka.securityProtocol` / `saslMechanism` | `SaslSsl` / `ScramSha512` | `Plaintext`, `Ssl`, `SaslPlaintext`, `SaslSsl` / `ScramSha512`, `Plain`. |
+| `kafka.securityProtocol` / `saslMechanism` | `SaslSsl` / `ScramSha512` | `Plaintext`, `Ssl`, `SaslPlaintext`, `SaslSsl` / `ScramSha512`, `Plain`, `Gssapi`. |
+| `kafka.kerberos.*` | `principal`, `keytabSecret`, `krb5Conf` empty; `serviceName: kafka`, `keytabKey: krb5.keytab`, `relayBasePort: 28110`, `relayQueueMaxKbytes: 4096` | Gssapi only: the agent's Kerberos identity and the shipper's flow-lane relay (see [3. Create the Kafka Secrets](#3-create-the-kafka-secrets)). |
 | `kafka.createSecret` | `false` | `false`: you create `kafka-ca` and `kafka-sasl`. |
 | `kafka.systemTrustStore` | `false` | Trust the broker through the images' public CA bundle (no `kafka-ca`). |
 | `flow.collectorPort` | `2055` | Node port the flow pipeline receives the flow agent's records on (127.0.0.1). Move it where 2055 is taken on the nodes; not 28080 or a `metrics` port. |
@@ -313,6 +344,8 @@ patch to copy and apply yourself.
 | `process.observe.*`, `process.execExport` | application namespaces, `false` | What the process sensor ships. |
 | `images.*` | pinned by digest | `flowAgent`, `flowPipeline`, `processSensor`, `shipper`, `capture`, `auditForwarder`. |
 | `sensorPolicyFilterFix.*` | the fix image | With a CRI socket hint in effect, the default `images.processSensor` runs as this rebuild instead (see 2.1.1 to 2.2.0). |
+| `shipperKerberos.*` | the Kerberos shipper image | With `kafka.saslMechanism: Gssapi`, the default `images.shipper` runs as this build (fluent-bit plus the GSSAPI plugin) instead (see 2.2.0 to 2.3.0). |
+| `consoleLink.url` | `""` | OpenShift only: "Axera Console" in this cluster's console application menu (section "Axera"), opening the central console at this https address. Empty: no link. |
 | `imagePullSecrets` | `[]` | For a private mirror. |
 | `requireAmd64` | `true` | Schedule on amd64 nodes only. |
 | `capture.enabled`, `capture.integrationNamespaces` | `true`, `[]` | Packet capture and who may exec. |
@@ -537,6 +570,19 @@ kubectl apply --server-side --force-conflicts -f axera-force/crds/
 
 Renders without cluster access (GitOps) must carry `global.distribution` and `podCIDR`, and
 `--include-crds` for the CRDs.
+
+### 2.2.0 to 2.3.0
+
+- Kafka over Kerberos: `kafka.saslMechanism: Gssapi` with `kafka.kerberos.*` (see
+  [3. Create the Kafka Secrets](#3-create-the-kafka-secrets)). The flow lanes then reach Kafka through
+  the shipper, whose memory limit defaults to `shipperKerberos.memoryLimit` (384Mi) unless
+  `resources.shipper` is set; raise it together with `relayQueueMaxKbytes`. Other mechanisms render
+  exactly as in 2.2.0 (shipper limit 192Mi), so the upgrade restarts no agent pod.
+- With Gssapi and the default `images.shipper`, the shipper runs `quay.io/axera/fluent-bit:4.2.8-axera-krb1`
+  (`shipperKerberos`): the same fluent-bit with only the GSSAPI plugin, which the stock image lacks. Mirror
+  it for air-gapped installs. A custom `images.shipper` is kept as given and must carry the plugin.
+- OpenShift: `consoleLink.url` (empty by default) adds "Axera Console" to the console's application menu,
+  opening the central console. The installing user needs permission to create ConsoleLinks.
 
 ### 2.1.1 to 2.2.0
 

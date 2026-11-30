@@ -66,11 +66,13 @@ WARNING: the Ingress names no IngressClass and this cluster marks none as defaul
 {{- end }}
 {{- $createSecrets := true }}
 {{- if and .Values.secrets (kindIs "bool" .Values.secrets.create) }}{{ $createSecrets = .Values.secrets.create }}{{ end }}
+{{- if include "axera.secretsFromFiles" . }}{{ $createSecrets = false }}{{ end }}
 
 3. Sign in as "{{ .Values.app.adminUsername }}".
 {{- if and $createSecrets (not .Values.app.adminPassword) }} The password was generated:
      kubectl -n {{ $ns }} get secret {{ include "axera.appSecretName" . }} -o jsonpath='{.data.AdminCredentials__Password}' | base64 -d ; echo
 {{- else if .Values.app.adminPassword }} The password is the one you set in app.adminPassword.
+{{- else if include "axera.secretsFromFiles" . }} The password is the secret file AdminCredentials__Password (secrets.files).
 {{- else }} The password is AdminCredentials__Password in your Secret {{ include "axera.appSecretName" . }}.
 {{- end }}
    Change it after the first sign-in; the Secret keeps only the INITIAL password.
@@ -235,6 +237,20 @@ WARNING: no backup can run. The api mounts no volume at /backups, so scheduled a
 
 NOTE: the local AI model is pulled from the public model registry by a Job. On a disconnected
       cluster use ai.modelSource=image or preloaded.
+{{- end }}
+{{- if .Capabilities.APIVersions.Has "console.openshift.io/v1/ConsoleLink" }}
+{{- if ne (toString (dig "enabled" true (.Values.consoleLink | default dict))) "false" }}
+{{- with include "axera.consoleLinkHref" . }}
+
+OpenShift console: Axera is in the application menu (the grid icon at the top), section "Axera",
+link "Axera Console" ({{ . }}).
+{{- else }}
+
+NOTE: no "Axera Console" link in the OpenShift application menu yet: no https address of the console
+      is known. Set consoleLink.url, or run the same helm upgrade again once the frontend Route has
+      its host.
+{{- end }}
+{{- end }}
 {{- end }}
 
 Uninstall: `helm uninstall {{ .Release.Name }} -n {{ $ns }}` leaves the Secrets, the integration
