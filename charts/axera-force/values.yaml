@@ -129,8 +129,9 @@ kafka:
     # on the node uses.
     relayBasePort: 28110
     # The shipper's Kafka queue cap per flow lane, in KiB, at least 1024. Every queued KiB is shipper
-    # memory: raise resources.shipper.limits.memory with Gssapi (see the README).
-    relayQueueMaxKbytes: 16384
+    # memory: the default keeps the shipper's worst case (broker down, all five lanes full) under its 192Mi
+    # limit; raise it only together with resources.shipper.limits.memory.
+    relayQueueMaxKbytes: 4096
   # Where the credentials come from.
   #   createSecret: false (default, recommended): create these Secrets in namespace axera yourself,
   #   BEFORE installing (the names and keys are fixed; the pods wait in Init:0/1 until they exist):

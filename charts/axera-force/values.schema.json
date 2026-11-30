@@ -203,7 +203,7 @@
             "relayQueueMaxKbytes": {
               "type": "integer",
               "minimum": 1024,
-              "description": "The shipper's Kafka queue cap per flow lane, in KiB."
+              "description": "The shipper's Kafka queue cap per flow lane, in KiB (default 4096). Raise it only together with resources.shipper.limits.memory."
             }
           },
           "additionalProperties": false

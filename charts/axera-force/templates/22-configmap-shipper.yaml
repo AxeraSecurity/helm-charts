@@ -132,7 +132,10 @@ data:
         Port          {{ include "axeraforce.relayPort" (dict "ctx" $ "lane" (index . 0)) }}
         Tag_From_Uri  false
         Successful_Response_Code 200
-        Mem_Buf_Limit 32MB
+        # Small per lane: with the broker down every lane's buffer and queue fill at once, and the worst case
+        # (tail 32MB + process queue + 5 x (8MB + relayQueueMaxKbytes 4096 KiB) + ~65 MiB fixed) stays under the
+        # shipper's 192Mi limit. A full buffer pauses this input and the flow pipeline retries.
+        Mem_Buf_Limit 8MB
 
     [OUTPUT]
         Name          kafka
@@ -145,7 +148,7 @@ data:
         rdkafka.log.connection.close false
         rdkafka.compression.codec {{ include "axeraforce.kafkaCompression" $ }}
         # Per lane, in KiB (kafka.kerberos.relayQueueMaxKbytes): every queued KiB is shipper memory.
-        rdkafka.queue.buffering.max.kbytes {{ ($.Values.kafka.kerberos).relayQueueMaxKbytes | default 16384 | int }}
+        rdkafka.queue.buffering.max.kbytes {{ ($.Values.kafka.kerberos).relayQueueMaxKbytes | default 4096 | int }}
         rdkafka.message.timeout.ms 1800000
         rdkafka.security.protocol {{ include "axeraforce.fbSecurityProtocol" $ }}
         {{- include "axeraforce.fbKerberos" $ | nindent 8 }}

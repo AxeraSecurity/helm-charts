@@ -184,8 +184,9 @@ kafka:
 The flow pipeline cannot log in with Kerberos, so every flow lane goes over OTLP to the shipper on
 `127.0.0.1` (ports `kafka.kerberos.relayBasePort` and up, one per lane, five at most; the agent runs on
 the host network, so keep that range free on the nodes) and the shipper writes it to the same topic with
-the keytab. Each lane can hold up to 32 MB in the shipper's input buffer plus `relayQueueMaxKbytes` in its
-Kafka queue: raise `resources.shipper.limits.memory` by that much per lane. After rotating the keytab,
+the keytab. Each lane holds up to 8 MB in the shipper's input buffer plus `relayQueueMaxKbytes` (4096 KiB)
+in its Kafka queue; with all five lanes full the defaults stay under the shipper's 192Mi memory limit. Raising
+`relayQueueMaxKbytes` needs a matching raise of `resources.shipper.limits.memory`. After rotating the keytab,
 change `kafka.kerberos.keytabVersion` and upgrade, or restart the agent.
 
 The flow pipeline uses only the **first** entry of `kafka.bootstrapServers` and discovers the other
@@ -333,7 +334,7 @@ patch to copy and apply yourself.
 | `localNetworkCIDR`, `extraLocalNetworkCIDRs` | `192.168.0.0/16` | Corporate ranges (labelled LocalNetwork); must not lie inside an in-cluster range. |
 | `kafka.bootstrapServers` | `""` | **Required.** `host:port` of the central Kafka. |
 | `kafka.securityProtocol` / `saslMechanism` | `SaslSsl` / `ScramSha512` | `Plaintext`, `Ssl`, `SaslPlaintext`, `SaslSsl` / `ScramSha512`, `Plain`, `Gssapi`. |
-| `kafka.kerberos.*` | `principal`, `keytabSecret`, `krb5Conf` empty; `serviceName: kafka`, `keytabKey: krb5.keytab`, `relayBasePort: 28110`, `relayQueueMaxKbytes: 16384` | Gssapi only: the agent's Kerberos identity and the shipper's flow-lane relay (see [3. Create the Kafka Secrets](#3-create-the-kafka-secrets)). |
+| `kafka.kerberos.*` | `principal`, `keytabSecret`, `krb5Conf` empty; `serviceName: kafka`, `keytabKey: krb5.keytab`, `relayBasePort: 28110`, `relayQueueMaxKbytes: 4096` | Gssapi only: the agent's Kerberos identity and the shipper's flow-lane relay (see [3. Create the Kafka Secrets](#3-create-the-kafka-secrets)). |
 | `kafka.createSecret` | `false` | `false`: you create `kafka-ca` and `kafka-sasl`. |
 | `kafka.systemTrustStore` | `false` | Trust the broker through the images' public CA bundle (no `kafka-ca`). |
 | `flow.collectorPort` | `2055` | Node port the flow pipeline receives the flow agent's records on (127.0.0.1). Move it where 2055 is taken on the nodes; not 28080 or a `metrics` port. |
@@ -573,7 +574,10 @@ Renders without cluster access (GitOps) must carry `global.distribution` and `po
 
 - Kafka over Kerberos: `kafka.saslMechanism: Gssapi` with `kafka.kerberos.*` (see
   [3. Create the Kafka Secrets](#3-create-the-kafka-secrets)). The flow lanes then reach Kafka through
-  the shipper. Other mechanisms render exactly as in 2.2.0, so the upgrade restarts no agent pod.
+  the shipper. Its defaults (8 MB input buffer and 4096 KiB queue per lane) fit the shipper's 192Mi
+  memory limit with all five lanes; raise `relayQueueMaxKbytes` only together with
+  `resources.shipper.limits.memory`. Other mechanisms render exactly as in 2.2.0, so the upgrade restarts
+  no agent pod.
 - With Gssapi and the default `images.shipper`, the shipper runs `quay.io/axera/fluent-bit:4.2.8-axera-krb1`
   (`shipperKerberos`): the same fluent-bit with only the GSSAPI plugin, which the stock image lacks. Mirror
   it for air-gapped installs. A custom `images.shipper` is kept as given and must carry the plugin.
