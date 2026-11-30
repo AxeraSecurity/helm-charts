@@ -1,5 +1,6 @@
 {{- $tls := include "axeraforce.tls" . -}}
 {{- $sasl := include "axeraforce.sasl" . -}}
+{{- $gssapi := include "axeraforce.gssapi" . -}}
 {{- $obs := include "axeraforce.processObserve" . | fromJson -}}
 {{- $assoc := include "axeraforce.processAssociation" . | fromJson -}}
 {{- /* The sensor's namespace denylist as Lua { prefix, exact } pairs: the sensor applies it by the pod it names, so a
@@ -105,12 +106,57 @@ data:
         rdkafka.sasl.username     ${KAFKA_SASL_USERNAME}
         rdkafka.sasl.password     ${KAFKA_SASL_PASSWORD}
         {{- end }}
+        {{- if $gssapi }}
+        {{- include "axeraforce.fbKerberos" . | nindent 8 }}
+        {{- end }}
         {{- if include "axeraforce.useCA" . }}
         rdkafka.ssl.ca.location   /etc/kafka-certs/ca.crt
         {{- end }}
         {{- if and $tls .Values.kafka.insecureSkipVerify }}
         rdkafka.enable.ssl.certificate.verification false
         {{- end }}
+    {{- if $gssapi }}
+    {{- $lanes := list (list 0 "flows" (include "axeraforce.flowTopic" .)) (list 1 "external" .Values.flow.externalTopic) }}
+    {{- if include "axeraforce.ingress" . }}{{ $lanes = append $lanes (list 2 "ingress" (include "axeraforce.ingressTopic" .)) }}{{ end }}
+    {{- if (.Values.flow).dnsVisibility }}{{ $lanes = append $lanes (list 3 "dns" (include "axeraforce.dnsTopic" .)) }}{{ end }}
+    {{- if .Values.submariner }}{{ $lanes = append $lanes (list 4 "intercluster" ((.Values.submariner).topic | default "intercluster-flows")) }}{{ end }}
+    {{- range $lanes }}
+
+    # Flow lane relay (kafka.saslMechanism Gssapi): the flow pipeline sends this lane over OTLP on 127.0.0.1;
+    # each log body is the JSON record its Kafka writer would send, and Format raw writes that body as the
+    # Kafka message, to the same topic, logged in with the keytab.
+    [INPUT]
+        Name          opentelemetry
+        Tag           flp.{{ index . 1 }}
+        Listen        127.0.0.1
+        Port          {{ include "axeraforce.relayPort" (dict "ctx" $ "lane" (index . 0)) }}
+        Tag_From_Uri  false
+        Successful_Response_Code 200
+        Mem_Buf_Limit 32MB
+
+    [OUTPUT]
+        Name          kafka
+        Match         flp.{{ index . 1 }}
+        Brokers       {{ $.Values.kafka.bootstrapServers }}
+        Topics        {{ index . 2 }}
+        Format        raw
+        Raw_Log_Key   log
+        Retry_Limit   false
+        rdkafka.log.connection.close false
+        rdkafka.compression.codec {{ include "axeraforce.kafkaCompression" $ }}
+        # Per lane, in KiB (kafka.kerberos.relayQueueMaxKbytes): every queued KiB is shipper memory.
+        rdkafka.queue.buffering.max.kbytes {{ ($.Values.kafka.kerberos).relayQueueMaxKbytes | default 16384 | int }}
+        rdkafka.message.timeout.ms 1800000
+        rdkafka.security.protocol {{ include "axeraforce.fbSecurityProtocol" $ }}
+        {{- include "axeraforce.fbKerberos" $ | nindent 8 }}
+        {{- if include "axeraforce.useCA" $ }}
+        rdkafka.ssl.ca.location   /etc/kafka-certs/ca.crt
+        {{- end }}
+        {{- if and $tls $.Values.kafka.insecureSkipVerify }}
+        rdkafka.enable.ssl.certificate.verification false
+        {{- end }}
+    {{- end }}
+    {{- end }}
   axera-process-filter.lua: |
     -- Axera process shipper filter (rendered by the chart from process.*; do not edit by hand).
     -- Runs on every node before Kafka:

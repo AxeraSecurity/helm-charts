@@ -104,9 +104,33 @@ kafka:
   # agent runs on the host network, so the brokers see (and their firewall must admit) every node IP.
   bootstrapServers: ""
   securityProtocol: SaslSsl          # Plaintext | Ssl | SaslPlaintext | SaslSsl
-  # ScramSha512 | Plain (SASL protocols only). ScramSha256 is refused: the flow pipeline can log in only
-  # with Plain or SCRAM-SHA-512.
+  # ScramSha512 | Plain | Gssapi (SASL protocols only). ScramSha256 is refused: the flow pipeline can log in
+  # only with Plain or SCRAM-SHA-512. Gssapi (Kerberos) logs in with kafka.kerberos below instead of
+  # kafka-sasl; the flow pipeline cannot do Kerberos, so its lanes go to the shipper on 127.0.0.1 and the
+  # shipper writes them to Kafka with the keytab.
   saslMechanism: ScramSha512
+  # Kerberos identity for saslMechanism Gssapi (ignored otherwise). Create the keytab Secret in namespace
+  # axera BEFORE installing, e.g.
+  #     kubectl -n axera create secret generic kafka-keytab --from-file=krb5.keytab=./axera-agent.keytab
+  kerberos:
+    principal: ""                    # the agent's principal, e.g. axera-agent@EXAMPLE.COM
+    serviceName: kafka               # the brokers' Kerberos service name
+    keytabSecret: ""                 # Secret in namespace axera holding the keytab
+    keytabKey: krb5.keytab           # key of the keytab inside keytabSecret
+    keytabVersion: ""                # change it after rotating the keytab to roll the agent pods
+    # krb5.conf with the realm and its KDCs, e.g.
+    #   [libdefaults]
+    #     default_realm = EXAMPLE.COM
+    #   [realms]
+    #     EXAMPLE.COM = { kdc = kdc.example.com }
+    krb5Conf: ""
+    # First of the 127.0.0.1 ports the shipper takes the flow lanes on (one per lane, five at most: flows,
+    # external, ingress, dns, intercluster). The agent runs on the host network: pick a range nothing else
+    # on the node uses.
+    relayBasePort: 28110
+    # The shipper's Kafka queue cap per flow lane, in KiB, at least 1024. Every queued KiB is shipper
+    # memory: raise resources.shipper.limits.memory with Gssapi (see the README).
+    relayQueueMaxKbytes: 16384
   # Where the credentials come from.
   #   createSecret: false (default, recommended): create these Secrets in namespace axera yourself,
   #   BEFORE installing (the names and keys are fixed; the pods wait in Init:0/1 until they exist):

@@ -1,4 +1,6 @@
 {{- $sasl := include "axeraforce.sasl" . -}}
+{{- $gssapi := include "axeraforce.gssapi" . -}}
+{{- $kk := .Values.kafka.kerberos | default dict -}}
 {{- $hasCA := include "axeraforce.useCA" . -}}
 {{- $metrics := include "axeraforce.metrics" . | fromJson -}}
 {{- $netns := include "axeraforce.podNetns" . | fromJson -}}
@@ -51,6 +53,11 @@ spec:
         # password must roll the pods. Bring-your-own Secrets are read from the cluster at install /
         # upgrade time only; after rotating one, run kubectl -n axera rollout restart daemonset/axera-agent.
         checksum/kafka-secret: {{ include "axeraforce.kafkaSecretChecksum" . }}
+        {{- if $gssapi }}
+        # Kafka over Kerberos: a new krb5.conf, principal or kafka.kerberos.keytabVersion (bump it after rotating
+        # the keytab) rolls the pods.
+        axerasecurity.com/kafka-kerberos: {{ printf "%s/%s/%s" $kk.krb5Conf (toString ($kk.keytabVersion | default "")) $kk.principal | sha256sum | trunc 16 | quote }}
+        {{- end }}
         {{- if $apparmorAnnotations }}
         # Off OpenShift an AppArmor host (Ubuntu, Debian, SUSE) gives every non-privileged container the
         # runtime's default profile, which denies writes under /sys/fs/bpf and ptrace-read access to other
@@ -393,6 +400,13 @@ spec:
               valueFrom:
                 secretKeyRef: { name: kafka-sasl, key: password }
             {{- end }}
+            {{- if $gssapi }}
+            # Kafka over Kerberos. The image has no shell, so librdkafka's kinit is off: MIT krb5 gets and renews
+            # the ticket from the client keytab itself. KRB5_CONFIG names the realm's KDCs.
+            - { name: KRB5_CONFIG, value: /etc/axera/kafka-kerberos/conf/krb5.conf }
+            - { name: KRB5_CLIENT_KTNAME, value: /etc/axera/kafka-kerberos/keytab/{{ $kk.keytabKey | default "krb5.keytab" }} }
+            - { name: KRB5CCNAME, value: "FILE:/var/tmp/kafka-krb5/ccache" }
+            {{- end }}
           {{- if $metrics.enabled }}
           ports:
             - { name: shipper-metrics, containerPort: {{ $metrics.shipperPort }}, protocol: TCP }
@@ -407,6 +421,11 @@ spec:
             - { name: shipper-config, mountPath: /fluent-bit/etc/axera-process-filter.lua, subPath: axera-process-filter.lua, readOnly: true }
             {{- if $hasCA }}
             - { name: kafka-certs, mountPath: /etc/kafka-certs, readOnly: true }
+            {{- end }}
+            {{- if $gssapi }}
+            - { name: kafka-kerberos-keytab, mountPath: /etc/axera/kafka-kerberos/keytab, readOnly: true }
+            - { name: kafka-kerberos-conf, mountPath: /etc/axera/kafka-kerberos/conf, readOnly: true }
+            - { name: kafka-kerberos-ccache, mountPath: /var/tmp/kafka-krb5 }
             {{- end }}
         {{- if .Values.capture.enabled }}
         # ---- CAPTURE: on-demand tcpdump sidecar ----
@@ -472,4 +491,16 @@ spec:
         - name: kafka-sasl
           secret:
             secretName: kafka-sasl
+        {{- end }}
+        {{- if $gssapi }}
+        - name: kafka-kerberos-keytab
+          secret:
+            secretName: {{ $kk.keytabSecret }}
+            defaultMode: 0440
+            items:
+              - { key: {{ $kk.keytabKey | default "krb5.keytab" | quote }}, path: {{ $kk.keytabKey | default "krb5.keytab" | quote }} }
+        - name: kafka-kerberos-conf
+          configMap: { name: axera-kafka-krb5-conf }
+        - name: kafka-kerberos-ccache
+          emptyDir: { medium: Memory, sizeLimit: 16Mi }
         {{- end }}

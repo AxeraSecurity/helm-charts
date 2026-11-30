@@ -1,0 +1,13 @@
+{{- if include "axeraforce.gssapi" . }}
+# Kafka over Kerberos (kafka.saslMechanism Gssapi): kafka.kerberos.krb5Conf, the realm and its KDCs, for the
+# shipper's Kerberos login (KRB5_CONFIG).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: axera-kafka-krb5-conf
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "axeraforce.labels" . | nindent 4 }}
+data:
+  krb5.conf: |
+{{ (.Values.kafka.kerberos | default dict).krb5Conf | default "" | indent 4 }}
+{{- end }}

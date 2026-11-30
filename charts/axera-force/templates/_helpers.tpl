@@ -48,8 +48,35 @@ app.kubernetes.io/component: agent
 {{- if or (eq .Values.kafka.securityProtocol "Ssl") (eq .Values.kafka.securityProtocol "SaslSsl") -}}true{{- end -}}
 {{- end }}
 
+{{/* "true" for a username / password SASL login (Secret kafka-sasl). Gssapi (Kerberos) is not this kind: see
+     axeraforce.gssapi. */}}
 {{- define "axeraforce.sasl" -}}
-{{- if or (eq .Values.kafka.securityProtocol "SaslSsl") (eq .Values.kafka.securityProtocol "SaslPlaintext") -}}true{{- end -}}
+{{- if and (or (eq .Values.kafka.securityProtocol "SaslSsl") (eq .Values.kafka.securityProtocol "SaslPlaintext")) (ne (toString .Values.kafka.saslMechanism) "Gssapi") -}}true{{- end -}}
+{{- end }}
+
+{{/* "true" for Kafka over Kerberos (a SASL protocol with kafka.saslMechanism Gssapi). The flow pipeline's Kafka
+     writer has no GSSAPI, so its lanes go over OTLP to the shipper on 127.0.0.1 (one port per lane from
+     kafka.kerberos.relayBasePort) and the shipper writes them to Kafka with the keytab. The guards check
+     kafka.kerberos. */}}
+{{- define "axeraforce.gssapi" -}}
+{{- if and (or (eq .Values.kafka.securityProtocol "SaslSsl") (eq .Values.kafka.securityProtocol "SaslPlaintext")) (eq (toString .Values.kafka.saslMechanism) "Gssapi") -}}true{{- end -}}
+{{- end }}
+
+{{/* The 127.0.0.1 relay port of flow lane N (0 flows, 1 external, 2 ingress, 3 dns, 4 intercluster).
+     Call: include "axeraforce.relayPort" (dict "ctx" $ "lane" N). */}}
+{{- define "axeraforce.relayPort" -}}
+{{- add ((.ctx.Values.kafka.kerberos | default dict).relayBasePort | default 28110) .lane -}}
+{{- end }}
+
+{{/* The shipper's Kerberos login lines for one Kafka output. The shipper image has no shell, so librdkafka's
+     kinit is off (min.time.before.relogin 0) and MIT krb5 gets and renews the ticket from the keytab itself. */}}
+{{- define "axeraforce.fbKerberos" -}}
+{{- $k := .Values.kafka.kerberos | default dict -}}
+rdkafka.sasl.mechanisms   GSSAPI
+rdkafka.sasl.kerberos.principal    {{ $k.principal }}
+rdkafka.sasl.kerberos.keytab       /etc/axera/kafka-kerberos/keytab/{{ $k.keytabKey | default "krb5.keytab" }}
+rdkafka.sasl.kerberos.service.name {{ $k.serviceName | default "kafka" }}
+rdkafka.sasl.kerberos.min.time.before.relogin 0
 {{- end }}
 
 {{/* "true" when the writers verify the broker against a mounted CA (Secret kafka-ca, key ca.crt): TLS is on,
@@ -680,7 +707,7 @@ is version {{ $ver }}, older than v1.11.4
 {{- end -}}
 
 {{- /* 2. Placeholders left in a values file. */ -}}
-{{- $texts := list .Values.clusterName .Values.podCIDR .Values.serviceCIDR .Values.localNetworkCIDR .Values.kafka.bootstrapServers .Values.kafka.saslUsername .Values.kafka.saslPassword (.Values.process).criSocket (.Values.auditForwarder).targetUri (.Values.auditForwarder).internalToken (.Values.auditForwarder).logDir -}}
+{{- $texts := list .Values.clusterName .Values.podCIDR .Values.serviceCIDR .Values.localNetworkCIDR .Values.kafka.bootstrapServers .Values.kafka.saslUsername .Values.kafka.saslPassword (.Values.process).criSocket (.Values.auditForwarder).targetUri (.Values.auditForwarder).internalToken (.Values.auditForwarder).logDir (dig "kerberos" "principal" "" .Values.kafka) (dig "kerberos" "keytabSecret" "" .Values.kafka) -}}
 {{- $texts = concat $texts (.Values.extraPodCIDRs | default list) (.Values.extraLocalNetworkCIDRs | default list) -}}
 {{- range $texts -}}
 {{- if regexMatch "<<<|>>>" (toString .) -}}
@@ -766,8 +793,14 @@ is version {{ $ver }}, older than v1.11.4
 {{- if not (has .Values.kafka.securityProtocol (list "Plaintext" "Ssl" "SaslPlaintext" "SaslSsl")) -}}
 {{- fail (printf "kafka.securityProtocol must be Plaintext, Ssl, SaslPlaintext or SaslSsl, not %q" .Values.kafka.securityProtocol) -}}
 {{- end -}}
-{{- if not (has .Values.kafka.saslMechanism (list "Plain" "ScramSha512" "ScramSha256")) -}}
-{{- fail (printf "kafka.saslMechanism must be ScramSha512 or Plain, not %q" .Values.kafka.saslMechanism) -}}
+{{- if not (has .Values.kafka.saslMechanism (list "Plain" "ScramSha512" "ScramSha256" "Gssapi")) -}}
+{{- fail (printf "kafka.saslMechanism must be ScramSha512, Plain or Gssapi, not %q" .Values.kafka.saslMechanism) -}}
+{{- end -}}
+{{- if include "axeraforce.gssapi" . -}}
+{{- $k := .Values.kafka.kerberos | default dict -}}
+{{- if not (trim (toString ($k.principal | default ""))) }}{{ fail "kafka.saslMechanism Gssapi needs kafka.kerberos.principal (the agent's Kerberos principal, e.g. axera-agent@EXAMPLE.COM)" }}{{ end -}}
+{{- if not (trim (toString ($k.keytabSecret | default ""))) }}{{ fail "kafka.saslMechanism Gssapi needs kafka.kerberos.keytabSecret: a Secret in namespace axera holding the keytab (key kafka.kerberos.keytabKey, default krb5.keytab)" }}{{ end -}}
+{{- if not (trim (toString ($k.krb5Conf | default ""))) }}{{ fail "kafka.saslMechanism Gssapi needs kafka.kerberos.krb5Conf (krb5.conf with the realm and its KDCs)" }}{{ end -}}
 {{- end -}}
 {{- if eq .Values.kafka.saslMechanism "ScramSha256" -}}
 {{- fail "kafka.saslMechanism ScramSha256 is not supported: the agent's flow pipeline can log in only with Plain or SCRAM-SHA-512, so no flows would ever reach Axera. Give the agent's Kafka user a SCRAM-SHA-512 credential and set kafka.saslMechanism: ScramSha512." -}}
