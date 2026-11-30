@@ -1,0 +1,25 @@
+{{- /*
+  On a cluster that runs only the agent, "Axera Console" in the OpenShift console's application menu (the
+  9-dot grid, section "Axera") opens the central Axera console at consoleLink.url. Empty url: no link.
+  Rendered only where the cluster serves console.openshift.io/v1 ConsoleLink. The icon is the Axera mark as
+  an SVG data URI: nothing to fetch, so it also shows on a disconnected cluster. ConsoleLink is
+  cluster-scoped, hence the namespace in its name.
+*/ -}}
+{{- $url := dig "url" "" (.Values.consoleLink | default dict) }}
+{{- if and $url (.Capabilities.APIVersions.Has "console.openshift.io/v1/ConsoleLink") }}
+{{- if not (regexMatch "^https://[^\\s/]+(/\\S*)?$" $url) }}
+{{- fail (printf "consoleLink.url %q must be an https:// address (the OpenShift console accepts no other)" $url) }}
+{{- end }}
+apiVersion: console.openshift.io/v1
+kind: ConsoleLink
+metadata:
+  name: axera-console-agent-{{ .Release.Namespace }}
+  labels: {{- include "axeraforce.labels" . | nindent 4 }}
+spec:
+  href: {{ $url | quote }}
+  location: ApplicationMenu
+  text: Axera Console
+  applicationMenu:
+    section: Axera
+    imageURL: {{ include "axeraforce.consoleLinkIcon" . | quote }}
+{{- end }}

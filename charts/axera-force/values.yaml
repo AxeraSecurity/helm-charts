@@ -293,6 +293,13 @@ shipperKerberos:
   replaces: "quay.io/axera/fluent-bit:4.2.8@sha256:f8c65280140252318fb5a20450face7e6af505245546d62f4a3cc7166489f764"
   image: "quay.io/axera/fluent-bit:4.2.8-axera-krb1"
 
+# OpenShift only: "Axera Console" in this cluster's console application menu (section "Axera"), opening the
+# central Axera console. Rendered only where the cluster serves console.openshift.io/v1 ConsoleLink; installing
+# it needs permission to create the cluster-scoped ConsoleLink.
+consoleLink:
+  # The central Axera console's https address, e.g. https://axera.example.com. Empty: no link.
+  url: ""
+
 # Pull secrets for a private mirror (kubernetes.io/dockerconfigjson Secrets in namespace axera), for
 # the agent and the audit forwarder: [ "my-registry" ] or [ { name: my-registry } ].
 imagePullSecrets: []

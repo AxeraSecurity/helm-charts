@@ -977,3 +977,8 @@ is version {{ $ver }}, older than v1.11.4
 {{- end -}}
 {{- end -}}
 {{- end }}
+
+{{/* The Axera mark as an SVG data URI for the OpenShift console's application menu (templates/51-consolelink.yaml). */}}
+{{- define "axeraforce.consoleLinkIcon" -}}
+data:image/svg+xml;base64,{{ `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -1 70 70"><path d="M32,0 L32,68 L10,68 Z" fill="#e11d48"/><path d="M38,0 L38,68 L60,68 Z" fill="#f43f5e"/><rect x="18" y="42" width="14" height="6" fill="#fb7185"/><rect x="38" y="42" width="14" height="6" fill="#fb7185"/></svg>` | b64enc }}
+{{- end }}

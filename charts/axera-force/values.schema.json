@@ -518,6 +518,18 @@
       },
       "additionalProperties": false
     },
+    "consoleLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "OpenShift console application-menu entry (section \"Axera\", link \"Axera Console\") to the central Axera console, rendered only where the cluster serves console.openshift.io/v1 ConsoleLink.",
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^$|^https://[^\\s/]+(/\\S*)?$",
+          "description": "The central Axera console's https address. Empty: no link."
+        }
+      }
+    },
     "imagePullSecrets": {
       "type": "array",
       "items": {

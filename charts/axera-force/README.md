@@ -343,6 +343,7 @@ patch to copy and apply yourself.
 | `images.*` | pinned by digest | `flowAgent`, `flowPipeline`, `processSensor`, `shipper`, `capture`, `auditForwarder`. |
 | `sensorPolicyFilterFix.*` | the fix image | With a CRI socket hint in effect, the default `images.processSensor` runs as this rebuild instead (see 2.1.1 to 2.2.0). |
 | `shipperKerberos.*` | the Kerberos shipper image | With `kafka.saslMechanism: Gssapi`, the default `images.shipper` runs as this build (fluent-bit plus the GSSAPI plugin) instead (see 2.2.0 to 2.3.0). |
+| `consoleLink.url` | `""` | OpenShift only: "Axera Console" in this cluster's console application menu (section "Axera"), opening the central console at this https address. Empty: no link. |
 | `imagePullSecrets` | `[]` | For a private mirror. |
 | `requireAmd64` | `true` | Schedule on amd64 nodes only. |
 | `capture.enabled`, `capture.integrationNamespaces` | `true`, `[]` | Packet capture and who may exec. |
@@ -576,6 +577,8 @@ Renders without cluster access (GitOps) must carry `global.distribution` and `po
 - With Gssapi and the default `images.shipper`, the shipper runs `quay.io/axera/fluent-bit:4.2.8-axera-krb1`
   (`shipperKerberos`): the same fluent-bit with only the GSSAPI plugin, which the stock image lacks. Mirror
   it for air-gapped installs. A custom `images.shipper` is kept as given and must carry the plugin.
+- OpenShift: `consoleLink.url` (empty by default) adds "Axera Console" to the console's application menu,
+  opening the central console. The installing user needs permission to create ConsoleLinks.
 
 ### 2.1.1 to 2.2.0
 
