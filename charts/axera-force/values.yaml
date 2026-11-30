@@ -293,7 +293,7 @@ sensorPolicyFilterFix:
 # mirrored stock image and image to the mirrored Kerberos build (or point images.shipper at it directly).
 shipperKerberos:
   replaces: "quay.io/axera/fluent-bit:4.2.8@sha256:f8c65280140252318fb5a20450face7e6af505245546d62f4a3cc7166489f764"
-  image: "quay.io/axera/fluent-bit:4.2.8-axera-krb1"
+  image: "quay.io/axera/fluent-bit:4.2.8-axera-krb1@sha256:95afa71dac238fe5cd3bc7c121604aaa95da9d05a88abc4fdf9c4af15b630738"
   # The shipper's memory limit with Gssapi, when resources.shipper is not set. The five flow lanes then relay
   # through the shipper; measured natively with the broker down (lanes at their caps, process lane full, dedupe
   # table at 200 000 keys) the peak was ~246 MiB and 192Mi was OOMKilled. Worst case from the parts: ~20 idle
