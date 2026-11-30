@@ -293,6 +293,14 @@ sensorPolicyFilterFix:
 shipperKerberos:
   replaces: "quay.io/axera/fluent-bit:4.2.8@sha256:f8c65280140252318fb5a20450face7e6af505245546d62f4a3cc7166489f764"
   image: "quay.io/axera/fluent-bit:4.2.8-axera-krb1"
+  # The shipper's memory limit with Gssapi, when resources.shipper is not set. The five flow lanes then relay
+  # through the shipper; measured natively with the broker down (lanes at their caps, process lane full, dedupe
+  # table at 200 000 keys) the peak was ~246 MiB and 192Mi was OOMKilled. Worst case from the parts: ~20 idle
+  # + 5 x ~31 per relay lane + ~65 process lane + ~60 dedupe = ~300 MiB; 384Mi is about a quarter over it.
+  memoryLimit: 384Mi
+  # (The K1/K9 note in 22-configmap-shipper.yaml says ~30 MiB for the dedupe table; measured it is ~60 MiB at
+  # 200 000 keys, ~145 MiB in all without relay lanes, still under 192Mi. The note stays as it is so that the
+  # shipper config, and with it every agent pod, does not change on upgrade.)
 
 # OpenShift only: "Axera Console" in this cluster's console application menu (section "Axera"), opening the
 # central Axera console. Rendered only where the cluster serves console.openshift.io/v1 ConsoleLink; installing

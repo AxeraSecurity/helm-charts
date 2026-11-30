@@ -170,7 +170,14 @@ is version {{ $ver }}, older than v1.9.0
 {{- define "axeraforce.resources" -}}
 {{- $ctx := index . 0 -}}
 {{- $key := index . 1 -}}
-{{- dig $key dict ($ctx.Values.resources | default dict) | default (dig $key dict ($ctx.Values.resourceDefaults | default dict)) | toJson -}}
+{{- $set := dig $key dict ($ctx.Values.resources | default dict) -}}
+{{- $res := $set | default (dig $key dict ($ctx.Values.resourceDefaults | default dict)) -}}
+{{- /* PR 9 8a: with Gssapi the flow lanes relay through the shipper, so its default limit is shipperKerberos.memoryLimit
+     (measured worst case ~300 MiB). A set resources.shipper block always wins. */ -}}
+{{- if and (eq $key "shipper") (not $set) (include "axeraforce.gssapi" $ctx) -}}
+{{- $res = merge (dict "limits" (merge (dict "memory" (($ctx.Values.shipperKerberos | default dict).memoryLimit | default "384Mi")) (deepCopy ($res.limits | default dict)))) (deepCopy $res) -}}
+{{- end -}}
+{{- $res | toJson -}}
 {{- end }}
 
 {{/* checksum/kafka-secret: rolls the pods when the Kafka Secrets they read change. The shipper takes

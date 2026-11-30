@@ -514,6 +514,10 @@
         },
         "image": {
           "type": "string"
+        },
+        "memoryLimit": {
+          "type": "string",
+          "description": "The shipper's memory limit with Gssapi when resources.shipper is not set (the flow lanes relay through it; measured worst case ~300 MiB). Default 384Mi."
         }
       },
       "additionalProperties": false

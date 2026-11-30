@@ -133,8 +133,8 @@ data:
         Tag_From_Uri  false
         Successful_Response_Code 200
         # Small per lane: with the broker down every lane's buffer and queue fill at once, and the worst case
-        # (tail 32MB + process queue + 5 x (8MB + relayQueueMaxKbytes 4096 KiB) + ~65 MiB fixed) stays under the
-        # shipper's 192Mi limit. A full buffer pauses this input and the flow pipeline retries.
+        # (measured natively with the broker down: ~20 idle + 5 x ~31 per lane + ~65 process lane + ~60 dedupe
+        # = ~300 MiB) stays under the 384Mi limit Gssapi gives the shipper (shipperKerberos.memoryLimit). A full buffer pauses this input and the flow pipeline retries.
         Mem_Buf_Limit 8MB
 
     [OUTPUT]
