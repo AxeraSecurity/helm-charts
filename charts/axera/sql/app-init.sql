@@ -10233,6 +10233,30 @@ START TRANSACTION;
 
 DO $EF$
 BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130130929_LocalAdminSignInSetting') THEN
+    CREATE TABLE "AuthenticationSettings" (
+        "Id" uuid NOT NULL,
+        "LocalAdminSignInDisabled" boolean NOT NULL,
+        "UpdatedAt" timestamp with time zone,
+        "UpdatedBy" text,
+        CONSTRAINT "PK_AuthenticationSettings" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130130929_LocalAdminSignInSetting') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261130130929_LocalAdminSignInSetting', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130145420_EgressRuleNeededBy') THEN
     ALTER TABLE "EgressRuleIntents" ADD COLUMN IF NOT EXISTS "NeededBy" text NOT NULL DEFAULT '';
     END IF;
@@ -10243,6 +10267,98 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130145420_EgressRuleNeededBy') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
     VALUES ('20261130145420_EgressRuleNeededBy', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130154315_PolicySetsByNamespace') THEN
+    ALTER TABLE "PolicySetStates" DROP CONSTRAINT "PK_PolicySetStates";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130154315_PolicySetsByNamespace') THEN
+    DROP INDEX IF EXISTS "IX_PolicySetSnapshots_ClusterName_CollectionId_TakenAt";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130154315_PolicySetsByNamespace') THEN
+    ALTER TABLE "PolicySetStates" ADD COLUMN IF NOT EXISTS "SetKind" text NOT NULL DEFAULT 'collection';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130154315_PolicySetsByNamespace') THEN
+    ALTER TABLE "PolicySetStates" ADD COLUMN IF NOT EXISTS "Namespace" text NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130154315_PolicySetsByNamespace') THEN
+    ALTER TABLE "PolicySetSnapshots" ADD COLUMN IF NOT EXISTS "Namespace" text NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130154315_PolicySetsByNamespace') THEN
+    ALTER TABLE "PolicySetSnapshots" ADD COLUMN IF NOT EXISTS "SetKind" text NOT NULL DEFAULT 'collection';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130154315_PolicySetsByNamespace') THEN
+    ALTER TABLE "PolicySetStates" ADD CONSTRAINT "PK_PolicySetStates" PRIMARY KEY ("ClusterName", "SetKind", "CollectionId", "Namespace");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130154315_PolicySetsByNamespace') THEN
+    CREATE INDEX IF NOT EXISTS "IX_PolicySetSnapshots_ClusterName_SetKind_CollectionId_Namespa~" ON "PolicySetSnapshots" ("ClusterName", "SetKind", "CollectionId", "Namespace", "TakenAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130154315_PolicySetsByNamespace') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261130154315_PolicySetsByNamespace', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130155309_AdminPolicyScopedNamespace') THEN
+    ALTER TABLE "OldAdminPolicyRecords" ADD COLUMN IF NOT EXISTS "ScopedNamespace" character varying(63);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130155309_AdminPolicyScopedNamespace') THEN
+    ALTER TABLE "AdminPolicyRecords" ADD COLUMN IF NOT EXISTS "ScopedNamespace" character varying(63);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261130155309_AdminPolicyScopedNamespace') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261130155309_AdminPolicyScopedNamespace', '10.0.12');
     END IF;
 END $EF$;
 COMMIT;
