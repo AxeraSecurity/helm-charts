@@ -558,6 +558,10 @@ auth:
   # Legacy: the sign-in and refresh answers carry the refresh token in the body again. Only for
   # automation that cannot keep the cookie; the browser console never needs it.
   browserRefreshTokenInBody: false
+  # Plain-http console only: the refresh cookie is written without Secure and with SameSite=Lax (still
+  # HttpOnly). A browser on an http page drops a Secure cookie, so without it every reload signs the user
+  # out. Leave it off behind TLS.
+  refreshCookieOverHttp: false
 
 # Radar's process-to-pod association mode (off | shadow | on) with optional clusters / nodes
 # lists. Normally left unset (Radar's default, shadow).

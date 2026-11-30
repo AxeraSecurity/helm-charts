@@ -1580,6 +1580,10 @@
         "browserRefreshTokenInBody": {
           "type": "boolean",
           "description": "Legacy: the sign-in and refresh answers carry the refresh token in the body (Auth__BrowserRefreshTokenInBody). Only for automation that cannot keep the cookie."
+        },
+        "refreshCookieOverHttp": {
+          "type": "boolean",
+          "description": "Plain-http console only (Auth__RefreshCookieOverHttp): the refresh cookie is written without Secure and with SameSite=Lax, still HttpOnly. Leave it off behind TLS."
         }
       }
     },

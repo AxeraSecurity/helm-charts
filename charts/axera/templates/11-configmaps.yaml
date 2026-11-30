@@ -45,6 +45,9 @@ data:
   {{- if $auth.browserRefreshTokenInBody }}
   Auth__BrowserRefreshTokenInBody: "true"
   {{- end }}
+  {{- if $auth.refreshCookieOverHttp }}
+  Auth__RefreshCookieOverHttp: "true"
+  {{- end }}
   # CORS — the public UI URL (Route host, or expose.frontend.host) prepended when a host is known.
   {{- $origins := .Values.app.corsOrigins | default list }}
   {{- $pubUrl := include "axera.publicUrl" . }}

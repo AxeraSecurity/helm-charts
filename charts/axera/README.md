@@ -474,6 +474,7 @@ because an offline render would otherwise resolve to vanilla.
 | `auth.accessTokenLifetimeMinutes` | `30` | minutes a sign-in access token lasts (5–1440); `auth.refreshPermitPerMinute` caps token refreshes per client (null: the API's default) |
 | `auth.localSignInBreakGlass` | `false` | break-glass: local Admin sign-in stays possible although a directory or OpenShift admin exists; emergency only, clear it afterwards |
 | `auth.browserRefreshTokenInBody` | `false` | legacy: the sign-in and refresh answers carry the refresh token in the body, for automation that cannot keep the cookie |
+| `auth.refreshCookieOverHttp` | `false` | plain-http console only: the refresh cookie is written without Secure and with SameSite=Lax, so a reload keeps the session; leave it off behind TLS |
 | `systemHealth.enabled`, `systemHealth.namespaces` | `true`, `[]` | read-only Roles for Settings > System > System Health in this namespace, `axera-central`, `axera` and the listed ones |
 
 `values.yaml` documents every key; `values.schema.json` validates them.
