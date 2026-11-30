@@ -238,6 +238,20 @@ WARNING: no backup can run. The api mounts no volume at /backups, so scheduled a
 NOTE: the local AI model is pulled from the public model registry by a Job. On a disconnected
       cluster use ai.modelSource=image or preloaded.
 {{- end }}
+{{- if .Capabilities.APIVersions.Has "console.openshift.io/v1/ConsoleLink" }}
+{{- if ne (toString (dig "enabled" true (.Values.consoleLink | default dict))) "false" }}
+{{- with include "axera.consoleLinkHref" . }}
+
+OpenShift console: Axera is in the application menu (the grid icon at the top), section "Axera",
+link "Axera Console" ({{ . }}).
+{{- else }}
+
+NOTE: no "Axera Console" link in the OpenShift application menu yet: no https address of the console
+      is known. Set consoleLink.url, or run the same helm upgrade again once the frontend Route has
+      its host.
+{{- end }}
+{{- end }}
+{{- end }}
 
 Uninstall: `helm uninstall {{ .Release.Name }} -n {{ $ns }}` leaves the Secrets, the integration
 ServiceAccount and token, the dp-keys and backup volumes, the Kafka cluster ID and the database and

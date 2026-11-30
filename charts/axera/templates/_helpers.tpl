@@ -1235,3 +1235,30 @@ true
 {{- define "axera.consoleLinkIcon" -}}
 data:image/svg+xml;base64,{{ `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -1 70 70"><path d="M32,0 L32,68 L10,68 Z" fill="#e11d48"/><path d="M38,0 L38,68 L60,68 Z" fill="#f43f5e"/><rect x="18" y="42" width="14" height="6" fill="#fb7185"/><rect x="38" y="42" width="14" height="6" fill="#fb7185"/></svg>` | b64enc }}
 {{- end }}
+
+{{/* The https address of the OpenShift ConsoleLink (templates/5x-consolelink.yaml, NOTES.txt), or "". */}}
+{{- define "axera.consoleLinkHref" -}}
+{{- $cl := .Values.consoleLink | default dict }}
+{{- $href := "" }}
+{{- with $cl.url }}
+{{- if not (regexMatch "^https://[^\\s/]+(/\\S*)?$" .) }}
+{{- fail (printf "consoleLink.url %q must be an https:// address (the OpenShift console accepts no other)" .) }}
+{{- end }}
+{{- $href = . }}
+{{- end }}
+{{- $type := include "axera.exposeType" . }}
+{{- $routeOn := and (eq $type "Route") .Values.routes.frontend.enabled }}
+{{- if and (not $href) (or (ne $type "Route") $routeOn) }}
+{{- $pub := include "axera.publicUrl" . }}
+{{- if hasPrefix "https://" $pub }}
+{{- $href = $pub }}
+{{- end }}
+{{- end }}
+{{- if and (not $href) $routeOn }}
+{{- $route := lookup "route.openshift.io/v1" "Route" .Values.global.namespace "frontend" }}
+{{- with dig "spec" "host" "" ($route | default dict) }}
+{{- $href = printf "https://%s" . }}
+{{- end }}
+{{- end }}
+{{- $href -}}
+{{- end }}

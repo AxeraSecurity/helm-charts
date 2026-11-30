@@ -14,27 +14,7 @@
 */ -}}
 {{- $cl := .Values.consoleLink | default dict }}
 {{- if and (ne (toString (dig "enabled" true $cl)) "false") (.Capabilities.APIVersions.Has "console.openshift.io/v1/ConsoleLink") }}
-{{- $href := "" }}
-{{- with $cl.url }}
-{{- if not (regexMatch "^https://[^\\s/]+(/\\S*)?$" .) }}
-{{- fail (printf "consoleLink.url %q must be an https:// address (the OpenShift console accepts no other)" .) }}
-{{- end }}
-{{- $href = . }}
-{{- end }}
-{{- $type := include "axera.exposeType" . }}
-{{- $routeOn := and (eq $type "Route") .Values.routes.frontend.enabled }}
-{{- if and (not $href) (or (ne $type "Route") $routeOn) }}
-{{- $pub := include "axera.publicUrl" . }}
-{{- if hasPrefix "https://" $pub }}
-{{- $href = $pub }}
-{{- end }}
-{{- end }}
-{{- if and (not $href) $routeOn }}
-{{- $route := lookup "route.openshift.io/v1" "Route" .Values.global.namespace "frontend" }}
-{{- with dig "spec" "host" "" ($route | default dict) }}
-{{- $href = printf "https://%s" . }}
-{{- end }}
-{{- end }}
+{{- $href := include "axera.consoleLinkHref" . }}
 {{- if $href }}
 apiVersion: console.openshift.io/v1
 kind: ConsoleLink
