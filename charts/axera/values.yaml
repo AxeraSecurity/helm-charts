@@ -503,6 +503,15 @@ app:
   #     - cidrs: ["203.0.113.0/24"]
   collectionExclude: []
 
+# Sign-in tokens (templates/11-configmaps.yaml). Personal access tokens and MCP OAuth clients keep
+# their own lifetimes.
+auth:
+  # Minutes a sign-in access token lasts (5-1440). The console renews it shortly before it expires;
+  # the refresh token stays at 7 days.
+  accessTokenLifetimeMinutes: 30
+  # Token refresh requests allowed per client per minute. null keeps the API's default.
+  refreshPermitPerMinute: null
+
 # Radar's process-to-pod association mode (off | shadow | on) with optional clusters / nodes
 # lists. Normally left unset (Radar's default, shadow).
 # processAssociation: { mode: shadow, clusters: [], nodes: [] }

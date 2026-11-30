@@ -1468,6 +1468,27 @@
         }
       }
     },
+    "auth": {
+      "type": "object",
+      "description": "Sign-in tokens (templates/11-configmaps.yaml). Personal access tokens and MCP OAuth clients keep their own lifetimes.",
+      "additionalProperties": false,
+      "properties": {
+        "accessTokenLifetimeMinutes": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 1440,
+          "description": "Minutes a sign-in access token lasts (5-1440, default 30): Auth__AccessTokenLifetimeMinutes. The console renews it shortly before it expires; the refresh token stays at 7 days."
+        },
+        "refreshPermitPerMinute": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "Token refresh requests allowed per client per minute (RateLimiting__AuthRefresh__PermitPerMinute). null keeps the API's default."
+        }
+      }
+    },
     "licensing": {
       "type": "object",
       "description": "Licensing — trial bootstrap + node count strategy With trial.enabled and no licence at install time, a trial is seeded (works on every distribution). Off OpenShift a licence is not bound to a cluster ID, and the worker-node count uses the label node-role.kubernetes.io/worker.",

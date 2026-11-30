@@ -452,6 +452,7 @@ because an offline render would otherwise resolve to vanilla.
 | `app.collectionExclude` | `[]` | per registered cluster (`cluster` `""` = every cluster): `namespaces` (exact or `prefix*`) and `cidrs` whose records Radar drops before storage; `crossTraffic` `Keep` (default) or `Drop`. Keep CIDRs in an entry of their own: one invalid value voids its whole entry |
 | `app.flowWindows` | `{}` | install defaults of the flow windows: `idleMinutes` (1–1440, built-in 15) and `liveWindowDays` (1–14, built-in 7); each cluster can override both in the console |
 | `app.egressConnections.enabled` | `true` | per-connection egress NAT (needs axera-force 2.1.1+ agents) |
+| `auth.accessTokenLifetimeMinutes` | `30` | minutes a sign-in access token lasts (5–1440); `auth.refreshPermitPerMinute` caps token refreshes per client (null: the API's default) |
 | `systemHealth.enabled`, `systemHealth.namespaces` | `true`, `[]` | read-only Roles for Settings > System > System Health in this namespace, `axera-central`, `axera` and the listed ones |
 
 `values.yaml` documents every key; `values.schema.json` validates them.
@@ -459,6 +460,11 @@ because an offline render would otherwise resolve to vanilla.
 ## Upgrading
 
 Within 3.x: `helm upgrade` with the same `-f` files as the install.
+
+### 3.3.0 to 3.4.0
+
+- Sign-in access tokens last 30 minutes (`auth.accessTokenLifetimeMinutes`, 5–1440). The new key in
+  `axera-app-config` restarts the pods that read it once.
 
 ### 3.2.0 to 3.3.0
 

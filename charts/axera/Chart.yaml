@@ -11,7 +11,7 @@ description: >-
   cluster.
 type: application
 # Chart version (SemVer): bump on every chart change.
-version: 3.3.0
+version: 3.4.0
 # Axera platform version deployed by default.
 appVersion: "19.13.0"
 # OpenShift 4.12+, k3s, RKE2 and GKE releases with Kubernetes 1.25 or newer.
