@@ -44,6 +44,7 @@ spec:
         checksum/config: {{ include "axera.configMapChecksum" (dict "ctx" $ "names" (list "axera-app-config")) }}
         # Rolls the pod when a secret value set through values changes (axera.secretValuesChecksum).
         checksum/secret: {{ include "axera.secretValuesChecksum" . }}
+        {{- with (include "axera.secretFilesAnnotations" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 8 }}{{- end }}
         {{- if $krbOn }}
         # Rolls the pod when krb5.conf changes or the admin bumps kerberos.keytabVersion after
         # rotating the keytab Secret (a mounted Secret updates, but GSSAPI keeps what it loaded).
@@ -93,10 +94,13 @@ spec:
             {{- end }}
           envFrom:
             - configMapRef: { name: axera-app-config }
+            {{- if not (include "axera.secretsFromFiles" $) }}
             - secretRef: { name: {{ include "axera.appSecretName" . }} }
+            {{- end }}
           env:
             - { name: ASPNETCORE_ENVIRONMENT, value: Production }
             - { name: ASPNETCORE_URLS, value: "http://+:8080" }
+            {{- with (include "axera.secretFilesEnv" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 12 }}{{- end }}
             # Flow windows' install defaults (app.flowWindows), only the keys that are set.
             {{- with include "axera.flowWindowsEnv" . | trim }}{{ . | nindent 12 }}{{- end }}
             # The metrics endpoint: the process adds the 9090 listener itself, next to the
@@ -110,15 +114,13 @@ spec:
             # storage-less — keys live in the app DB, survive restarts with no PVC).
             - { name: DataProtection__Store, value: "{{ .Values.app.dpKeysStore | default "FileSystem" }}" }
             - { name: Licensing__NodeCountStrategy, value: "{{ .Values.licensing.nodeCountStrategy | default "HostOnly" }}" }
-            - name: ConnectionStrings__DefaultConnection
-              valueFrom: { secretKeyRef: { name: {{ include "axera.dbSecretName" . }}, key: APP_DB_CONNSTR } }
+            {{- with (include "axera.dotnetSecretEnv" (dict "ctx" $ "name" "ConnectionStrings__DefaultConnection" "secret" (include "axera.dbSecretName" $) "key" "APP_DB_CONNSTR") | trim) }}{{ . | nindent 12 }}{{- end }}
             # Radar DB (read): powers the AxeraFlow "connected" flow-heartbeat, Shift-Left
             # live-traffic coverage, and the AI behavioral-anomaly advisory. Injected
             # unconditionally — only the advisory is AI; the first two work with AI off, so
             # gating this on ai.enabled silently leaves AxeraFlow stuck at "deployed-no-flows"
             # even though flows are arriving. The API self-gates each consumer (empty = off).
-            - name: ConnectionStrings__Radar
-              valueFrom: { secretKeyRef: { name: {{ include "axera.dbSecretName" . }}, key: RADAR_DB_CONNSTR } }
+            {{- with (include "axera.dotnetSecretEnv" (dict "ctx" $ "name" "ConnectionStrings__Radar" "secret" (include "axera.dbSecretName" $) "key" "RADAR_DB_CONNSTR") | trim) }}{{ . | nindent 12 }}{{- end }}
             # Backup/restore: the app spawns pg_dump/pg_restore Jobs in its OWN namespace and
             # reads/writes dumps on the shared /backups volume mounted below.
             - name: POD_NAMESPACE
@@ -178,6 +180,7 @@ spec:
             # write → "Access to the path '/var/lib/axera' is denied" and the key ring fails
             # to load at startup (DataProtection-encrypted secret read/write breaks).
             - { name: dp-keys, mountPath: /var/lib/axera }
+            {{- with (include "axera.secretFilesMounts" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 12 }}{{- end }}
             {{- if include "axera.backupVolumeEnabled" . }}
             - { name: axera-backups, mountPath: /backups }
             {{- end }}
@@ -188,6 +191,7 @@ spec:
             - { name: kerberos-rcache, mountPath: /var/tmp/krb5-rcache }
             {{- end }}
       volumes:
+        {{- with (include "axera.secretFilesVolumes" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 8 }}{{- end }}
         {{- if $krbOn }}
         - name: kerberos-keytab
           secret:

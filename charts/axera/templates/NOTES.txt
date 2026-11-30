@@ -66,11 +66,13 @@ WARNING: the Ingress names no IngressClass and this cluster marks none as defaul
 {{- end }}
 {{- $createSecrets := true }}
 {{- if and .Values.secrets (kindIs "bool" .Values.secrets.create) }}{{ $createSecrets = .Values.secrets.create }}{{ end }}
+{{- if include "axera.secretsFromFiles" . }}{{ $createSecrets = false }}{{ end }}
 
 3. Sign in as "{{ .Values.app.adminUsername }}".
 {{- if and $createSecrets (not .Values.app.adminPassword) }} The password was generated:
      kubectl -n {{ $ns }} get secret {{ include "axera.appSecretName" . }} -o jsonpath='{.data.AdminCredentials__Password}' | base64 -d ; echo
 {{- else if .Values.app.adminPassword }} The password is the one you set in app.adminPassword.
+{{- else if include "axera.secretsFromFiles" . }} The password is the secret file AdminCredentials__Password (secrets.files).
 {{- else }} The password is AdminCredentials__Password in your Secret {{ include "axera.appSecretName" . }}.
 {{- end }}
    Change it after the first sign-in; the Secret keeps only the INITIAL password.

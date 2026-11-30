@@ -53,6 +53,7 @@ spec:
         checksum/config: {{ include "axera.configMapChecksum" (dict "ctx" $ "names" (list "axera-app-config")) }}
         # Rolls the pod when a secret value set through values changes (axera.secretValuesChecksum).
         checksum/secret: {{ include "axera.secretValuesChecksum" . }}
+        {{- with (include "axera.secretFilesAnnotations" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 8 }}{{- end }}
     spec:
       serviceAccountName: axera-mcp-sa
       {{- with (include "axera.scheduling" (dict "component" "mcp" "ctx" .) | trim) }}{{ . | nindent 6 }}{{- end }}
@@ -69,10 +70,9 @@ spec:
           env:
             - { name: ASPNETCORE_ENVIRONMENT, value: Production }
             - { name: ASPNETCORE_URLS, value: "http://+:8080" }
-            - name: AccessTokenSecret
-              valueFrom: { secretKeyRef: { name: {{ include "axera.appSecretName" . }}, key: AccessTokenSecret } }
-            - name: Internal__Token
-              valueFrom: { secretKeyRef: { name: {{ include "axera.appSecretName" . }}, key: Internal__Token } }
+            {{- with (include "axera.secretFilesEnv" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 12 }}{{- end }}
+            {{- with (include "axera.dotnetSecretEnv" (dict "ctx" $ "name" "AccessTokenSecret" "secret" (include "axera.appSecretName" $) "key" "AccessTokenSecret") | trim) }}{{ . | nindent 12 }}{{- end }}
+            {{- with (include "axera.dotnetSecretEnv" (dict "ctx" $ "name" "Internal__Token" "secret" (include "axera.appSecretName" $) "key" "Internal__Token") | trim) }}{{ . | nindent 12 }}{{- end }}
             # Workstation GC: a thin request proxy does not need a heap per core, and server GC
             # pushed the pod to 650-750 MiB at idle.
             - { name: DOTNET_gcServer, value: "0" }
@@ -99,6 +99,12 @@ spec:
           # Startup allows 5 min of seeding/startup work; liveness restarts after ~2 min unanswered.
           # probes.mode (values.yaml) picks httpGet /healthz or, for images without it, tcpSocket.
           {{- include "axera.healthProbes" (dict "port" 8080 "path" "/healthz" "ctx" .) | nindent 10 }}
+          {{- with (include "axera.secretFilesMounts" (dict "ctx" $ "vault" true) | trim) }}
+          volumeMounts: {{- . | nindent 12 }}
+          {{- end }}
+      {{- with (include "axera.secretFilesVolumes" (dict "ctx" $ "vault" true) | trim) }}
+      volumes: {{- . | nindent 8 }}
+      {{- end }}
 ---
 apiVersion: v1
 kind: Service

@@ -25,6 +25,7 @@ spec:
         checksum/config: {{ include "axera.configMapChecksum" (dict "ctx" $ "names" (list "axera-app-config" "radar-app-config")) }}
         # Rolls the pod when a secret value set through values changes (axera.secretValuesChecksum).
         checksum/secret: {{ include "axera.secretValuesChecksum" . }}
+        {{- with (include "axera.secretFilesAnnotations" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 8 }}{{- end }}
     spec:
       serviceAccountName: axera-sa
       # Uses its ServiceAccount token and namespace file (axera-sa itself mounts no token).
@@ -52,14 +53,17 @@ spec:
           envFrom:
             - configMapRef: { name: axera-app-config }
             - configMapRef: { name: radar-app-config }
+            {{- if not (include "axera.secretsFromFiles" $) }}
             - secretRef: { name: {{ include "axera.appSecretName" . }} }
             # Kafka client config (KafkaServer + SecurityProtocol + SASL/SSL)
             - secretRef: { name: {{ include "axera.kafkaSecretName" . }} }
+            {{- end }}
             # Pinned mesh ingest tokens (meshMonitoring.ingestTokens); absent when none is pinned.
             - secretRef: { name: axera-mesh-ingest-tokens, optional: true }
           env:
             - { name: ASPNETCORE_ENVIRONMENT, value: Production }
             - { name: ASPNETCORE_URLS, value: "http://+:8080" }
+            {{- with (include "axera.secretFilesEnv" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 12 }}{{- end }}
             # Flow windows' install defaults (app.flowWindows), only the keys that are set.
             {{- with include "axera.flowWindowsEnv" . | trim }}{{ . | nindent 12 }}{{- end }}
             # The metrics endpoint: the process adds the 9090 listener itself, next to the
@@ -84,10 +88,8 @@ spec:
             {{- include "axera.ownServiceAccountEnv" . | nindent 12 }}
             # Radar appsettings: ConnectionStrings.DefaultConnection = AxeraRadarDB,
             #                    ConnectionStrings.API = MicrosegmentationDB.
-            - name: ConnectionStrings__DefaultConnection
-              valueFrom: { secretKeyRef: { name: {{ include "axera.dbSecretName" . }}, key: RADAR_DB_CONNSTR } }
-            - name: ConnectionStrings__API
-              valueFrom: { secretKeyRef: { name: {{ include "axera.dbSecretName" . }}, key: APP_DB_CONNSTR } }
+            {{- with (include "axera.dotnetSecretEnv" (dict "ctx" $ "name" "ConnectionStrings__DefaultConnection" "secret" (include "axera.dbSecretName" $) "key" "RADAR_DB_CONNSTR") | trim) }}{{ . | nindent 12 }}{{- end }}
+            {{- with (include "axera.dotnetSecretEnv" (dict "ctx" $ "name" "ConnectionStrings__API" "secret" (include "axera.dbSecretName" $) "key" "APP_DB_CONNSTR") | trim) }}{{ . | nindent 12 }}{{- end }}
             {{- include "axera.pgCaAppEnv" . | nindent 12 }}
           # Startup, readiness and liveness probes with 5 s timeouts. operands.v1330 picks
           # httpGet /healthz (the first middleware: ahead of CORS, auth, the licence check and the
@@ -100,11 +102,15 @@ spec:
           # limit (resources.radar in values.yaml).
           resources: {{- toYaml .Values.resources.radar | nindent 12 }}
           volumeMounts:
+            {{- if not (include "axera.secretsFromFiles" $) }}
             # Optional CA certificate (used only when kafka.caCert is set in values)
             - { name: kafka-certs, mountPath: /etc/kafka-certs, readOnly: true }
+            {{- end }}
             {{- include "axera.pgCaAppMount" . | nindent 12 }}
+            {{- with (include "axera.secretFilesMounts" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 12 }}{{- end }}
       volumes:
         {{- include "axera.pgCaAppVolume" . | nindent 8 }}
+        {{- if not (include "axera.secretsFromFiles" $) }}
         - name: kafka-certs
           secret:
             secretName: {{ include "axera.kafkaSecretName" . }}
@@ -112,6 +118,8 @@ spec:
             optional: true
             items:
               - { key: ca.crt, path: ca.crt }
+        {{- end }}
+        {{- with (include "axera.secretFilesVolumes" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 8 }}{{- end }}
 ---
 apiVersion: v1
 kind: Service

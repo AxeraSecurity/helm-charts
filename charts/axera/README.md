@@ -350,6 +350,18 @@ To bring your own, create a Secret with the same keys and name it in
 chart's values restarts the pods that read it; after rotating a Secret you manage yourself, run
 `kubectl -n axera-central rollout restart deploy`.
 
+### Secrets as files
+
+`secrets.source: Files` renders no Secret. Every pod that read one reads files named like the keys
+above (all three Secrets') from `secrets.files`: a Secrets Store CSI volume (`secrets.files.csi`,
+mounted read-only at `/var/run/secrets/axera`) or the directory an injecting vault agent writes
+(`secrets.files.directory` plus its `secrets.files.podAnnotations`). The scripts stop when a file is
+missing. With an external Kafka over TLS, the file `Kafka__SslCaLocation` names the CA file in that
+directory. `secrets.vault` (same shape) mounts the integration credentials whose console field holds
+`vault:<key>`, read from `<directory>/<integration>/<key>`, in every .NET service.
+`meshMonitoring.ingestTokens` is refused with `Files`: add `MeshMonitoring__IngestTokens__<cluster>`
+files instead. Switching an install to `Files` leaves its old Secrets in place.
+
 ### GitOps (Argo CD, Flux with `helm template`)
 
 Generated values, the Kafka cluster ID and the namespaced Roles rely on Helm `lookup`, which answers
@@ -445,7 +457,7 @@ because an offline render would otherwise resolve to vanilla.
 | `istio.*` | | VirtualService, Gateway, Job sidecar opt-out |
 | `images.postgres.flavor` | `auto` | `rhel` or `alpine` |
 | `postgres.*`, `kafka.*` | in-cluster | data tier |
-| `secrets.*`, `dataTier.allowChange` | | see above |
+| `secrets.*`, `dataTier.allowChange` | | see above; `secrets.source` `Kubernetes` or `Files` |
 | `networkPolicies.*`, `monitoring.*` | | see above |
 | `scheduling.<component>` | `{}` | nodeSelector, affinity, tolerations, priorityClassName |
 | `resources.<component>` | | requests and limits of every container |
@@ -463,6 +475,8 @@ Within 3.x: `helm upgrade` with the same `-f` files as the install.
 
 ### 3.3.0 to 3.4.0
 
+- New optional `secrets.source: Files` (with `secrets.files`) and `secrets.vault`: secrets read from
+  files instead of Kubernetes Secrets (Secrets, "Secrets as files"). Unset, nothing changes.
 - Sign-in access tokens last 30 minutes (`auth.accessTokenLifetimeMinutes`, 5–1440). The new key in
   `axera-app-config` restarts the pods that read it once.
 

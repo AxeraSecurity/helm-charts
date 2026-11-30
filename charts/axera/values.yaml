@@ -110,6 +110,32 @@ secrets:
     db: ""
     app: ""
     kafka: ""
+  # Where the platform secrets come from. Kubernetes (default): the Secrets above. Files: the chart
+  # renders no Secret; every pod reads files named like the keys above (POSTGRES_PASSWORD,
+  # APP_DB_CONNSTR, Encryption__Key, Kafka__BootstrapServers, ...; all three Secrets' keys) from
+  # secrets.files, mounted by the Secrets Store CSI driver or written by an injecting vault agent.
+  # With an external Kafka over TLS, the file Kafka__SslCaLocation names the CA file in that
+  # directory (for example /var/run/secrets/axera/ca.crt). A Secret an earlier install left stays.
+  source: Kubernetes
+  # The platform secret files (source: Files): set csi, or directory alone for an injecting agent.
+  files:
+    # A Secrets Store CSI volume source, mounted read-only, e.g.
+    #   csi: { driver: secrets-store.csi.k8s.io, volumeAttributes: { secretProviderClass: axera } }
+    csi: {}
+    # Where the files are in each pod. Empty with csi: /var/run/secrets/axera. Without csi: the
+    # directory the agent writes (e.g. /vault/secrets).
+    directory: ""
+    # Annotations for every pod that reads the files (an injecting agent's).
+    podAnnotations: {}
+  # Integration credentials "from the vault": a password or token field holding vault:<key> is read
+  # from <directory>/<integration>/<key> on each use (integration = ldap, siem, git, ticketing, ai,
+  # openshift, connections, security-feeds or threat-intel). Mounted in every .NET service. Off while
+  # neither csi nor directory is set. Same shape as files (csi default directory
+  # /var/run/secrets/axera-vault).
+  vault:
+    csi: {}
+    directory: ""
+    podAnnotations: {}
 
 # -----------------------------------------------------------------------------
 # Data tier guard (templates/00-validate.yaml)

@@ -136,6 +136,60 @@
               "description": "A Secret of your own with the kafka-external-secret keys; empty = the chart's Secret."
             }
           }
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "Kubernetes",
+            "Files"
+          ],
+          "description": "Where the platform secrets come from. Kubernetes (default): the Secrets above. Files: no Secret is rendered; every pod reads files named like the Secret keys (POSTGRES_PASSWORD, APP_DB_CONNSTR, Encryption__Key, Kafka__SaslPassword, ...) from secrets.files."
+        },
+        "files": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The platform secret files (source: Files): a CSI volume, or the directory an injecting agent writes.",
+          "properties": {
+            "csi": {
+              "type": "object",
+              "description": "A Secrets Store CSI volume source (driver secrets-store.csi.k8s.io, volumeAttributes.secretProviderClass), mounted read-only. {} = none."
+            },
+            "directory": {
+              "type": "string",
+              "pattern": "^$|^/[A-Za-z0-9._/-]*$",
+              "description": "Where the files are in each pod. Empty with csi: /var/run/secrets/axera. Without csi: the directory an injecting agent writes (e.g. /vault/secrets); required then."
+            },
+            "podAnnotations": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Annotations added to every pod that reads the files, for an injecting agent."
+            }
+          }
+        },
+        "vault": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Integration credentials \"from the vault\": a password or token field holding vault:<key> is read from <directory>/<integration>/<key> on each use. Mounted in every .NET service. Unset (no csi, no directory): off.",
+          "properties": {
+            "csi": {
+              "type": "object",
+              "description": "A Secrets Store CSI volume source (driver secrets-store.csi.k8s.io, volumeAttributes.secretProviderClass), mounted read-only. {} = none."
+            },
+            "directory": {
+              "type": "string",
+              "pattern": "^$|^/[A-Za-z0-9._/-]*$",
+              "description": "Where the files are in each pod. Empty with csi: /var/run/secrets/axera-vault. Without csi: the directory an injecting agent writes (e.g. /vault/secrets); required then."
+            },
+            "podAnnotations": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Annotations added to every pod that reads the files, for an injecting agent."
+            }
+          }
         }
       }
     },
