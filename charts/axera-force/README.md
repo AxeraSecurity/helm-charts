@@ -342,6 +342,7 @@ patch to copy and apply yourself.
 | `process.observe.*`, `process.execExport` | application namespaces, `false` | What the process sensor ships. |
 | `images.*` | pinned by digest | `flowAgent`, `flowPipeline`, `processSensor`, `shipper`, `capture`, `auditForwarder`. |
 | `sensorPolicyFilterFix.*` | the fix image | With a CRI socket hint in effect, the default `images.processSensor` runs as this rebuild instead (see 2.1.1 to 2.2.0). |
+| `shipperKerberos.*` | the Kerberos shipper image | With `kafka.saslMechanism: Gssapi`, the default `images.shipper` runs as this build (fluent-bit plus the GSSAPI plugin) instead (see 2.2.0 to 2.3.0). |
 | `imagePullSecrets` | `[]` | For a private mirror. |
 | `requireAmd64` | `true` | Schedule on amd64 nodes only. |
 | `capture.enabled`, `capture.integrationNamespaces` | `true`, `[]` | Packet capture and who may exec. |
@@ -572,6 +573,9 @@ Renders without cluster access (GitOps) must carry `global.distribution` and `po
 - Kafka over Kerberos: `kafka.saslMechanism: Gssapi` with `kafka.kerberos.*` (see
   [3. Create the Kafka Secrets](#3-create-the-kafka-secrets)). The flow lanes then reach Kafka through
   the shipper. Other mechanisms render exactly as in 2.2.0, so the upgrade restarts no agent pod.
+- With Gssapi and the default `images.shipper`, the shipper runs `quay.io/axera/fluent-bit:4.2.8-axera-krb1`
+  (`shipperKerberos`): the same fluent-bit with only the GSSAPI plugin, which the stock image lacks. Mirror
+  it for air-gapped installs. A custom `images.shipper` is kept as given and must carry the plugin.
 
 ### 2.1.1 to 2.2.0
 

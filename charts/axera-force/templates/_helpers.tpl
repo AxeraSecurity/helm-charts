@@ -377,6 +377,20 @@ is version {{ $ver }}, older than v1.11.4
 {{- end -}}
 {{- end }}
 
+{{/* The shipper image. images.shipper, except with Kafka over Kerberos (axeraforce.gssapi) while images.shipper is
+     still shipperKerberos.replaces (the chart's stock fluent-bit): that image has no GSSAPI plugin, so every broker
+     would show as down, and the shipper runs shipperKerberos.image instead (the same fluent-bit with only the
+     Cyrus GSSAPI plugin added). Any other images.shipper is kept as given. */}}
+{{- define "axeraforce.shipperImage" -}}
+{{- $img := toString .Values.images.shipper -}}
+{{- $krb := .Values.shipperKerberos | default dict -}}
+{{- if and $krb.image (eq $img (toString $krb.replaces)) (include "axeraforce.gssapi" .) -}}
+{{- toString $krb.image -}}
+{{- else -}}
+{{- $img -}}
+{{- end -}}
+{{- end }}
+
 {{/* The version part of an image reference: its tag, else a digest shortened to "sha256:<12 hex>", else "". */}}
 {{- define "axeraforce.imageVersion" -}}
 {{- $ref := toString . -}}

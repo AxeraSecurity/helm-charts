@@ -505,6 +505,19 @@
       },
       "additionalProperties": false
     },
+    "shipperKerberos": {
+      "type": "object",
+      "description": "The shipper for Kafka over Kerberos: with kafka.saslMechanism Gssapi, an images.shipper equal to replaces runs image instead (the same fluent-bit with only the GSSAPI plugin added). Any other images.shipper is kept.",
+      "properties": {
+        "replaces": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
     "imagePullSecrets": {
       "type": "array",
       "items": {
