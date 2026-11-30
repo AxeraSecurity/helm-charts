@@ -1867,6 +1867,22 @@
         }
       }
     },
+    "consoleLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "OpenShift console application-menu entry (section \"Axera\", link \"Axera Console\"), rendered only where the cluster serves console.openshift.io/v1 ConsoleLink and only with an https address.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "false: no ConsoleLink."
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^$|^https://[^\\s/]+(/\\S*)?$",
+          "description": "The https address the link opens, for a console reached through an external load balancer or WAF host. Empty: the public UI URL (https), else the host OpenShift assigned to the frontend Route."
+        }
+      }
+    },
     "istio": {
       "type": "object",
       "description": "Istio / Cloud Service Mesh (Anthos)",

@@ -701,6 +701,19 @@ routes:
       insecureEdgeTerminationPolicy: Redirect
 
 # =============================================================================
+# OpenShift console application menu (templates/53-consolelink.yaml)
+# =============================================================================
+# A ConsoleLink (section "Axera", link "Axera Console"), rendered only where the cluster serves
+# console.openshift.io/v1 ConsoleLink and only with an https address: url, else the public UI URL
+# when it is https, else the host OpenShift assigned to the frontend Route (read back on a later
+# helm upgrade). Installing it needs permission to create the cluster-scoped ConsoleLink.
+consoleLink:
+  enabled: true
+  # https address the link opens, for a console reached through an external load balancer or WAF
+  # host. Empty: the address above.
+  url: ""
+
+# =============================================================================
 # Istio / Cloud Service Mesh (Anthos)
 # =============================================================================
 istio:

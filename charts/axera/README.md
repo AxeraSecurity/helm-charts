@@ -436,6 +436,7 @@ UI. Packet capture needs the Role the chart renders in the agent namespace `axer
 | `backup.storage.createPvc` | `false` | Volume for Settings > System > Backup & Restore, `backup.storage.accessMode` ReadWriteMany by default (needs an RWX StorageClass; the k3s profile sets ReadWriteOnce). A custom `pvcClaimName` or an NFS share must also be entered, identically, on that Settings page. |
 | `allowDropMonitor.enabled` | `auto` | OVN-Kubernetes ACL log collector: OpenShift only. |
 | `kerberos.enabled` | `false` | SPNEGO sign-in with a keytab Secret. |
+| `consoleLink.enabled` | `true` | OpenShift only: "Axera Console" in the console's application menu (section "Axera"), where the cluster serves ConsoleLink and the UI has an https address (`consoleLink.url`, else the UI URL or the frontend Route's host). |
 
 ## Air-gapped installs
 
@@ -485,6 +486,9 @@ Within 3.x: `helm upgrade` with the same `-f` files as the install.
   files instead of Kubernetes Secrets (Secrets, "Secrets as files"). Unset, nothing changes.
 - New optional `kafka.saslMechanism: Gssapi` with `kafka.kerberos.*`: Radar's Kafka clients over
   Kerberos (Data, "External"). Other mechanisms render as before.
+- OpenShift: a cluster-scoped ConsoleLink `axera-console-<ns>` puts "Axera Console" in the console's
+  application menu (`consoleLink.enabled`, `consoleLink.url`). The installing user needs permission to
+  create ConsoleLinks; set `consoleLink.enabled=false` otherwise.
 - Sign-in access tokens last 30 minutes (`auth.accessTokenLifetimeMinutes`, 5–1440). The new key in
   `axera-app-config` restarts the pods that read it once.
 

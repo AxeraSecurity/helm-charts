@@ -1,0 +1,52 @@
+{{- include "axera.init" . }}
+{{- /*
+  Axera in the OpenShift console's application menu (the 9-dot grid): section "Axera", link
+  "Axera Console". Rendered only where the cluster serves console.openshift.io/v1 ConsoleLink (the
+  Console capability) and only with an https address, in this order:
+    1. consoleLink.url (a console reached through an external load balancer or WAF host);
+    2. the public UI URL (axera.publicUrl) when it is https: the frontend Route's host
+       (routes.frontend.host, or derived from global.clusterDomain), or expose.frontend.host with
+       expose.frontend.tls;
+    3. with the frontend Route, the host OpenShift assigned to it, read back from the cluster (Helm
+       lookup: a later helm upgrade picks it up; nothing under helm template).
+  No address, no link. The icon is the Axera mark as an SVG data URI: nothing to fetch, so it also
+  shows on a disconnected cluster. ConsoleLink is cluster-scoped, hence the namespace in its name.
+*/ -}}
+{{- $cl := .Values.consoleLink | default dict }}
+{{- if and (ne (toString (dig "enabled" true $cl)) "false") (.Capabilities.APIVersions.Has "console.openshift.io/v1/ConsoleLink") }}
+{{- $href := "" }}
+{{- with $cl.url }}
+{{- if not (regexMatch "^https://[^\\s/]+(/\\S*)?$" .) }}
+{{- fail (printf "consoleLink.url %q must be an https:// address (the OpenShift console accepts no other)" .) }}
+{{- end }}
+{{- $href = . }}
+{{- end }}
+{{- $type := include "axera.exposeType" . }}
+{{- $routeOn := and (eq $type "Route") .Values.routes.frontend.enabled }}
+{{- if and (not $href) (or (ne $type "Route") $routeOn) }}
+{{- $pub := include "axera.publicUrl" . }}
+{{- if hasPrefix "https://" $pub }}
+{{- $href = $pub }}
+{{- end }}
+{{- end }}
+{{- if and (not $href) $routeOn }}
+{{- $route := lookup "route.openshift.io/v1" "Route" .Values.global.namespace "frontend" }}
+{{- with dig "spec" "host" "" ($route | default dict) }}
+{{- $href = printf "https://%s" . }}
+{{- end }}
+{{- end }}
+{{- if $href }}
+apiVersion: console.openshift.io/v1
+kind: ConsoleLink
+metadata:
+  name: axera-console-{{ .Values.global.namespace }}
+  labels: {{- include "axera.labels" . | nindent 4 }}
+spec:
+  href: {{ $href | quote }}
+  location: ApplicationMenu
+  text: Axera Console
+  applicationMenu:
+    section: Axera
+    imageURL: {{ include "axera.consoleLinkIcon" . | quote }}
+{{- end }}
+{{- end }}
