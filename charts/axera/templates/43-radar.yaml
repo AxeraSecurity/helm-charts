@@ -49,6 +49,7 @@ spec:
       # Uses its ServiceAccount token and namespace file (axera-sa itself mounts no token).
       automountServiceAccountToken: true
       {{- with (include "axera.scheduling" (dict "component" "radar" "ctx" .) | trim) }}{{ . | nindent 6 }}{{- end }}
+      {{- with include "axera.podSecurityContext" . }}{{ . | nindent 6 }}{{- end }}
       {{- $waited := include "axera.waitForRadarDb" . }}
       {{- if $waited }}
       initContainers:
@@ -141,7 +142,9 @@ spec:
             - { name: kafka-kerberos-conf, mountPath: /etc/axera/kafka-kerberos/conf, readOnly: true }
             - { name: kafka-kerberos-ccache, mountPath: /var/tmp/kafka-krb5 }
             {{- end }}
+            {{- with include "axera.writableMounts" (dict "ctx" . "paths" (list "tmp=/tmp" "aspnet=/opt/app-root/.aspnet")) }}{{ . | nindent 12 }}{{- end }}
       volumes:
+        {{- with include "axera.writableVolumes" (dict "ctx" . "names" (list "tmp" "aspnet")) }}{{ . | nindent 8 }}{{- end }}
         {{- include "axera.pgCaAppVolume" . | nindent 8 }}
         {{- if not (include "axera.secretsFromFiles" $) }}
         - name: kafka-certs

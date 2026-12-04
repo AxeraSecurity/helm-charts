@@ -245,6 +245,20 @@ scheduling: {}
 # -----------------------------------------------------------------------------
 podSecurity:
   hardenAppContainers: auto
+  # A read-only root filesystem for every container, on every distribution, with an emptyDir for
+  # each path a container writes outside its volumes (/tmp everywhere; the .NET services' key ring
+  # cache, Kafka's logs, the PostgreSQL socket, the AI model server's key). Two containers keep a
+  # writable root because they write inside a directory their image fills: the frontend
+  # (/app/public/env.js) and the rhel PostgreSQL server (its home, /var/lib/pgsql).
+  #   true (default) | false (as chart 3.4.0 and earlier)
+  readOnlyRootFilesystem: true
+  # The container runtime's default seccomp profile for every pod.
+  #   auto (default) → off OpenShift every pod asks for RuntimeDefault; on OpenShift no pod asks and
+  #                    axera-scc-<namespace> lists runtime/default (with global.createSCC false your
+  #                    cluster administrator's SCC decides, as before)
+  #   none           → no pod-level profile and no seccompProfiles in the SCC (as chart 3.4.0 and earlier)
+  # Container-level settings stay as they are either way (hardenAppContainers, mcp, the test pod).
+  seccompProfile: auto
 
 # =============================================================================
 # POSTGRESQL — internal vs external

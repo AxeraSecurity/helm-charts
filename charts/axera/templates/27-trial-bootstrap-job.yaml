@@ -2,6 +2,7 @@
 {{- define "axera.trialBootstrapJobSpec" -}}
 {{- $files := include "axera.secretsFromFiles" . -}}
 {{- $fileMounts := include "axera.secretFilesMounts" (dict "ctx" . "vault" false) | trim -}}
+{{- $tmpMount := include "axera.writableMounts" (dict "ctx" . "paths" (list "tmp=/tmp")) | trim -}}
 ttlSecondsAfterFinished: 86400
 backoffLimit: 10
 template:
@@ -18,6 +19,7 @@ template:
   spec:
     serviceAccountName: axera-sa
     {{- with (include "axera.scheduling" (dict "component" "jobs" "ctx" .) | trim) }}{{ . | nindent 4 }}{{- end }}
+    {{- with include "axera.podSecurityContext" . }}{{ . | nindent 4 }}{{- end }}
     restartPolicy: OnFailure
     initContainers:
       - name: wait-for-license-table
@@ -61,12 +63,13 @@ template:
               sleep 3
             done
             echo "[trial-init] LicenseInfos table available."
-        {{- if or .Values.postgres.caSecret $fileMounts }}
+        {{- if or .Values.postgres.caSecret $fileMounts $tmpMount }}
         volumeMounts:
           {{- if .Values.postgres.caSecret }}
           - { name: pg-ca, mountPath: /etc/axera/pg-ca, readOnly: true }
           {{- end }}
           {{- with $fileMounts }}{{ . | nindent 10 }}{{- end }}
+          {{- with $tmpMount }}{{ . | nindent 10 }}{{- end }}
         {{- end }}
     containers:
       - name: bootstrap
@@ -129,21 +132,24 @@ template:
             );
             SQL
             echo "[trial] Trial license seeded (${TRIAL_DAYS} days, max ${TRIAL_MAX_NODES} nodes)."
-        {{- if or .Values.postgres.caSecret $fileMounts }}
+        {{- if or .Values.postgres.caSecret $fileMounts $tmpMount }}
         volumeMounts:
           {{- if .Values.postgres.caSecret }}
           - { name: pg-ca, mountPath: /etc/axera/pg-ca, readOnly: true }
           {{- end }}
           {{- with $fileMounts }}{{ . | nindent 10 }}{{- end }}
+          {{- with $tmpMount }}{{ . | nindent 10 }}{{- end }}
         {{- end }}
     {{- $fileVolumes := include "axera.secretFilesVolumes" (dict "ctx" . "vault" false) | trim }}
-    {{- if or .Values.postgres.caSecret $fileVolumes }}
+    {{- $tmpVolume := include "axera.writableVolumes" (dict "ctx" . "names" (list "tmp")) | trim }}
+    {{- if or .Values.postgres.caSecret $fileVolumes $tmpVolume }}
     volumes:
       {{- if .Values.postgres.caSecret }}
       - name: pg-ca
         secret: { secretName: {{ .Values.postgres.caSecret }}, items: [{ key: ca.crt, path: ca.crt }] }
       {{- end }}
       {{- with $fileVolumes }}{{ . | nindent 6 }}{{- end }}
+      {{- with $tmpVolume }}{{ . | nindent 6 }}{{- end }}
     {{- end }}
 {{- end }}
 {{- if and .Values.licensing.trial.enabled .Values.postgres.runMigrations }}

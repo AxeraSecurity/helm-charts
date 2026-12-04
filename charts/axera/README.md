@@ -153,7 +153,8 @@ helm upgrade --install axera axera/axera -n default \
 ```
 
 On OpenShift the chart creates SecurityContextConstraints `axera-scc-<namespace>` instead of the
-labels (`global.createSCC`).
+labels (`global.createSCC`). That SCC lists only `runtime/default` as a seccomp profile; no pod asks for one
+itself, so with `global.createSCC=false` the SCC your administrator grants decides, as before.
 
 ## Install per distribution
 
@@ -459,6 +460,8 @@ because an offline render would otherwise resolve to vanilla.
 | `global.createSCC` | `auto` | OpenShift SCC |
 | `global.archNodeSelector` | `auto` | amd64 nodeSelector off OpenShift |
 | `podSecurity.hardenAppContainers` | `auto` | non-root, no capabilities, RuntimeDefault seccomp off OpenShift |
+| `podSecurity.readOnlyRootFilesystem` | `true` | read-only root for every container, with an emptyDir per written path; the frontend and the rhel PostgreSQL server keep a writable root. `false` = as 3.4.0 |
+| `podSecurity.seccompProfile` | `auto` | RuntimeDefault for every pod off OpenShift; on OpenShift the chart's SCC lists `runtime/default`. `none` = as 3.4.0 |
 | `expose.type`, `expose.frontend.*`, `expose.ingress.*` | `auto` | the front door |
 | `routes.*` | | OpenShift Routes |
 | `istio.*` | | VirtualService, Gateway, Job sidecar opt-out |

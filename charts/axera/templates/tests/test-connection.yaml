@@ -35,6 +35,7 @@ spec:
   securityContext:
     runAsUser: 1001
     runAsGroup: 0
+    {{- with include "axera.podSeccompLine" . }}{{ . | nindent 4 }}{{- end }}
   {{- end }}
   {{- if .Values.imagePullSecret.enabled }}
   imagePullSecrets:
@@ -69,3 +70,10 @@ spec:
           drop: ["ALL"]
         seccompProfile:
           type: RuntimeDefault
+        {{- with include "axera.readOnlyRootLine" . }}{{ . | nindent 8 }}{{- end }}
+      {{- with include "axera.writableMounts" (dict "ctx" . "paths" (list "tmp=/tmp")) }}
+      volumeMounts: {{- . | nindent 8 }}
+      {{- end }}
+  {{- with include "axera.writableVolumes" (dict "ctx" . "names" (list "tmp")) }}
+  volumes: {{- . | nindent 4 }}
+  {{- end }}

@@ -727,6 +727,18 @@
             "auto"
           ],
           "description": "auto (on everywhere except OpenShift) | true | false."
+        },
+        "readOnlyRootFilesystem": {
+          "type": "boolean",
+          "description": "A read-only root filesystem for every container, with an emptyDir for each path it writes (default true). The frontend and the rhel PostgreSQL server keep a writable root. false: as chart 3.4.0 and earlier."
+        },
+        "seccompProfile": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "none"
+          ],
+          "description": "auto (default): off OpenShift every pod asks for RuntimeDefault; on OpenShift axera-scc-<namespace> lists runtime/default and no pod asks. none: neither (as chart 3.4.0 and earlier)."
         }
       }
     },
