@@ -38,6 +38,10 @@ annotations:
       image: quay.io/netobserv/netobserv-ebpf-agent:v1.11.3-community@sha256:663e616091c9cb8b0c2061fc44117876f8d50c111df16da9c255d882cc439a74
     - name: flow-pipeline
       image: quay.io/netobserv/flowlogs-pipeline:v1.11.5-community@sha256:d6c6a1cc9ac181689f9f317ae06f485d4dab19edc3aa3a083bc78d203b3be7b9
+    - name: flow-agent-dns-fix
+      image: quay.io/axera/flow-agent:v1.11.3-axera2@sha256:1e2196ee0cdede5991cbfec071bda8f73e3abe1f8edc837e9c2389c2fdbb3231
+    - name: flow-pipeline-dns-fix
+      image: quay.io/axera/axera-flowlogs-pipeline:v1.11.5-axera2@sha256:48d7eb85d31e3f635aa0bae10854c1cc93371b444dc08ed925a563d2454e9839
     - name: process-sensor
       image: quay.io/cilium/tetragon:v1.7.1@sha256:afc9458ba4bc3f2795da3df6b03d88ce50e175ac3903027de8036e2046b84a02
     - name: process-sensor-policy-filter-fix

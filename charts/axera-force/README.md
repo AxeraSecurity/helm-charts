@@ -341,8 +341,10 @@ patch to copy and apply yourself.
 | `flow.collectorPort` | `2055` | Node port the flow pipeline receives the flow agent's records on (127.0.0.1). Move it where 2055 is taken on the nodes; not 28080 or a `metrics` port. |
 | `flow.tcAttachMode` | `""` (`tcx` on Anthos, `any` elsewhere) | `any`, `tcx`, `tc`. Use `tcx` with an eBPF CNI (see below). |
 | `flow.dnsVisibility`, `flow.udp`, `flow.enablePktDrops` | `false`, `true`, `false` | Flow lanes. |
+| `flow.connectionNames` | `false` | Name each new TCP connection from its first payload: TLS server name, a proxy's CONNECT host, the AI path class of a plain-HTTP request, JA3/JA4 (never the bytes). Needs `flowAgentFix` and `flowPipelineFix`'s images: on, the default images swap; another `images.flowAgent` or `images.flowPipeline` is refused unless it is that build from a mirror. |
 | `process.observe.*`, `process.execExport` | application namespaces, `false` | What the process sensor ships. |
 | `images.*` | pinned by digest | `flowAgent`, `flowPipeline`, `processSensor`, `shipper`, `capture`, `auditForwarder`. |
+| `flowAgentFix.*`, `flowPipelineFix.*` | the fixed images | With `flow.enableDnsTracking` or `flow.connectionNames` on, the default `images.flowAgent` runs as this rebuild (whole DNS names), and the default `images.flowPipeline` follows it. |
 | `sensorPolicyFilterFix.*` | the fix image | With a CRI socket hint in effect, the default `images.processSensor` runs as this rebuild instead (see 2.1.1 to 2.2.0). |
 | `shipperKerberos.*` | the Kerberos shipper image | With `kafka.saslMechanism: Gssapi`, the default `images.shipper` runs as this build (fluent-bit plus the GSSAPI plugin) instead (see 2.2.0 to 2.3.0). |
 | `consoleLink.url` | `""` | OpenShift only: "Axera Console" in this cluster's console application menu (section "Axera"), opening the central console at this https address. Empty: no link. |
