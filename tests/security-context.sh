@@ -4,7 +4,8 @@
 # podSecurity.seccompProfile).
 #
 #   tests/security-context.sh                          # checks charts/axera, switches on and off
-#   tests/security-context.sh --against axera-3.4.0.tgz  # both switches off must render what the archive renders
+#   tests/security-context.sh --against axera-3.4.0.tgz  # both switches off must render what the archive renders,
+#                                                        # the shipped SQL aside (taken from the archive)
 #
 # Needs helm 3, yq v4 (github.com/mikefarah/yq) and python3. Renders only (helm template): no cluster is
 # contacted. Every input is rendered for each distribution (openshift, k3s, rke2, anthos, vanilla): the defaults,
@@ -131,6 +132,13 @@ if [ -n "$AGAINST" ]; then
   mkdir -p "$WORK/archive"
   tar -xzf "$AGAINST" -C "$WORK/archive"
   ARCHIVE_CHART="$WORK/archive/axera"
+  # The shipped SQL moves with every release (its text, the newest-migration ids the pods wait for and the
+  # migrate Jobs' hashed names), so this chart is rendered from a scratch copy that carries the archive's SQL.
+  # The comparison is about everything else.
+  mkdir -p "$WORK/chart"
+  cp -R "$CHART" "$WORK/chart/axera"
+  cp "$ARCHIVE_CHART"/sql/*.sql "$WORK/chart/axera/sql/"
+  CHART="$WORK/chart/axera"
 fi
 
 while IFS=$'\t' read -r -a row; do
