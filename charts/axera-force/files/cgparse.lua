@@ -44,19 +44,25 @@ local LABEL = {
   ["crio"] = "cri-o", ["crio-conmon"] = "cri-o", ["cri-containerd"] = "containerd", ["docker"] = "docker",
   ["libpod"] = "podman", ["libpod-conmon"] = "podman", ["kata"] = "kata",
 }
+-- The per-container monitor's scope: it carries the id of the container it monitors, so the id alone is not
+-- enough. Its segment is never a container segment: inside the pod cgroup the process is pod_aux, outside it a host
+-- process. The same prefixes as the label table, kept beside it; a cgroup path, never a binary's name.
+local MONITOR = { ["crio-conmon"] = true, ["libpod-conmon"] = true }
 
 -- A container segment: "<anything>-<64 hex>.scope" (systemd), "<64 hex>" or "<anything>[-_]<64 hex>" (cgroupfs).
--- Returns id, runtime label (or nil), driver.
+-- Returns id, runtime label (or nil), driver, and true for a monitor's scope (MONITOR).
 local function parse_container(seg)
   if seg:sub(-6) == ".scope" then
     local body = seg:sub(1, -7)
     if #body < 66 or body:sub(-65, -65) ~= "-" or not is_hex(body:sub(-64), 64) then return nil end
-    return body:sub(-64), LABEL[body:sub(1, -66)], "systemd"
+    local pre = body:sub(1, -66)
+    return body:sub(-64), LABEL[pre], "systemd", MONITOR[pre] == true
   end
-  if is_hex(seg, 64) then return seg, nil, "cgroupfs" end
+  if is_hex(seg, 64) then return seg, nil, "cgroupfs", false end
   if #seg >= 66 and is_hex(seg:sub(-64), 64) then
     local sep = seg:sub(-65, -65)
-    if sep == "-" or sep == "_" then return seg:sub(-64), LABEL[seg:sub(1, -66)], "cgroupfs" end
+    local pre = seg:sub(1, -66)
+    if sep == "-" or sep == "_" then return seg:sub(-64), LABEL[pre], "cgroupfs", MONITOR[pre] == true end
   end
   return nil
 end
@@ -83,12 +89,15 @@ function M.parse(line)
     local u, f, pre = parse_pod(segs[i])
     if u then r.podUid, r.podUidForm, pod_prefix, pod_idx = u, f, pre, i; break end
   end
+  -- The deciding 64-hex segment: the shallowest below the pod, else the innermost. A monitor's scope there means no
+  -- container: nothing below it (a hex child) makes the process a container's.
   local c_idx
   if pod_idx then
     for i = pod_idx + 1, #segs do if parse_container(segs[i]) then c_idx = i; break end end
   else
     for i = #segs, 1, -1 do if parse_container(segs[i]) then c_idx = i; break end end
   end
+  if c_idx and select(4, parse_container(segs[c_idx])) then c_idx = nil end
   if c_idx then
     r.containerId, r.runtime, r.driver = parse_container(segs[c_idx])
     if r.runtime == nil and is_hex(segs[c_idx], 64) and c_idx > 1 and segs[c_idx - 1] == "docker" then r.runtime = "docker" end
