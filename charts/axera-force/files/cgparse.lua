@@ -97,7 +97,7 @@ function M.parse(line)
   else
     for i = #segs, 1, -1 do if parse_container(segs[i]) then c_idx = i; break end end
   end
-  if c_idx and select(4, parse_container(segs[c_idx])) then c_idx = nil end
+  if c_idx and select(4, parse_container(segs[c_idx])) then c_idx, r.monitor = nil, true end
   if c_idx then
     r.containerId, r.runtime, r.driver = parse_container(segs[c_idx])
     if r.runtime == nil and is_hex(segs[c_idx], 64) and c_idx > 1 and segs[c_idx - 1] == "docker" then r.runtime = "docker" end
@@ -133,6 +133,42 @@ function M.parse_proc_cgroup(content)
     end
   end
   return best
+end
+
+-- The roots of the host's own systemd units: a cgroup below one is the host's, never a pod's. Every other path the
+-- parser cannot place proves nothing.
+local HOST_ROOT = { ["system.slice"] = true, ["user.slice"] = true, ["init.scope"] = true }
+
+-- The self-check of a process the sensor named: what its own cgroup proves, on positive proof only.
+--   "container"    a container segment (the answer: the second value)
+--   "pod_runtime"  the pod cgroup itself, or a runtime monitor's scope under it: the pod's, no container's
+--   "host"         below a host root, or a runtime monitor's scope outside every pod
+--   "unknown"      anything else (an unknown sub-cgroup of the pod, an unknown path): it proves nothing
+function M.sensor_check(content)
+  if type(content) ~= "string" then return "unknown" end
+  local r = M.parse_proc_cgroup(content)
+  if r then
+    if r.role == "container" then return "container", r end
+    if r.role == "pod" or r.monitor then return "pod_runtime", r end
+    return "unknown", r
+  end
+  -- no pod and no container on any line: the deciding line (0::, else name=systemd, else the first)
+  local line, rank = nil, 99
+  for l in content:gmatch("[^\n]+") do
+    local k = 2
+    if l:sub(1, 3) == "0::" then k = 0 elseif l:find(":name=systemd:", 1, true) then k = 1 end
+    if k < rank then line, rank = l, k end
+  end
+  if not line then return "unknown" end
+  local first, monitor = nil, false
+  for s in strip_prefix((line:gsub("^%s+", ""):gsub("%s+$", ""))):lower():gmatch("[^/]+") do
+    if s ~= ".." and s ~= "." then
+      first = first or s
+      if select(4, parse_container(s)) then monitor = true end
+    end
+  end
+  if (first and HOST_ROOT[first]) or monitor then return "host" end
+  return "unknown"
 end
 
 -- The layout class of an answer (health only): relative | cgroupfs | flat | nested.
