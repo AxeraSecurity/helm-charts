@@ -3,6 +3,44 @@ The audit forwarder's configuration, defined ONCE so the DaemonSet can hash exac
 ConfigMap carries: the forwarder reads it only at start (no config watch), so a ConfigMap-only change
 would otherwise never reach a running pod.
 */}}
+{{/*
+Where the forwarder posts and with which credential, decided from auditForwarder.targetUri's host (2.2.0,
+Axera 19.10.0+):
+  internal  a Service of this cluster (a bare name, *.svc or *.svc.cluster.local): the central api Service on
+            this cluster, posted with the shared internal token (auditForwarder.internalToken).
+  ingest    any other host: another cluster's Axera, which takes only https://<its host>/api/ingest/audit with
+            THIS cluster's own audit-ingest token (auditForwarder.ingestToken). The shared internal token is not
+            rendered at all, so it never leaves the cluster.
+Anything else renders no forwarder (an upgrade removes a running one; NOTES says why):
+  IngestRouteRequired  an off-cluster target that is not that https path (the /api/Internal/Audit of the 2.1
+                       chart included), or a URI this check does not read (user info, a query, a bracketed IP,
+                       white space);
+  IngestTokenRequired  the ingest path without auditForwarder.ingestToken.secretName.
+An empty targetUri fails the render (_helpers.tpl), as before.
+*/}}
+{{- define "axeraforce.auditForwarder.mode" -}}
+{{- $af := .Values.auditForwarder | default dict -}}
+{{- $t := $af.targetUri | default "" -}}
+{{- $re := `^([A-Za-z][A-Za-z0-9+.-]*)://([A-Za-z0-9.-]+)(:[0-9]{1,5})?(/[^?#\s]*)?$` -}}
+{{- if not $t -}}
+NoTargetURI
+{{- else if not (regexMatch $re $t) -}}
+IngestRouteRequired
+{{- else -}}
+{{- $scheme := regexReplaceAll $re $t "${1}" | lower -}}
+{{- $host := regexReplaceAll $re $t "${2}" | lower -}}
+{{- $path := regexReplaceAll $re $t "${4}" -}}
+{{- if or (regexMatch `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` $host) (regexMatch `^([a-z0-9]([-a-z0-9]*[a-z0-9])?\.)+svc(\.cluster\.local)?$` $host) -}}
+internal
+{{- else if or (ne $scheme "https") (ne $path "/api/ingest/audit") -}}
+IngestRouteRequired
+{{- else if not ($af.ingestToken | default dict).secretName -}}
+IngestTokenRequired
+{{- else -}}
+ingest
+{{- end -}}
+{{- end -}}
+{{- end }}
 {{- define "axeraforce.auditForwarder.vectorConfig" -}}
 data_dir: /vector-data
 
@@ -278,7 +316,12 @@ sinks:
       timeout_secs: 5
     request:
       headers:
+      {{- if eq (include "axeraforce.auditForwarder.mode" .) "ingest" }}
+        # This cluster's own audit-ingest token (/api/ingest/audit on another cluster's Axera).
+        Authorization: "Bearer ${AXERA_INGEST_TOKEN}"
+      {{- else }}
         X-Internal-Token: "${INTERNAL_TOKEN}"
+      {{- end }}
       retry_attempts: 5
     {{- if (.Values.auditForwarder).insecureSkipVerify }}
     # Test/self-signed only — prefer auditForwarder.caCert.
@@ -301,7 +344,8 @@ sinks:
     address: 0.0.0.0:9598
 {{- end }}
 
-{{- if (.Values.auditForwarder).enabled }}
+{{- $afMode := include "axeraforce.auditForwarder.mode" . }}
+{{- if and (.Values.auditForwarder).enabled (has $afMode (list "internal" "ingest")) }}
 {{- $platform := include "axeraforce.platform" . | fromJson }}
 {{- $labels := include "axeraforce.labelsFor" (list . "audit-forwarder") }}
 # =============================================================================
@@ -311,8 +355,10 @@ sinks:
 # anonymous access to a sensitive resource, RBAC binding escalation). A DaemonSet on the
 # control-plane nodes tails the API server's audit.log (auditForwarder.logDir on the host), keeps
 # ONLY the seven narrowly scoped shapes documented in the filter above, stamps them with this
-# cluster's name and POSTs them to the central API (auditForwarder.targetUri) with the central
-# platform's internal token. It reads a root-owned host file, so it runs privileged.
+# cluster's name and POSTs them to auditForwarder.targetUri: another cluster's Axera at
+# /api/ingest/audit with this cluster's own audit-ingest token, or the central api Service on this
+# cluster with the shared internal token (axeraforce.auditForwarder.mode above). It reads a
+# root-owned host file, so it runs privileged.
 # =============================================================================
 apiVersion: v1
 kind: ServiceAccount
@@ -338,7 +384,10 @@ subjects:
     name: axera-audit-forwarder
     namespace: {{ .Release.Namespace }}
 {{- end }}
+{{- if or (eq $afMode "internal") (.Values.auditForwarder).caCert }}
 ---
+# The shared internal token only for a target inside this cluster; off it, this holds the CA alone, and
+# without a CA it is not rendered (an upgrade from 2.1 removes the copy that held the shared token).
 apiVersion: v1
 kind: Secret
 metadata:
@@ -347,11 +396,14 @@ metadata:
   labels: {{- $labels | nindent 4 }}
 type: Opaque
 stringData:
+  {{- if eq $afMode "internal" }}
   Internal__Token: {{ (.Values.auditForwarder).internalToken | default "" | quote }}
+  {{- end }}
   {{- if (.Values.auditForwarder).caCert }}
   ca.crt: |
 {{ (.Values.auditForwarder).caCert | indent 4 }}
   {{- end }}
+{{- end }}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -428,11 +480,20 @@ spec:
               value: {{ .Values.clusterName | quote }}
             - name: AXERA_AUDIT_URI
               value: {{ (.Values.auditForwarder).targetUri | default "" | quote }}
+            {{- if eq $afMode "ingest" }}
+            # This cluster's own audit-ingest token; the shared internal token is not mounted here.
+            - name: AXERA_INGEST_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.auditForwarder.ingestToken.secretName | quote }}
+                  key: {{ .Values.auditForwarder.ingestToken.key | default "token" | quote }}
+            {{- else }}
             - name: INTERNAL_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: axera-audit-forwarder-token
                   key: Internal__Token
+            {{- end }}
           volumeMounts:
             # The host's audit log directory (auditForwarder.logDir), always seen at this path inside the
             # container, so the config above is the same on every distribution.

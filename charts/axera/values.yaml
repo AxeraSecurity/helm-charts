@@ -110,6 +110,32 @@ secrets:
     db: ""
     app: ""
     kafka: ""
+  # Where the platform secrets come from. Kubernetes (default): the Secrets above. Files: the chart
+  # renders no Secret; every pod reads files named like the keys above (POSTGRES_PASSWORD,
+  # APP_DB_CONNSTR, Encryption__Key, Kafka__BootstrapServers, ...; all three Secrets' keys) from
+  # secrets.files, mounted by the Secrets Store CSI driver or written by an injecting vault agent.
+  # With an external Kafka over TLS, the file Kafka__SslCaLocation names the CA file in that
+  # directory (for example /var/run/secrets/axera/ca.crt). A Secret an earlier install left stays.
+  source: Kubernetes
+  # The platform secret files (source: Files): set csi, or directory alone for an injecting agent.
+  files:
+    # A Secrets Store CSI volume source, mounted read-only, e.g.
+    #   csi: { driver: secrets-store.csi.k8s.io, volumeAttributes: { secretProviderClass: axera } }
+    csi: {}
+    # Where the files are in each pod. Empty with csi: /var/run/secrets/axera. Without csi: the
+    # directory the agent writes (e.g. /vault/secrets).
+    directory: ""
+    # Annotations for every pod that reads the files (an injecting agent's).
+    podAnnotations: {}
+  # Integration credentials "from the vault": a password or token field holding vault:<key> is read
+  # from <directory>/<integration>/<key> on each use (integration = ldap, siem, git, ticketing, ai,
+  # openshift, connections, security-feeds or threat-intel). Mounted in every .NET service. Off while
+  # neither csi nor directory is set. Same shape as files (csi default directory
+  # /var/run/secrets/axera-vault).
+  vault:
+    csi: {}
+    directory: ""
+    podAnnotations: {}
 
 # -----------------------------------------------------------------------------
 # Data tier guard (templates/00-validate.yaml)
@@ -143,12 +169,12 @@ logging:
 # Chart.yaml (artifacthub.io/images) and set global.imageRegistry or images.<name>.registry.
 # -----------------------------------------------------------------------------
 images:
-  api:                  { repo: microsegmentation-api,                  tag: v19.0.0, digest: "sha256:0856206a27a9e6362632bc9dd0e08cd64a8e28ab195cd96d0e46cd900b5ced41" }
-  allowdropmonitor:     { repo: microsegmentation-allowdropmonitor,     tag: v19.0.0, digest: "sha256:0294b5608a30332bff6fb7f6cdd930f47f8bd8fd453dc8978981de68c6eef1aa" }
-  radar:                { repo: microsegmentation-radar,                tag: v19.0.0, digest: "sha256:bc01167fe7b7e22b4d26c3cd09d9118af109a987dd9149fa76ccb7d7ba302d93" }
-  networkpolicywatcher: { repo: microsegmentation-networkpolicywatcher, tag: v19.0.0, digest: "sha256:5e2d54f0a6afc230cd935266164904837bf42ff52b5de62324c97014519f9ae3" }
-  mcp:                  { repo: microsegmentation-mcp,                  tag: v19.0.0, digest: "sha256:880fc03060e6a42e51e5a0b5968cce0ac071e29694a3eeaf3082a538dc45d461" }
-  frontend:             { repo: microsegmentation-frontend,             tag: v19.0.0, digest: "sha256:c04504d9187cd539218f751352eefa5f4da5919d4226a8e176464abe815ae2f6" }
+  api:                  { repo: microsegmentation-api,                  tag: v19.14.0, digest: "sha256:5c8cfa98ae9187e192f3e0789f5c990e8d902ea715a086978614d29e9755eb8c" }
+  allowdropmonitor:     { repo: microsegmentation-allowdropmonitor,     tag: v19.14.0, digest: "sha256:a4712b19f3474695ea411db82ceb9b059f1b5c3a39dd6ca469814a83ad7ff8a5" }
+  radar:                { repo: microsegmentation-radar,                tag: v19.14.0, digest: "sha256:111b7145f6d9a957302f23dcf563ee97bdbe6dd8c14a3e758f014b4b3d4f613a" }
+  networkpolicywatcher: { repo: microsegmentation-networkpolicywatcher, tag: v19.14.0, digest: "sha256:6deb67a4eb6ddd9a6991f762312d2596cdb3a806ca3b0d33ab459a4e22fcc985" }
+  mcp:                  { repo: microsegmentation-mcp,                  tag: v19.14.0, digest: "sha256:ac048456259560091c6c043120bc8cb7e2a60622344bb5a2eda1d0f35ebc7f5c" }
+  frontend:             { repo: microsegmentation-frontend,             tag: v19.14.0, digest: "sha256:d4f640fc4a452f02ab55d157ef67afa63d7cc9f1f89e6141872428ba2d9bf775" }
   # The in-cluster PostgreSQL. flavor: auto (rhel on OpenShift, alpine elsewhere) | rhel | alpine.
   #   rhel   — Red Hat-certified PostgreSQL 16 (registry.redhat.io; covered by the OpenShift pull
   #            secret). Data in /var/lib/pgsql/data, uid 26.
@@ -300,13 +326,28 @@ kafka:
   bootstrapServers: ""        # host1:9093,host2:9093,host3:9093
   # Plaintext | Ssl | SaslPlaintext | SaslSsl. Empty: Plaintext in-cluster, SaslSsl external.
   securityProtocol: ""
-  # Plain | ScramSha256 | ScramSha512 (required with SaslPlaintext / SaslSsl; an upgrade keeps the
-  # installed one when empty). The agents support Plain and ScramSha512 on a shared broker.
+  # Plain | ScramSha256 | ScramSha512 | Gssapi (required with SaslPlaintext / SaslSsl; an upgrade
+  # keeps the installed one when empty). Gssapi (Kerberos) logs Radar in with kafka.kerberos below
+  # instead of saslUsername / saslPassword. The agents support Plain and ScramSha512 on a shared broker.
   saslMechanism: ""
   saslUsername: ""
   saslPassword: ""
   # Custom CA certificate (PEM). Empty → the system CA bundle.
   caCert: ""
+  # saslMechanism Gssapi only: Radar's Kerberos identity. Create the keytab Secret in this namespace,
+  # e.g. kubectl -n <ns> create secret generic axera-kafka-keytab --from-file=krb5.keytab=radar.keytab
+  kerberos:
+    # Kerberos principal, e.g. axera-radar@EXAMPLE.COM.
+    principal: ""
+    # The brokers' Kerberos service name (sasl.kerberos.service.name).
+    serviceName: kafka
+    # Secret holding the keytab. Empty with secrets.source Files: the secret file named keytabKey.
+    keytabSecret: ""
+    keytabKey: krb5.keytab
+    # Bump after rotating the keytab to roll Radar onto it.
+    keytabVersion: ""
+    # krb5.conf with the realm and its KDCs (Radar's client contacts the KDC).
+    krb5Conf: ""
 
   # Flow topics consumed by Radar (explicit list). With kafka.clusters below, the per-cluster
   # topics are derived and this list can stay as it is.
@@ -460,6 +501,21 @@ app:
     enabled: true
     pairHourlyRetentionDays: 3
     retentionDays: 35
+  # Egress NAT per connection (Policy Monitoring's Egress NAT cell and Connections drawer): Radar joins
+  # each outbound connection's flow records, counts it per row and NAT address, and keeps the source
+  # and NAT ports of up to 10 connections per row per minute for 24 h. false turns the tracker and the
+  # writer off (the pruner keeps running, so both tables age out). Needs axera-force 2.1.1+ agents
+  # (the packet-translation keys).
+  egressConnections:
+    enabled: true
+  # Flow windows' install defaults. Empty = the built-in 15 minutes and 7 days. Each cluster can
+  # override both in Settings > Integrations > Flow Windows without a restart; a change here restarts
+  # Radar and the API.
+  #   idleMinutes: an edge with no new record for this long is drawn idle; a lone SYN this old is
+  #     history (1..1440).
+  #   liveWindowDays: an edge not refreshed for this long leaves the Graph for the 30-day archive
+  #     (1..14).
+  flowWindows: {}
   # Throughput and retention knobs, each rendered only when set (backend default shown):
   # performance:
   #   edgeTouchSeconds: 120
@@ -487,6 +543,25 @@ app:
   #       crossTraffic: Drop
   #     - cidrs: ["203.0.113.0/24"]
   collectionExclude: []
+
+# Sign-in tokens (templates/11-configmaps.yaml). Personal access tokens and MCP OAuth clients keep
+# their own lifetimes.
+auth:
+  # Minutes a sign-in access token lasts (5-1440). The console renews it shortly before it expires;
+  # the refresh token stays at 7 days.
+  accessTokenLifetimeMinutes: 30
+  # Token refresh requests allowed per client per minute. null keeps the API's default.
+  refreshPermitPerMinute: null
+  # Break-glass (8c): local Admin sign-in stays possible although a directory or OpenShift admin exists.
+  # For an emergency only: set it, sign in, fix the directory, then clear it.
+  localSignInBreakGlass: false
+  # Legacy: the sign-in and refresh answers carry the refresh token in the body again. Only for
+  # automation that cannot keep the cookie; the browser console never needs it.
+  browserRefreshTokenInBody: false
+  # Plain-http console only: the refresh cookie is written without Secure and with SameSite=Lax (still
+  # HttpOnly). A browser on an http page drops a Secure cookie, so without it every reload signs the user
+  # out. Leave it off behind TLS.
+  refreshCookieOverHttp: false
 
 # Radar's process-to-pod association mode (off | shadow | on) with optional clusters / nodes
 # lists. Normally left unset (Radar's default, shadow).
@@ -517,11 +592,14 @@ licensing:
   nodeCountStrategy: MonitoredOnly
   trial:
     enabled: true
+    # Capped by Axera 19.10.0+: a trial lasts at most 60 days from its first start; a larger value
+    # is clamped to 60.
     days: 15
     maxWorkerNodes: 999
     customer: "Trial"
+    # Ignored by Axera 19.10.0+: every trial runs as NDR (full), whatever is seeded here.
     # 0=Observe 1=Segment 2=NDR (full) 3=Mesh. The numbers are not the tier order (Observe <
-    # Segment < Mesh < NDR). Default NDR so evaluators see every module.
+    # Segment < Mesh < NDR).
     edition: 2
 
 # =============================================================================
@@ -569,12 +647,13 @@ expose:
     # ipBlock peers match it where node-SNATed traffic matches none (GKE Dataplane V2: the anthos-lb
     # profile sets it). Needs a load balancer that health-checks nodes (GKE, MetalLB do).
     externalTrafficPolicy: ""
-  # Remote agents' audit forwarders post the cluster API audit stream to POST /api/Internal/Audit
-  # (token-guarded). true → that ONE exact path is published on the UI host (expose.frontend.host)
-  # through the Ingress or Istio front door; their auditForwarder.targetUri is then
-  # https://<UI host>/api/Internal/Audit. A LoadBalancer or ClusterIP front door cannot route by path
-  # (refused). OpenShift Routes: routes.api.enabled. An agent on THIS cluster posts in-cluster
-  # instead (networkPolicies.apiClients).
+  # Remote agents' audit forwarders post the cluster API audit stream to POST /api/ingest/audit,
+  # each with its own cluster's audit-ingest token (axera-force 2.2.0+). true → that ONE exact path
+  # is published on the UI host (expose.frontend.host) through the Ingress or Istio front door; their
+  # auditForwarder.targetUri is then https://<UI host>/api/ingest/audit. A LoadBalancer or ClusterIP
+  # front door cannot route by path (refused). OpenShift Routes: routes.api.enabled. An agent on THIS
+  # cluster posts in-cluster instead (networkPolicies.apiClients). /api/Internal/Audit is never
+  # published (since 3.2.0).
   auditIngest:
     enabled: false
   ingress:
@@ -621,15 +700,28 @@ routes:
       termination: edge
       insecureEdgeTerminationPolicy: Redirect
   api:
-    # Path-scoped Route so REMOTE agent audit forwarders can POST /api/Internal/Audit.
-    # Off by default; token-guarded; exposes ONLY `path`. Route only: with Ingress or Istio use
-    # expose.auditIngest.enabled.
+    # Path-scoped Route so REMOTE agent audit forwarders can POST /api/ingest/audit, each with its
+    # own cluster's audit-ingest token (axera-force 2.2.0+). Off by default; exposes ONLY that path.
+    # The path is fixed since 3.2.0 (a routes.api.path value is ignored). Route only: with Ingress or
+    # Istio use expose.auditIngest.enabled.
     enabled: false
     host: ""
-    path: /api/Internal/Audit
     tls:
       termination: edge
       insecureEdgeTerminationPolicy: Redirect
+
+# =============================================================================
+# OpenShift console application menu (templates/53-consolelink.yaml)
+# =============================================================================
+# A ConsoleLink (section "Axera", link "Axera Console"), rendered only where the cluster serves
+# console.openshift.io/v1 ConsoleLink and only with an https address: url, else the public UI URL
+# when it is https, else the host OpenShift assigned to the frontend Route (read back on a later
+# helm upgrade). Installing it needs permission to create the cluster-scoped ConsoleLink.
+consoleLink:
+  enabled: true
+  # https address the link opens, for a console reached through an external load balancer or WAF
+  # host. Empty: the address above.
+  url: ""
 
 # =============================================================================
 # Istio / Cloud Service Mesh (Anthos)
@@ -717,8 +809,9 @@ networkPolicies:
     unrestricted: false
   # In-cluster callers of the API (port 8080) from other namespaces, by namespace name. The agent's
   # audit forwarder on THIS cluster runs in "axera" (not on the host network) and posts to
-  # http://api.<this namespace>.svc.<clusterDnsDomain>:8080/api/Internal/Audit: list "axera" here
-  # when you turn it on (examples/values-full-k3s.yaml does).
+  # http://api.<this namespace>.svc:8080/api/Internal/Audit: list "axera" here when you turn it on
+  # (examples/values-full-k3s.yaml does). Keep the short .svc form on a custom cluster DNS domain:
+  # axera-force 2.2.0+ treats only a bare Service name, *.svc or *.svc.cluster.local as this cluster.
   apiClients:
     namespaces: []
 
@@ -787,6 +880,16 @@ resources:
     limits:   { memory: 64Mi }
 
 # =============================================================================
+# System Health (Settings > System > System Health): read-only Roles for the API (pods, PVCs, pod
+# metrics) in Axera's platform namespaces: global.namespace, "axera-central", "axera" (the agents)
+# and any listed here, rendered as integration.namespacedRoles allows (a Role cannot be created in a
+# namespace that does not exist). The same list reaches the API as SystemHealth__Namespaces.
+# =============================================================================
+systemHealth:
+  enabled: true
+  namespaces: []
+
+# =============================================================================
 # Backup / restore (Settings > System > Backup & Restore). The API creates pg_dump / pg_restore
 # Jobs in its own namespace and reads/writes dumps on a shared /backups volume.
 # =============================================================================
@@ -840,7 +943,8 @@ monitoring:
 #   a privileged pod). true binds only the first: Mesh > Traffic deploy, OVN ACL logging
 #   annotation and the UI agent install then answer a refusal naming this switch.
 # namespacedRoles: how the namespaced Roles render (packet-capture exec in the agent namespace
-#   "axera"; with leastPrivilege the pods/log Roles):
+#   "axera"; with leastPrivilege the pods/log Roles; the System Health readers outside this
+#   namespace):
 #     auto   — when Helm lookup finds the namespace (a namespace created later gets its Role on
 #              the next helm upgrade);
 #     always — without asking (helm template / Argo CD; create the agent namespace first);

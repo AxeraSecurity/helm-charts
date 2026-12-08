@@ -22,6 +22,7 @@ spec:
       annotations:
         # Rolls the pod when a secret value set through values changes (axera.secretValuesChecksum).
         checksum/secret: {{ include "axera.secretValuesChecksum" . }}
+        {{- with (include "axera.secretFilesAnnotations" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 8 }}{{- end }}
       labels: { app: networkpolicywatcher }
     spec:
       serviceAccountName: axera-sa
@@ -44,12 +45,17 @@ spec:
             - { containerPort: 8080 }
           envFrom:
             - configMapRef: { name: axera-app-config }
+            {{- if not (include "axera.secretsFromFiles" $) }}
             - secretRef: { name: {{ include "axera.appSecretName" . }} }
+            {{- end }}
           env:
             - { name: ASPNETCORE_ENVIRONMENT, value: Production }
             - { name: ASPNETCORE_URLS, value: "http://+:8080" }
-            - name: ConnectionStrings__DefaultConnection
-              valueFrom: { secretKeyRef: { name: {{ include "axera.dbSecretName" . }}, key: APP_DB_CONNSTR } }
+            {{- with (include "axera.secretFilesEnv" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 12 }}{{- end }}
+            {{- with (include "axera.dotnetSecretEnv" (dict "ctx" $ "name" "ConnectionStrings__DefaultConnection" "secret" (include "axera.dbSecretName" $) "key" "APP_DB_CONNSTR") | trim) }}{{ . | nindent 12 }}{{- end }}
+            # Collections live in Radar's database; the watcher reads them to snapshot policy sets
+            # before it writes.
+            {{- with (include "axera.dotnetSecretEnv" (dict "ctx" $ "name" "ConnectionStrings__Radar" "secret" (include "axera.dbSecretName" $) "key" "RADAR_DB_CONNSTR") | trim) }}{{ . | nindent 12 }}{{- end }}
             {{- include "axera.pgCaAppEnv" . | nindent 12 }}
           # Startup, readiness and liveness probes with 5 s timeouts. operands.v1330 picks
           # httpGet /healthz (the first middleware: ahead of CORS, auth, the licence check and the
@@ -58,11 +64,11 @@ spec:
           # Startup allows 5 min of seeding/startup work; liveness restarts after ~2 min unanswered.
           {{- include "axera.healthProbes" (dict "port" 8080 "path" "/healthz" "ctx" .) | nindent 10 }}
           resources: {{- toYaml .Values.resources.networkPolicyWatcher | nindent 12 }}
-          {{- with include "axera.pgCaAppMount" . }}
+          {{- with printf "%s%s" (include "axera.pgCaAppMount" .) (include "axera.secretFilesMounts" (dict "ctx" $ "vault" true)) }}
           volumeMounts:
             {{- . | nindent 12 }}
           {{- end }}
-      {{- with include "axera.pgCaAppVolume" . }}
+      {{- with printf "%s%s" (include "axera.pgCaAppVolume" .) (include "axera.secretFilesVolumes" (dict "ctx" $ "vault" true)) }}
       volumes:
         {{- . | nindent 8 }}
       {{- end }}

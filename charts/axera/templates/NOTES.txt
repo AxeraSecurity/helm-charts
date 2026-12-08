@@ -66,11 +66,13 @@ WARNING: the Ingress names no IngressClass and this cluster marks none as defaul
 {{- end }}
 {{- $createSecrets := true }}
 {{- if and .Values.secrets (kindIs "bool" .Values.secrets.create) }}{{ $createSecrets = .Values.secrets.create }}{{ end }}
+{{- if include "axera.secretsFromFiles" . }}{{ $createSecrets = false }}{{ end }}
 
 3. Sign in as "{{ .Values.app.adminUsername }}".
 {{- if and $createSecrets (not .Values.app.adminPassword) }} The password was generated:
      kubectl -n {{ $ns }} get secret {{ include "axera.appSecretName" . }} -o jsonpath='{.data.AdminCredentials__Password}' | base64 -d ; echo
 {{- else if .Values.app.adminPassword }} The password is the one you set in app.adminPassword.
+{{- else if include "axera.secretsFromFiles" . }} The password is the secret file AdminCredentials__Password (secrets.files).
 {{- else }} The password is AdminCredentials__Password in your Secret {{ include "axera.appSecretName" . }}.
 {{- end }}
    Change it after the first sign-in; the Secret keeps only the INITIAL password.
@@ -189,6 +191,23 @@ NOTE: NetworkPolicy allow-agents-to-kafka admits ANY source on 9092 (namespaceSe
 WARNING: routes.api.enabled applies to OpenShift Routes only; expose.type={{ $exposeType }} renders no
          audit ingest path from it.{{ if has $exposeType (list "Ingress" "Istio") }} Set expose.auditIngest.enabled=true for remote audit forwarders.{{ end }}
 {{- end }}
+{{- $auditHost := "" }}
+{{- if and (eq $exposeType "Route") (.Values.routes.api).enabled }}{{ $auditHost = include "axera.apiHost" . | default "<the api Route's host>" }}{{ end }}
+{{- if include "axera.auditIngestExposed" . }}{{ $auditHost = ((.Values.expose).frontend).host | default "<the UI host>" }}{{ end }}
+{{- if $auditHost }}
+
+Audit ingest for remote clusters: https://{{ $auditHost }}/api/ingest/audit (only this path is published).
+   Each remote cluster's forwarder posts with that cluster's own audit-ingest token (axera-force 2.2.0+:
+   auditForwarder.ingestToken), minted for its registration by a user who may edit cluster registrations:
+   POST /api/SetupThirdParty/<registration id>/audit-ingest-token (shown once; the console has no screen
+   for it yet). /api/Internal/Audit is no longer published: forwarders from axera-force 2.1.x that post
+   there with the shared internal token are refused (404 or 503) until they move to the ingest token.
+{{- end }}
+{{- with (.Values.routes.api).path }}{{ if ne (toString .) "/api/ingest/audit" }}
+
+WARNING: routes.api.path ({{ . }}) is ignored since chart 3.2.0: the api Route publishes only
+         /api/ingest/audit. Remove routes.api.path from your values.
+{{- end }}{{ end }}
 {{- if include "axera.backupVolumeEnabled" . }}
 {{- $bst := .Values.backup.storage }}
 {{- if or (eq $bst.type "nfs") $bst.pvcClaimName }}
@@ -205,10 +224,33 @@ WARNING: backup.storage.createPvc asks for a ReadWriteMany claim on the default 
          on a single node.
 {{- end }}
 {{- end }}
+{{- if and .Values.backup.enabled (not (include "axera.backupVolumeEnabled" .)) }}
+{{- $bst := .Values.backup.storage | default dict }}
+
+WARNING: no backup can run. The api mounts no volume at /backups, so scheduled and manual backups
+         are refused{{ if eq $bst.type "nfs" }} (type nfs needs both backup.storage.nfs.server and nfs.path){{ end }}.
+         Set backup.storage.createPvc=true (the claim needs a ReadWriteMany StorageClass: the cluster
+         default, or set storageClass and accessMode), backup.storage.pvcClaimName to a claim you
+         created, or backup.storage.type=nfs with nfs.server and nfs.path. Or set backup.enabled=false.
+{{- end }}
 {{- if and .Values.ai.enabled (not .Values.ai.external) .Values.ai.pullModel (eq (.Values.ai.modelSource | default "registry") "registry") }}
 
 NOTE: the local AI model is pulled from the public model registry by a Job. On a disconnected
       cluster use ai.modelSource=image or preloaded.
+{{- end }}
+{{- if .Capabilities.APIVersions.Has "console.openshift.io/v1/ConsoleLink" }}
+{{- if ne (toString (dig "enabled" true (.Values.consoleLink | default dict))) "false" }}
+{{- with include "axera.consoleLinkHref" . }}
+
+OpenShift console: Axera is in the application menu (the grid icon at the top), section "Axera",
+link "Axera Console" ({{ . }}).
+{{- else }}
+
+NOTE: no "Axera Console" link in the OpenShift application menu yet: no https address of the console
+      is known. Set consoleLink.url, or run the same helm upgrade again once the frontend Route has
+      its host.
+{{- end }}
+{{- end }}
 {{- end }}
 
 Uninstall: `helm uninstall {{ .Release.Name }} -n {{ $ns }}` leaves the Secrets, the integration

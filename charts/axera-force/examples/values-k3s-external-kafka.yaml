@@ -39,6 +39,9 @@ integration:
 # auditForwarder:
 #   enabled: true
 #   logDir: /var/lib/rancher/k3s/server/logs
-#   # the central api Service's audit path, NOT the console host (see the README)
-#   targetUri: https://axera-api.example.com/api/Internal/Audit
-#   # internalToken: pass it with --set-file auditForwarder.internalToken=./internal-token
+#   # the central Axera's audit ingest path (Axera 19.10.0+, see the README)
+#   targetUri: https://axera.example.com/api/ingest/audit
+#   # this cluster's own audit-ingest token, in a Secret of namespace axera:
+#   #   kubectl -n axera create secret generic axera-audit-ingest-token --from-literal=token=<axai_...>
+#   ingestToken:
+#     secretName: axera-audit-ingest-token

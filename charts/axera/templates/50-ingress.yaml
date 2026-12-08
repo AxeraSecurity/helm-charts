@@ -47,14 +47,19 @@
   cut slow reads into a 504), edge TLS termination and the HSTS header (expose.frontend.hstsHeader).
 
   Audit ingest (expose.auditIngest.enabled): a second Ingress, api-audit, on the same host, class
-  and TLS, with ONE exact path, /api/Internal/Audit → Service api:8080, for remote agents' audit
-  forwarders (token-guarded by the API). The UI path cannot carry it: the console refuses
-  /api/Internal/* on purpose.
+  and TLS, with ONE exact path, /api/ingest/audit → Service api:8080, for remote agents' audit
+  forwarders, each posting with its own cluster's audit-ingest token (Axera 19.10.0+). Since 3.2.0
+  /api/Internal/Audit is no longer published: the shared internal token stays in the cluster.
 */}}
 {{- if eq (include "axera.exposeType" .) "Ingress" }}
 {{- $fe := .Values.expose.frontend | default dict }}
 {{- $ing := .Values.expose.ingress | default dict }}
 {{- $host := $fe.host | default "" }}
+{{- /* PR 9 8d: without a host the Ingress can carry no spec.tls and no redirect, so tls=true would quietly
+       serve the UI over plain http on every host. Refused, as the Istio front door already does. */}}
+{{- if and $fe.tls (not $host) }}
+{{- fail "expose.type=Ingress with expose.frontend.tls=true (the default) requires expose.frontend.host (the DNS name the Ingress serves); without it the UI would be served over plain http. Set the host, or set expose.frontend.tls=false to publish plain http on purpose." }}
+{{- end }}
 {{- $ann := dict }}
 {{- $nginxMode := "auto" }}
 {{- if kindIs "bool" $ing.nginxDefaults }}{{ $nginxMode = toString $ing.nginxDefaults }}{{ else if $ing.nginxDefaults }}{{ $nginxMode = lower (toString $ing.nginxDefaults) }}{{ end }}
@@ -176,7 +181,7 @@ spec:
     - http:
     {{- end }}
         paths:
-          - path: /api/Internal/Audit
+          - path: /api/ingest/audit
             pathType: Exact
             backend:
               service:

@@ -48,8 +48,35 @@ app.kubernetes.io/component: agent
 {{- if or (eq .Values.kafka.securityProtocol "Ssl") (eq .Values.kafka.securityProtocol "SaslSsl") -}}true{{- end -}}
 {{- end }}
 
+{{/* "true" for a username / password SASL login (Secret kafka-sasl). Gssapi (Kerberos) is not this kind: see
+     axeraforce.gssapi. */}}
 {{- define "axeraforce.sasl" -}}
-{{- if or (eq .Values.kafka.securityProtocol "SaslSsl") (eq .Values.kafka.securityProtocol "SaslPlaintext") -}}true{{- end -}}
+{{- if and (or (eq .Values.kafka.securityProtocol "SaslSsl") (eq .Values.kafka.securityProtocol "SaslPlaintext")) (ne (toString .Values.kafka.saslMechanism) "Gssapi") -}}true{{- end -}}
+{{- end }}
+
+{{/* "true" for Kafka over Kerberos (a SASL protocol with kafka.saslMechanism Gssapi). The flow pipeline's Kafka
+     writer has no GSSAPI, so its lanes go over OTLP to the shipper on 127.0.0.1 (one port per lane from
+     kafka.kerberos.relayBasePort) and the shipper writes them to Kafka with the keytab. The guards check
+     kafka.kerberos. */}}
+{{- define "axeraforce.gssapi" -}}
+{{- if and (or (eq .Values.kafka.securityProtocol "SaslSsl") (eq .Values.kafka.securityProtocol "SaslPlaintext")) (eq (toString .Values.kafka.saslMechanism) "Gssapi") -}}true{{- end -}}
+{{- end }}
+
+{{/* The 127.0.0.1 relay port of flow lane N (0 flows, 1 external, 2 ingress, 3 dns, 4 intercluster).
+     Call: include "axeraforce.relayPort" (dict "ctx" $ "lane" N). */}}
+{{- define "axeraforce.relayPort" -}}
+{{- add ((.ctx.Values.kafka.kerberos | default dict).relayBasePort | default 28110) .lane -}}
+{{- end }}
+
+{{/* The shipper's Kerberos login lines for one Kafka output. The shipper image has no shell, so librdkafka's
+     kinit is off (min.time.before.relogin 0) and MIT krb5 gets and renews the ticket from the keytab itself. */}}
+{{- define "axeraforce.fbKerberos" -}}
+{{- $k := .Values.kafka.kerberos | default dict -}}
+rdkafka.sasl.mechanisms   GSSAPI
+rdkafka.sasl.kerberos.principal    {{ $k.principal }}
+rdkafka.sasl.kerberos.keytab       /etc/axera/kafka-kerberos/keytab/{{ $k.keytabKey | default "krb5.keytab" }}
+rdkafka.sasl.kerberos.service.name {{ $k.serviceName | default "kafka" }}
+rdkafka.sasl.kerberos.min.time.before.relogin 0
 {{- end }}
 
 {{/* "true" when the writers verify the broker against a mounted CA (Secret kafka-ca, key ca.crt): TLS is on,
@@ -143,7 +170,14 @@ is version {{ $ver }}, older than v1.9.0
 {{- define "axeraforce.resources" -}}
 {{- $ctx := index . 0 -}}
 {{- $key := index . 1 -}}
-{{- dig $key dict ($ctx.Values.resources | default dict) | default (dig $key dict ($ctx.Values.resourceDefaults | default dict)) | toJson -}}
+{{- $set := dig $key dict ($ctx.Values.resources | default dict) -}}
+{{- $res := $set | default (dig $key dict ($ctx.Values.resourceDefaults | default dict)) -}}
+{{- /* PR 9 8a: with Gssapi the flow lanes relay through the shipper, so its default limit is shipperKerberos.memoryLimit
+     (measured worst case ~300 MiB). A set resources.shipper block always wins. */ -}}
+{{- if and (eq $key "shipper") (not $set) (include "axeraforce.gssapi" $ctx) -}}
+{{- $res = merge (dict "limits" (merge (dict "memory" (($ctx.Values.shipperKerberos | default dict).memoryLimit | default "384Mi")) (deepCopy ($res.limits | default dict)))) (deepCopy $res) -}}
+{{- end -}}
+{{- $res | toJson -}}
 {{- end }}
 
 {{/* checksum/kafka-secret: rolls the pods when the Kafka Secrets they read change. The shipper takes
@@ -324,7 +358,44 @@ is version {{ $ver }}, older than v1.11.4
 {{/* The sensor image's version, the only part of the image reference the association health reports: the tag
      (a digest shortened to its first 12 hex), never the registry or repository. "" when it has neither. */}}
 {{- define "axeraforce.sensorVersion" -}}
-{{- include "axeraforce.imageVersion" .Values.images.processSensor -}}
+{{- include "axeraforce.imageVersion" (include "axeraforce.sensorImage" .) -}}
+{{- end }}
+
+{{/* The sensor image the agent runs (btf-check and the sensor container): images.processSensor, except in one
+     case. When the sensor's cgroup id map is on (a CRI socket hint in effect, so the sensor starts with
+     --enable-cgidmap; or process.sensorConfig enable-cgidmap "true" without a TracingPolicy podSelector) and
+     images.processSensor is still the stock image this chart ships (sensorPolicyFilterFix.replaces), the agent runs
+     sensorPolicyFilterFix.image instead: the same upstream release with ONLY its BPF objects rebuilt with the
+     policy filter fix. Without it, on a node whose runtime puts a container's processes in a child cgroup, the
+     policy filter registers the child while the BPF check looks up the tracker id (the parent scope): every
+     podSelector policy (process enforcement, NDR containment) silently never fires there. Any other
+     images.processSensor is kept as given; without the cgroup id map there is no tracker and the stock image
+     behaves the same. */}}
+{{- define "axeraforce.sensorImage" -}}
+{{- $img := toString .Values.images.processSensor -}}
+{{- $fix := .Values.sensorPolicyFilterFix | default dict -}}
+{{- $p := .Values.process | default dict -}}
+{{- $cgidmap := (include "axeraforce.criHint" . | fromJson).cgidmap -}}
+{{- if and (not $p.tracingPolicyPodSelector) (eq (toString (get ($p.sensorConfig | default dict) "enable-cgidmap")) "true") }}{{ $cgidmap = true }}{{ end -}}
+{{- if and $fix.image (eq $img (toString $fix.replaces)) $cgidmap -}}
+{{- toString $fix.image -}}
+{{- else -}}
+{{- $img -}}
+{{- end -}}
+{{- end }}
+
+{{/* The shipper image. images.shipper, except with Kafka over Kerberos (axeraforce.gssapi) while images.shipper is
+     still shipperKerberos.replaces (the chart's stock fluent-bit): that image has no GSSAPI plugin, so every broker
+     would show as down, and the shipper runs shipperKerberos.image instead (the same fluent-bit with only the
+     Cyrus GSSAPI plugin added). Any other images.shipper is kept as given. */}}
+{{- define "axeraforce.shipperImage" -}}
+{{- $img := toString .Values.images.shipper -}}
+{{- $krb := .Values.shipperKerberos | default dict -}}
+{{- if and $krb.image (eq $img (toString $krb.replaces)) (include "axeraforce.gssapi" .) -}}
+{{- toString $krb.image -}}
+{{- else -}}
+{{- $img -}}
+{{- end -}}
 {{- end }}
 
 {{/* The version part of an image reference: its tag, else a digest shortened to "sha256:<12 hex>", else "". */}}
@@ -657,7 +728,7 @@ is version {{ $ver }}, older than v1.11.4
 {{- end -}}
 
 {{- /* 2. Placeholders left in a values file. */ -}}
-{{- $texts := list .Values.clusterName .Values.podCIDR .Values.serviceCIDR .Values.localNetworkCIDR .Values.kafka.bootstrapServers .Values.kafka.saslUsername .Values.kafka.saslPassword (.Values.process).criSocket (.Values.auditForwarder).targetUri (.Values.auditForwarder).internalToken (.Values.auditForwarder).logDir -}}
+{{- $texts := list .Values.clusterName .Values.podCIDR .Values.serviceCIDR .Values.localNetworkCIDR .Values.kafka.bootstrapServers .Values.kafka.saslUsername .Values.kafka.saslPassword (.Values.process).criSocket (.Values.auditForwarder).targetUri (.Values.auditForwarder).internalToken (.Values.auditForwarder).logDir (dig "kerberos" "principal" "" .Values.kafka) (dig "kerberos" "keytabSecret" "" .Values.kafka) -}}
 {{- $texts = concat $texts (.Values.extraPodCIDRs | default list) (.Values.extraLocalNetworkCIDRs | default list) -}}
 {{- range $texts -}}
 {{- if regexMatch "<<<|>>>" (toString .) -}}
@@ -743,8 +814,14 @@ is version {{ $ver }}, older than v1.11.4
 {{- if not (has .Values.kafka.securityProtocol (list "Plaintext" "Ssl" "SaslPlaintext" "SaslSsl")) -}}
 {{- fail (printf "kafka.securityProtocol must be Plaintext, Ssl, SaslPlaintext or SaslSsl, not %q" .Values.kafka.securityProtocol) -}}
 {{- end -}}
-{{- if not (has .Values.kafka.saslMechanism (list "Plain" "ScramSha512" "ScramSha256")) -}}
-{{- fail (printf "kafka.saslMechanism must be ScramSha512 or Plain, not %q" .Values.kafka.saslMechanism) -}}
+{{- if not (has .Values.kafka.saslMechanism (list "Plain" "ScramSha512" "ScramSha256" "Gssapi")) -}}
+{{- fail (printf "kafka.saslMechanism must be ScramSha512, Plain or Gssapi, not %q" .Values.kafka.saslMechanism) -}}
+{{- end -}}
+{{- if include "axeraforce.gssapi" . -}}
+{{- $k := .Values.kafka.kerberos | default dict -}}
+{{- if not (trim (toString ($k.principal | default ""))) }}{{ fail "kafka.saslMechanism Gssapi needs kafka.kerberos.principal (the agent's Kerberos principal, e.g. axera-agent@EXAMPLE.COM)" }}{{ end -}}
+{{- if not (trim (toString ($k.keytabSecret | default ""))) }}{{ fail "kafka.saslMechanism Gssapi needs kafka.kerberos.keytabSecret: a Secret in namespace axera holding the keytab (key kafka.kerberos.keytabKey, default krb5.keytab)" }}{{ end -}}
+{{- if not (trim (toString ($k.krb5Conf | default ""))) }}{{ fail "kafka.saslMechanism Gssapi needs kafka.kerberos.krb5Conf (krb5.conf with the realm and its KDCs)" }}{{ end -}}
 {{- end -}}
 {{- if eq .Values.kafka.saslMechanism "ScramSha256" -}}
 {{- fail "kafka.saslMechanism ScramSha256 is not supported: the agent's flow pipeline can log in only with Plain or SCRAM-SHA-512, so no flows would ever reach Axera. Give the agent's Kafka user a SCRAM-SHA-512 credential and set kafka.saslMechanism: ScramSha512." -}}
@@ -849,10 +926,10 @@ is version {{ $ver }}, older than v1.11.4
 {{- fail "auditForwarder.enabled is not supported on Anthos: the API server's audit log is not a file on user-cluster nodes (it goes to a volume or to Cloud Audit Logs). Set auditForwarder.enabled: false." -}}
 {{- end -}}
 {{- if not (.Values.auditForwarder).targetUri -}}
-{{- fail "auditForwarder.enabled needs auditForwarder.targetUri: the central Axera API's audit endpoint, https://<central API host>/api/Internal/Audit" -}}
+{{- fail "auditForwarder.enabled needs auditForwarder.targetUri: https://<central host>/api/ingest/audit (with auditForwarder.ingestToken) for a central Axera on another cluster, or http://api.<platform namespace>.svc:8080/api/Internal/Audit (with auditForwarder.internalToken) for one on this cluster" -}}
 {{- end -}}
-{{- if not (.Values.auditForwarder).internalToken -}}
-{{- fail "auditForwarder.enabled needs auditForwarder.internalToken: the central platform's internal token (pass it with --set or a values file kept out of version control)" -}}
+{{- if and (eq (include "axeraforce.auditForwarder.mode" .) "internal") (not (.Values.auditForwarder).internalToken) -}}
+{{- fail "auditForwarder.targetUri is a Service of this cluster, so auditForwarder.internalToken is needed: the central platform's internal token (pass it with --set-file or a values file kept out of version control)" -}}
 {{- end -}}
 {{- $dir := include "axeraforce.auditLogDir" . -}}
 {{- if not $dir -}}
@@ -906,4 +983,9 @@ is version {{ $ver }}, older than v1.11.4
 {{- fail (printf "\n\n%s already exist(s) in namespace %s and belong(s) to no Helm release named %q (created from the static integration manifest, or kept from a release with another name). The token may already be registered in Axera: do NOT delete them. Adopt them into this release, then run the same helm command again:\n  kubectl -n %s label %s app.kubernetes.io/managed-by=Helm --overwrite\n  kubectl -n %s annotate %s meta.helm.sh/release-name=%s meta.helm.sh/release-namespace=%s --overwrite\nOr keep them outside this chart with integration.create: false.\n" (join " and " $foreign) .Release.Namespace .Release.Name .Release.Namespace (join " " $foreign) .Release.Namespace (join " " $foreign) .Release.Name .Release.Namespace) -}}
 {{- end -}}
 {{- end -}}
+{{- end }}
+
+{{/* The Axera mark as an SVG data URI for the OpenShift console's application menu (templates/51-consolelink.yaml). */}}
+{{- define "axeraforce.consoleLinkIcon" -}}
+data:image/svg+xml;base64,{{ `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -1 70 70"><path d="M32,0 L32,68 L10,68 Z" fill="#e11d48"/><path d="M38,0 L38,68 L60,68 Z" fill="#f43f5e"/><rect x="18" y="42" width="14" height="6" fill="#fb7185"/><rect x="38" y="42" width="14" height="6" fill="#fb7185"/></svg>` | b64enc }}
 {{- end }}

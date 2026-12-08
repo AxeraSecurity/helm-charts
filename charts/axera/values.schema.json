@@ -136,6 +136,60 @@
               "description": "A Secret of your own with the kafka-external-secret keys; empty = the chart's Secret."
             }
           }
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "Kubernetes",
+            "Files"
+          ],
+          "description": "Where the platform secrets come from. Kubernetes (default): the Secrets above. Files: no Secret is rendered; every pod reads files named like the Secret keys (POSTGRES_PASSWORD, APP_DB_CONNSTR, Encryption__Key, Kafka__SaslPassword, ...) from secrets.files."
+        },
+        "files": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The platform secret files (source: Files): a CSI volume, or the directory an injecting agent writes.",
+          "properties": {
+            "csi": {
+              "type": "object",
+              "description": "A Secrets Store CSI volume source (driver secrets-store.csi.k8s.io, volumeAttributes.secretProviderClass), mounted read-only. {} = none."
+            },
+            "directory": {
+              "type": "string",
+              "pattern": "^$|^/[A-Za-z0-9._/-]*$",
+              "description": "Where the files are in each pod. Empty with csi: /var/run/secrets/axera. Without csi: the directory an injecting agent writes (e.g. /vault/secrets); required then."
+            },
+            "podAnnotations": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Annotations added to every pod that reads the files, for an injecting agent."
+            }
+          }
+        },
+        "vault": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Integration credentials \"from the vault\": a password or token field holding vault:<key> is read from <directory>/<integration>/<key> on each use. Mounted in every .NET service. Unset (no csi, no directory): off.",
+          "properties": {
+            "csi": {
+              "type": "object",
+              "description": "A Secrets Store CSI volume source (driver secrets-store.csi.k8s.io, volumeAttributes.secretProviderClass), mounted read-only. {} = none."
+            },
+            "directory": {
+              "type": "string",
+              "pattern": "^$|^/[A-Za-z0-9._/-]*$",
+              "description": "Where the files are in each pod. Empty with csi: /var/run/secrets/axera-vault. Without csi: the directory an injecting agent writes (e.g. /vault/secrets); required then."
+            },
+            "podAnnotations": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Annotations added to every pod that reads the files, for an injecting agent."
+            }
+          }
         }
       }
     },
@@ -835,9 +889,10 @@
             "",
             "Plain",
             "ScramSha256",
-            "ScramSha512"
+            "ScramSha512",
+            "Gssapi"
           ],
-          "description": "Plain | ScramSha256 | ScramSha512. Required with SaslPlaintext / SaslSsl (kept from the existing Secret on upgrade). The agents support Plain and ScramSha512 on a shared broker."
+          "description": "Plain | ScramSha256 | ScramSha512 | Gssapi. Required with SaslPlaintext / SaslSsl (kept from the existing Secret on upgrade). Gssapi (Kerberos) logs Radar in with kafka.kerberos instead of a user and password. The agents support Plain and ScramSha512 on a shared broker."
         },
         "saslUsername": {
           "type": "string",
@@ -850,6 +905,37 @@
         "caCert": {
           "type": "string",
           "description": "Custom CA certificate (PEM). Empty → the system CA bundle."
+        },
+        "kerberos": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "SASL GSSAPI (Kerberos) for kafka.saslMechanism Gssapi: Radar's Kafka clients log in with this principal and keytab.",
+          "properties": {
+            "principal": {
+              "type": "string",
+              "description": "Kerberos principal, e.g. axera-radar@EXAMPLE.COM. Required with Gssapi."
+            },
+            "serviceName": {
+              "type": "string",
+              "description": "The brokers' Kerberos service name (sasl.kerberos.service.name). Empty: kafka."
+            },
+            "keytabSecret": {
+              "type": "string",
+              "description": "Secret in this namespace holding the keytab. Empty with secrets.source Files: the keytab is the secret file named keytabKey."
+            },
+            "keytabKey": {
+              "type": "string",
+              "description": "Key of the keytab in keytabSecret (or its file name with secrets.source Files). Empty: krb5.keytab."
+            },
+            "keytabVersion": {
+              "type": "string",
+              "description": "Bump after rotating the keytab to roll Radar onto it."
+            },
+            "krb5Conf": {
+              "type": "string",
+              "description": "krb5.conf with the realm and its KDCs (Radar's client contacts the KDC). Required with Gssapi."
+            }
+          }
         },
         "topics": {
           "type": "array",
@@ -1355,6 +1441,47 @@
             }
           }
         },
+        "egressConnections": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Egress NAT per connection (Policy Monitoring's Egress NAT cell and Connections drawer). Anything but an explicit enabled: false is on.",
+          "properties": {
+            "enabled": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "flowWindows": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Flow windows' install defaults: idle minutes and live window days; each cluster can override both in the console. Empty or null = the built-in 15 minutes and 7 days.",
+          "additionalProperties": false,
+          "properties": {
+            "idleMinutes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 1440
+            },
+            "liveWindowDays": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 14
+            }
+          }
+        },
         "performance": {
           "type": "object",
           "description": "Throughput and retention knobs, each rendered only when set (backend defaults otherwise).",
@@ -1427,6 +1554,39 @@
         }
       }
     },
+    "auth": {
+      "type": "object",
+      "description": "Sign-in tokens (templates/11-configmaps.yaml). Personal access tokens and MCP OAuth clients keep their own lifetimes.",
+      "additionalProperties": false,
+      "properties": {
+        "accessTokenLifetimeMinutes": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 1440,
+          "description": "Minutes a sign-in access token lasts (5-1440, default 30): Auth__AccessTokenLifetimeMinutes. The console renews it shortly before it expires; the refresh token stays at 7 days."
+        },
+        "refreshPermitPerMinute": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "Token refresh requests allowed per client per minute (RateLimiting__AuthRefresh__PermitPerMinute). null keeps the API's default."
+        },
+        "localSignInBreakGlass": {
+          "type": "boolean",
+          "description": "Break-glass: local Admin sign-in stays possible although a directory or OpenShift admin exists (Auth__LocalSignInBreakGlass). Emergency only; clear it afterwards."
+        },
+        "browserRefreshTokenInBody": {
+          "type": "boolean",
+          "description": "Legacy: the sign-in and refresh answers carry the refresh token in the body (Auth__BrowserRefreshTokenInBody). Only for automation that cannot keep the cookie."
+        },
+        "refreshCookieOverHttp": {
+          "type": "boolean",
+          "description": "Plain-http console only (Auth__RefreshCookieOverHttp): the refresh cookie is written without Secure and with SameSite=Lax, still HttpOnly. Leave it off behind TLS."
+        }
+      }
+    },
     "licensing": {
       "type": "object",
       "description": "Licensing — trial bootstrap + node count strategy With trial.enabled and no licence at install time, a trial is seeded (works on every distribution). Off OpenShift a licence is not bound to a cluster ID, and the worker-node count uses the label node-role.kubernetes.io/worker.",
@@ -1448,7 +1608,8 @@
             },
             "days": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "description": "Capped by Axera 19.10.0+: a trial lasts at most 60 days from its first start; a larger value is clamped to 60."
             },
             "maxWorkerNodes": {
               "type": "integer",
@@ -1465,7 +1626,7 @@
                 2,
                 3
               ],
-              "description": "0=Observe 1=Segment 2=NDR (full) 3=Mesh. The numbers are not the tier order (Observe < Segment < Mesh < NDR). Default NDR so evaluators see every module."
+              "description": "Ignored by Axera 19.10.0+: every trial runs as NDR (full). 0=Observe 1=Segment 2=NDR (full) 3=Mesh. The numbers are not the tier order (Observe < Segment < Mesh < NDR)."
             }
           }
         }
@@ -1589,7 +1750,7 @@
         },
         "auditIngest": {
           "type": "object",
-          "description": "Publish POST /api/Internal/Audit (the remote agents' audit stream, token-guarded) on the UI host: an Exact-path Ingress api-audit, or a first VirtualService route. Ingress and Istio only (refused with LoadBalancer and ClusterIP); OpenShift Routes use routes.api.enabled.",
+          "description": "Publish POST /api/ingest/audit (the remote agents' audit stream, each with its own cluster's audit-ingest token) on the UI host: an Exact-path Ingress api-audit, or a first VirtualService route. Ingress and Istio only (refused with LoadBalancer and ClusterIP); OpenShift Routes use routes.api.enabled. /api/Internal/Audit is never published.",
           "properties": {
             "enabled": {
               "type": "boolean"
@@ -1683,13 +1844,14 @@
           "properties": {
             "enabled": {
               "type": "boolean",
-              "description": "Path-scoped Route so REMOTE agent audit forwarders can POST /api/Internal/Audit. Off by default; token-guarded; exposes ONLY `path`."
+              "description": "Path-scoped Route so REMOTE agent audit forwarders can POST /api/ingest/audit, each with its own cluster's audit-ingest token. Off by default; exposes ONLY that path."
             },
             "host": {
               "type": "string"
             },
             "path": {
-              "type": "string"
+              "type": "string",
+              "description": "Ignored since 3.2.0: the Route publishes only /api/ingest/audit."
             },
             "tls": {
               "type": "object",
@@ -1714,6 +1876,22 @@
               }
             }
           }
+        }
+      }
+    },
+    "consoleLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "OpenShift console application-menu entry (section \"Axera\", link \"Axera Console\"), rendered only where the cluster serves console.openshift.io/v1 ConsoleLink and only with an https address.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "false: no ConsoleLink."
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^$|^https://[^\\s/]+(/\\S*)?$",
+          "description": "The https address the link opens, for a console reached through an external load balancer or WAF host. Empty: the public UI URL (https), else the host OpenShift assigned to the frontend Route."
         }
       }
     },
@@ -1869,7 +2047,7 @@
         },
         "apiClients": {
           "type": "object",
-          "description": "In-cluster callers of the API (port 8080) from other namespaces. List \"axera\" when the agent's audit forwarder on this cluster posts to http://api.<namespace>.svc.<clusterDnsDomain>:8080/api/Internal/Audit.",
+          "description": "In-cluster callers of the API (port 8080) from other namespaces. List \"axera\" when the agent's audit forwarder on this cluster posts to http://api.<namespace>.svc:8080/api/Internal/Audit (axera-force 2.2.0+ treats only a bare Service name, *.svc or *.svc.cluster.local as this cluster).",
           "properties": {
             "namespaces": {
               "type": "array",
@@ -2263,6 +2441,24 @@
         }
       },
       "additionalProperties": false
+    },
+    "systemHealth": {
+      "type": "object",
+      "description": "System Health (Settings > System > System Health): read-only Roles for the API (pods, PVCs, pod metrics) in global.namespace, \"axera-central\", \"axera\" and the namespaces listed here, rendered as integration.namespacedRoles allows. The same list reaches the API as SystemHealth__Namespaces.",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "namespaces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+            "maxLength": 63
+          }
+        }
+      }
     },
     "backup": {
       "type": "object",

@@ -71,7 +71,7 @@ With the agent namespace created first, the platform's packet-capture Role lands
 install (created later, it needs one more `helm upgrade` of the platform).
 
 Audit stream (optional): the agent's `auditForwarder.targetUri` is
-`http://api.axera-central.svc.cluster.local:8080/api/Internal/Audit`, its `internalToken` the key
+`http://api.axera-central.svc:8080/api/Internal/Audit` (in-cluster), its `internalToken` the key
 `Internal__Token` of `axera-central/axera-app-secret`, and the platform needs
 `networkPolicies.apiClients.namespaces: [axera]` (the example sets it).
 
@@ -102,9 +102,14 @@ Then, for each monitored cluster, in this order:
    same `-f` files.
 6. Register it with that cluster's API URL and its `axera/axera-sa-token` token, under the same name.
 
-The audit stream of remote clusters reaches the platform on one exact path: `routes.api.enabled` on
-OpenShift (`https://<routes.api.host>/api/Internal/Audit`), `expose.auditIngest.enabled` with an
-Ingress or Istio front door (`https://<expose.frontend.host>/api/Internal/Audit`).
+The audit stream of remote clusters reaches the platform on one exact path, `/api/ingest/audit`:
+`routes.api.enabled` on OpenShift (`https://<routes.api.host>/api/ingest/audit`),
+`expose.auditIngest.enabled` with an Ingress or Istio front door
+(`https://<expose.frontend.host>/api/ingest/audit`). Each remote cluster's forwarder (axera-force 2.2.0
+or newer) posts with that cluster's own audit-ingest token, never the platform's internal token. Mint
+it, once the cluster is registered, as a user who may edit cluster registrations:
+`POST /api/SetupThirdParty/<registration id>/audit-ingest-token` (the answer shows the `axai_…` token
+once; a new mint stops the previous one). The console has no screen for it yet.
 
 ### (c) Agent only
 
@@ -202,9 +207,11 @@ controllers ignore an Ingress without a class when none is marked default, and c
 RKE2 1.36 or newer default to Traefik (clusters upgraded to 1.36 keep rke2-ingress-nginx). On
 OpenShift without a Route host, `/api/mcp` shares the frontend Route's generated host.
 
-Remote agents post the cluster API audit stream to `/api/Internal/Audit` on the api Service. Expose
-that one path with `routes.api.enabled` (OpenShift) or `expose.auditIngest.enabled` (Ingress,
-Istio: an Exact-path rule on the UI host; refused with LoadBalancer and ClusterIP).
+Remote agents post the cluster API audit stream to `/api/ingest/audit` on the api Service, each with
+its own cluster's token. Expose that one path with `routes.api.enabled` (OpenShift) or
+`expose.auditIngest.enabled` (Ingress, Istio: an Exact-path rule on the UI host; refused with
+LoadBalancer and ClusterIP). `/api/Internal/Audit` is never published (since 3.2.0): an agent on the
+platform's own cluster posts there in-cluster.
 
 Request timeouts form a ladder: the front door (Route 330 s, Ingress and Istio 180 s) outlasts the
 console proxy (150 s), which outlasts the heaviest API reads (120 s). The ingress-nginx annotations
@@ -280,6 +287,12 @@ password). With an external database, set `backup.pgImage` to a PostgreSQL image
 major version (`pg_dump` must be at least as new as the server; a newer `pg_restore` fails against
 an older server).
 
+Kafka over Kerberos: `kafka.saslMechanism: Gssapi` logs Radar in with `kafka.kerberos.principal`, its
+keytab (a Secret named in `kafka.kerberos.keytabSecret`, or with `secrets.source: Files` the secret
+file `kafka.kerberos.keytabKey`) and your `kafka.kerberos.krb5Conf`; no SASL user or password. Bump
+`kafka.kerberos.keytabVersion` after rotating the keytab. The axera-force 2.2.0 agents still need Plain or
+ScramSha512 on that broker.
+
 ### Kafka topics
 
 List the agent clusters by their registered names in `kafka.clusters`: Radar then consumes
@@ -343,6 +356,18 @@ To bring your own, create a Secret with the same keys and name it in
 chart's values restarts the pods that read it; after rotating a Secret you manage yourself, run
 `kubectl -n axera-central rollout restart deploy`.
 
+### Secrets as files
+
+`secrets.source: Files` renders no Secret. Every pod that read one reads files named like the keys
+above (all three Secrets') from `secrets.files`: a Secrets Store CSI volume (`secrets.files.csi`,
+mounted read-only at `/var/run/secrets/axera`) or the directory an injecting vault agent writes
+(`secrets.files.directory` plus its `secrets.files.podAnnotations`). The scripts stop when a file is
+missing. With an external Kafka over TLS, the file `Kafka__SslCaLocation` names the CA file in that
+directory. `secrets.vault` (same shape) mounts the integration credentials whose console field holds
+`vault:<key>`, read from `<directory>/<integration>/<key>`, in every .NET service.
+`meshMonitoring.ingestTokens` is refused with `Files`: add `MeshMonitoring__IngestTokens__<cluster>`
+files instead. Switching an install to `Files` leaves its old Secrets in place.
+
 ### GitOps (Argo CD, Flux with `helm template`)
 
 Generated values, the Kafka cluster ID and the namespaced Roles rely on Helm `lookup`, which answers
@@ -376,10 +401,12 @@ local AI model. Egress is not restricted.
 
 ## Licensing
 
-A 15-day trial is seeded at install on every distribution (`licensing.trial`). Upload the licence
-under Settings > System > License. Off OpenShift a licence is not bound to a cluster ID, and the worker-node
-count uses the label `node-role.kubernetes.io/worker`, which k3s, RKE2 and GKE do not set by
-themselves:
+A 15-day trial is seeded at install on every distribution (`licensing.trial`); Axera caps a trial at 60
+days and runs it as the full NDR edition. Upload the licence under Settings > System > License. A
+licence bound to a cluster is checked against the OpenShift ClusterVersion ID, and off OpenShift
+against the UID of the `kube-system` namespace (`kubectl get namespace kube-system -o
+jsonpath='{.metadata.uid}'`; the chart lets the API read it). The worker-node count uses the label
+`node-role.kubernetes.io/worker`, which k3s, RKE2 and GKE do not set by themselves:
 
 ```bash
 kubectl label node <worker-node> node-role.kubernetes.io/worker=
@@ -409,6 +436,7 @@ UI. Packet capture needs the Role the chart renders in the agent namespace `axer
 | `backup.storage.createPvc` | `false` | Volume for Settings > System > Backup & Restore, `backup.storage.accessMode` ReadWriteMany by default (needs an RWX StorageClass; the k3s profile sets ReadWriteOnce). A custom `pvcClaimName` or an NFS share must also be entered, identically, on that Settings page. |
 | `allowDropMonitor.enabled` | `auto` | OVN-Kubernetes ACL log collector: OpenShift only. |
 | `kerberos.enabled` | `false` | SPNEGO sign-in with a keytab Secret. |
+| `consoleLink.enabled` | `true` | OpenShift only: "Axera Console" in the console's application menu (section "Axera"), where the cluster serves ConsoleLink and the UI has an https address (`consoleLink.url`, else the UI URL or the frontend Route's host). |
 
 ## Air-gapped installs
 
@@ -436,17 +464,79 @@ because an offline render would otherwise resolve to vanilla.
 | `istio.*` | | VirtualService, Gateway, Job sidecar opt-out |
 | `images.postgres.flavor` | `auto` | `rhel` or `alpine` |
 | `postgres.*`, `kafka.*` | in-cluster | data tier |
-| `secrets.*`, `dataTier.allowChange` | | see above |
+| `secrets.*`, `dataTier.allowChange` | | see above; `secrets.source` `Kubernetes` or `Files` |
 | `networkPolicies.*`, `monitoring.*` | | see above |
 | `scheduling.<component>` | `{}` | nodeSelector, affinity, tolerations, priorityClassName |
 | `resources.<component>` | | requests and limits of every container |
 | `app.collectionExclude` | `[]` | per registered cluster (`cluster` `""` = every cluster): `namespaces` (exact or `prefix*`) and `cidrs` whose records Radar drops before storage; `crossTraffic` `Keep` (default) or `Drop`. Keep CIDRs in an entry of their own: one invalid value voids its whole entry |
+| `app.flowWindows` | `{}` | install defaults of the flow windows: `idleMinutes` (1–1440, built-in 15) and `liveWindowDays` (1–14, built-in 7); each cluster can override both in the console |
+| `app.egressConnections.enabled` | `true` | per-connection egress NAT (needs axera-force 2.1.1+ agents) |
+| `auth.accessTokenLifetimeMinutes` | `30` | minutes a sign-in access token lasts (5–1440); `auth.refreshPermitPerMinute` caps token refreshes per client (null: the API's default) |
+| `auth.localSignInBreakGlass` | `false` | break-glass: local Admin sign-in stays possible although a directory or OpenShift admin exists; emergency only, clear it afterwards |
+| `auth.browserRefreshTokenInBody` | `false` | legacy: the sign-in and refresh answers carry the refresh token in the body, for automation that cannot keep the cookie |
+| `auth.refreshCookieOverHttp` | `false` | plain-http console only: the refresh cookie is written without Secure and with SameSite=Lax, so a reload keeps the session; leave it off behind TLS |
+| `systemHealth.enabled`, `systemHealth.namespaces` | `true`, `[]` | read-only Roles for Settings > System > System Health in this namespace, `axera-central`, `axera` and the listed ones |
 
 `values.yaml` documents every key; `values.schema.json` validates them.
 
 ## Upgrading
 
 Within 3.x: `helm upgrade` with the same `-f` files as the install.
+
+### 3.3.0 to 3.4.0
+
+- Axera 19.14.0. The schema moves to 161 application migrations (`McpReadOnlyMode`,
+  `LocalAdminSignInSetting`, `EgressRuleNeededBy`, `PolicySetsByNamespace`,
+  `AdminPolicyScopedNamespace`; 71 analytics migrations, unchanged). The application migration Job
+  has a new name and runs once on the upgrade; every block is guarded, so a rerun changes nothing.
+  The analytics Job keeps its name and does not run again. The pods wait for
+  `AdminPolicyScopedNamespace`. With an external PostgreSQL the pods do not wait: check that the Job
+  completed (`kubectl -n <ns> get jobs`).
+- New optional `secrets.source: Files` (with `secrets.files`) and `secrets.vault`: secrets read from
+  files instead of Kubernetes Secrets (Secrets, "Secrets as files"). Unset, nothing changes.
+- New optional `kafka.saslMechanism: Gssapi` with `kafka.kerberos.*`: Radar's Kafka clients over
+  Kerberos (Data, "External"). Other mechanisms render as before.
+- OpenShift: a cluster-scoped ConsoleLink `axera-console-<ns>` puts "Axera Console" in the console's
+  application menu (`consoleLink.enabled`, `consoleLink.url`). The installing user needs permission to
+  create ConsoleLinks; set `consoleLink.enabled=false` otherwise.
+- Sign-in access tokens last 30 minutes (`auth.accessTokenLifetimeMinutes`, 5–1440). The new key in
+  `axera-app-config` restarts the pods that read it once.
+- The browser keeps the refresh token only in an HttpOnly, Secure cookie. A console served over
+  plain http needs `auth.refreshCookieOverHttp=true`: without it the browser drops the cookie and
+  every reload signs the user out. Leave it off behind TLS.
+
+### 3.2.0 to 3.3.0
+
+- Axera 19.13.0. The schema is unchanged (156 application and 71 analytics migrations), so the
+  migration Jobs keep their names and do not run again. Only the six Axera images change.
+- Backups: with `backup.enabled` and no backup volume (the default: no `backup.storage.createPvc`,
+  `pvcClaimName` or NFS share), the api mounts nothing at `/backups` and every scheduled and manual
+  backup is refused. `helm install` and `helm upgrade` now print a WARNING for it, and Settings >
+  System > System Health shows it too. Set one of the three (see `backup.storage.*` in
+  `values.yaml`), or `backup.enabled=false`.
+- No agent change: axera-force 2.2.0 stays the agent chart.
+
+### 3.1.0 to 3.2.0
+
+- Axera 19.12.0. The schema moves to 156 application and 71 analytics migrations; the migration Jobs
+  have new names and run once on the upgrade. Every block is guarded, so a rerun changes nothing.
+  With an external PostgreSQL the application pods do not wait for the Jobs: check that both Jobs
+  completed (`kubectl -n <ns> get jobs`), and restart the `api` pod if it logged a missing column
+  (42703) before they did.
+- Remote audit stream: `routes.api` and `expose.auditIngest` now publish `/api/ingest/audit` instead
+  of `/api/Internal/Audit` (`routes.api.path` is ignored), so the platform's internal token no longer
+  leaves the cluster. Remote forwarders of axera-force 2.1.x are refused from this upgrade on. Upgrade
+  the platform first, then for each remote cluster mint its audit-ingest token (Install shapes, (b)), create
+  the Secret on that cluster and upgrade its agent to axera-force 2.2.0 with
+  `auditForwarder.targetUri: https://<audit host>/api/ingest/audit` and
+  `auditForwarder.ingestToken.secretName`. Audit events of the window in between are not delivered.
+  A forwarder on the platform's own cluster (in-cluster `http://api.<ns>.svc:8080/api/Internal/Audit`)
+  is unaffected.
+- New Roles: `axera-system-health-reader-<ns>` (pods, PVCs and pod metrics, read-only) in this
+  namespace, `axera-central` and `axera`, as `integration.namespacedRoles` allows; the licence reader
+  ClusterRole may get the `kube-system` namespace.
+- New optional values: `app.flowWindows`, `app.egressConnections.enabled` (on), `systemHealth.*` (on).
+- `licensing.trial.edition` is ignored and `licensing.trial.days` is capped at 60 by Axera itself.
 
 ### 3.0.0 to 3.1.0
 

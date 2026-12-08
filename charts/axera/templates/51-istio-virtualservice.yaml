@@ -21,8 +21,8 @@
 
   http routes, both with timeout expose.frontend.timeout (180 s, the outer step of the timeout
   ladder) and, with TLS, the Strict-Transport-Security response header (expose.frontend.hstsHeader):
-    1. /api/Internal/Audit (exact) → api:8080 (only with expose.auditIngest.enabled): remote
-       agents' audit forwarders; the console refuses /api/Internal/* on purpose.
+    1. /api/ingest/audit (exact) → api:8080 (only with expose.auditIngest.enabled): remote
+       agents' audit forwarders, each with its own cluster's audit-ingest token (Axera 19.10.0+).
     2. /api/mcp → mcp:8080 (only with mcp.enabled): the tool server serves api/mcp itself; the
        frontend proxies /api/* to the API, which has no api/mcp endpoint.
     3. everything else → frontend:3000.
@@ -102,7 +102,7 @@ spec:
     - name: audit
       match:
         - uri:
-            exact: /api/Internal/Audit
+            exact: /api/ingest/audit
       route:
         - destination:
             host: api.{{ $ns }}.svc.{{ $dns }}

@@ -233,7 +233,7 @@ true
 {{- printf "%ss" (trimSuffix "s" $t) -}}
 {{- end }}
 
-{{/* "true" when the agents' audit ingest path (POST /api/Internal/Audit, exact) is published on the
+{{/* "true" when the agents' audit ingest path (POST /api/ingest/audit, exact) is published on the
      UI host for remote audit forwarders: expose.auditIngest.enabled with an Ingress or Istio front
      door. A Route publishes it with routes.api.enabled instead; a LoadBalancer or ClusterIP front
      door cannot route by path, so asking for it there fails. */}}
@@ -669,14 +669,15 @@ http://ollama:11434
      values (app.internalToken, the Kafka SASL credentials, a mesh ingest token, ...) must roll them.
      Generated values are read back on upgrade and never change, so they never roll anything.
      Secrets you manage yourself (secrets.existingSecrets, secrets.create=false) are not seen here:
-     restart the Deployments after rotating those. */}}
+     restart the Deployments after rotating those. secrets.source, files and vault are left out: they
+     change the pod templates themselves, and secret files are never seen by Helm. */}}
 {{- define "axera.secretValuesChecksum" -}}
 {{- $v := dict
     "pg" (pick .Values.postgres "user" "password" "appDbName" "radarDbName" "appDbConnString" "radarConnString" "external")
     "app" (pick .Values.app "accessTokenSecret" "encryptionKey" "encryptionIV" "secretsEncryptionKey" "adminUsername" "adminEmail" "adminPassword" "internalToken")
     "kafka" (pick .Values.kafka "external" "bootstrapServers" "securityProtocol" "saslMechanism" "saslUsername" "saslPassword" "caCert")
     "mesh" ((.Values.meshMonitoring).ingestTokens | default dict)
-    "secrets" (.Values.secrets | default dict) -}}
+    "secrets" (omit (.Values.secrets | default dict) "source" "files" "vault") -}}
 {{- toJson $v | sha256sum -}}
 {{- end }}
 
@@ -708,6 +709,11 @@ http://ollama:11434
   {{- with (.Values.resources).initContainers }}
   resources: {{- toYaml . | nindent 4 }}
   {{- end }}
+  {{- if include "axera.secretsFromFiles" . }}
+  {{- with (include "axera.secretFilesMounts" (dict "ctx" . "vault" false) | trim) }}
+  volumeMounts: {{- . | nindent 4 }}
+  {{- end }}
+  {{- else }}
   # User and database come from the db Secret, like the server and the migrate Job, so a Secret
   # of your own (secrets.existingSecrets.db) with another POSTGRES_USER / APP_DB_NAME is waited on
   # correctly.
@@ -718,10 +724,14 @@ http://ollama:11434
       valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: POSTGRES_USER } }
     - name: APP_DB
       valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: APP_DB_NAME } }
+  {{- end }}
   command:
     - sh
     - -c
     - |
+      {{- if include "axera.secretsFromFiles" . }}
+      {{- include "axera.secretFileExports" (dict "ctx" . "env" (list "PGPASSWORD=POSTGRES_PASSWORD" "PGUSER=POSTGRES_USER" "APP_DB=APP_DB_NAME")) | nindent 6 }}
+      {{- end }}
       set -e
       until pg_isready -h postgres-app; do sleep 2; done
       n=0
@@ -749,6 +759,11 @@ http://ollama:11434
   {{- with (.Values.resources).initContainers }}
   resources: {{- toYaml . | nindent 4 }}
   {{- end }}
+  {{- if include "axera.secretsFromFiles" . }}
+  {{- with (include "axera.secretFilesMounts" (dict "ctx" . "vault" false) | trim) }}
+  volumeMounts: {{- . | nindent 4 }}
+  {{- end }}
+  {{- else }}
   env:
     - name: PGPASSWORD
       valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: POSTGRES_PASSWORD } }
@@ -758,10 +773,14 @@ http://ollama:11434
       valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: APP_DB_NAME } }
     - name: RADAR_DB
       valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: RADAR_DB_NAME } }
+  {{- end }}
   command:
     - sh
     - -c
     - |
+      {{- if include "axera.secretsFromFiles" . }}
+      {{- include "axera.secretFileExports" (dict "ctx" . "env" (list "PGPASSWORD=POSTGRES_PASSWORD" "PGUSER=POSTGRES_USER" "APP_DB=APP_DB_NAME" "RADAR_DB=RADAR_DB_NAME")) | nindent 6 }}
+      {{- end }}
       set -e
       until pg_isready -h postgres-app; do sleep 2; done
       until pg_isready -h postgres-radar; do sleep 2; done
@@ -1067,4 +1086,179 @@ Create
 {{- define "axera.metricsEnv" -}}
 - { name: Metrics__Enabled, value: {{ if include "axera.metricsEnabled" . }}"true"{{ else }}"false"{{ end }} }
 - { name: Metrics__Port, value: "9090" }
+{{- end }}
+
+{{/* The flow windows' install defaults (app.flowWindows) as env for Radar and the API: each key renders
+     only when set and not null, so an unset block renders nothing and an upgrade restarts nothing; a set
+     value lives in the pod template, so changing it restarts both pods. Axera 19.9.0+ reads them. */}}
+{{- define "axera.flowWindowsEnv" -}}
+{{- $fw := (.Values.app).flowWindows | default dict -}}
+{{- if and (hasKey $fw "idleMinutes") (ne $fw.idleMinutes nil) }}
+- { name: Radar__Flows__StaleDropMinutes, value: {{ printf "%d" (int64 $fw.idleMinutes) | quote }} }
+{{- end }}
+{{- if and (hasKey $fw "liveWindowDays") (ne $fw.liveWindowDays nil) }}
+- { name: Radar__Flows__LiveWindowDays, value: {{ printf "%d" (int64 $fw.liveWindowDays) | quote }} }
+{{- end }}
+{{- end -}}
+
+{{/* Settings > System > System Health: the namespaces the API reads (SystemHealth__Namespaces, 40-api.yaml)
+     and is granted (03-system-health-rbac.yaml), comma-joined: global.namespace, "axera-central", "axera"
+     and systemHealth.namespaces. */}}
+{{- define "axera.systemHealthNamespaces" -}}
+{{- $extra := (.Values.systemHealth | default dict).namespaces | default list -}}
+{{- concat (list .Values.global.namespace "axera-central" "axera") $extra | compact | uniq | join "," -}}
+{{- end -}}
+
+{{/* =========================================================================
+     Secrets as files (secrets.source: Files). No platform Secret is rendered; every pod that read
+     one reads files named like the Secret keys (README, "Secrets") from secrets.files: a Secrets
+     Store CSI volume mounted read-only, or the directory an injecting agent writes (its
+     podAnnotations are added to those pods). The .NET services read the directory as configuration
+     (Secrets__FilesDirectory, plus Secrets__FileAliases__<env> where the env name is not its
+     file's, e.g. ConnectionStrings__DefaultConnection = APP_DB_CONNSTR); the wait, migrate and trial
+     scripts read the files and stop when one is missing; the in-cluster PostgreSQL reads them at
+     start. secrets.vault mounts the integration credentials ("From the vault") in every .NET
+     service (Secrets__VaultDirectory). With the default source Kubernetes and no vault, nothing
+     here renders anything. Each list helper renders "" or "\n- item", like axera.pgCaAppMount.
+========================================================================= */}}
+{{- define "axera.secretsFromFiles" -}}
+{{- $s := .Values.secrets | default dict -}}
+{{- if eq (toString ($s.source | default "Kubernetes")) "Files" -}}
+{{- $f := $s.files | default dict -}}
+{{- if not (or $f.csi $f.directory) -}}
+{{- fail "secrets.source=Files needs secrets.files.csi (a Secrets Store CSI volume source) or secrets.files.directory (the directory an injecting agent writes)" -}}
+{{- end -}}
+true
+{{- end -}}
+{{- end }}
+
+{{- define "axera.secretFilesDir" -}}
+{{- ((.Values.secrets | default dict).files | default dict).directory | default "/var/run/secrets/axera" -}}
+{{- end }}
+
+{{- define "axera.vaultEnabled" -}}
+{{- $v := (.Values.secrets | default dict).vault | default dict -}}
+{{- if or $v.csi $v.directory -}}
+true
+{{- else if $v.podAnnotations -}}
+{{- fail "secrets.vault.podAnnotations needs secrets.vault.directory (where the injecting agent writes) or secrets.vault.csi" -}}
+{{- end -}}
+{{- end }}
+
+{{- define "axera.vaultDir" -}}
+{{- ((.Values.secrets | default dict).vault | default dict).directory | default "/var/run/secrets/axera-vault" -}}
+{{- end }}
+
+{{/* .NET env: where the files are. dict "ctx" $ "vault" bool */}}
+{{- define "axera.secretFilesEnv" -}}
+{{- if include "axera.secretsFromFiles" .ctx }}
+- { name: Secrets__FilesDirectory, value: {{ include "axera.secretFilesDir" .ctx | quote }} }
+{{- end }}
+{{- if and .vault (include "axera.vaultEnabled" .ctx) }}
+- { name: Secrets__VaultDirectory, value: {{ include "axera.vaultDir" .ctx | quote }} }
+{{- end }}
+{{- end }}
+
+{{/* A .NET env value from a platform Secret or, with source Files, an alias when its file has
+     another name. dict "ctx" $ "name" env "secret" secretName "key" key */}}
+{{- define "axera.dotnetSecretEnv" -}}
+{{- if include "axera.secretsFromFiles" .ctx -}}
+{{- if ne .name .key }}
+- { name: Secrets__FileAliases__{{ .name }}, value: {{ .key | quote }} }
+{{- end }}
+{{- else }}
+- name: {{ .name }}
+  valueFrom: { secretKeyRef: { name: {{ .secret }}, key: {{ .key }} } }
+{{- end }}
+{{- end }}
+
+{{/* Shell env from the db Secret (source Kubernetes; nothing with source Files, where
+     axera.secretFileExports reads the files instead). dict "ctx" $ "env" (list "PGPASSWORD=POSTGRES_PASSWORD" ...) */}}
+{{- define "axera.pgSecretEnv" -}}
+{{- if not (include "axera.secretsFromFiles" .ctx) }}
+{{- $dbSecret := include "axera.dbSecretName" .ctx }}
+{{- range .env }}
+{{- $kv := splitList "=" . }}
+- name: {{ index $kv 0 }}
+  valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: {{ index $kv 1 }} } }
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/* Shell lines that set env values from the secret files and stop when one is missing.
+     dict "ctx" $ "env" (list "PGPASSWORD=POSTGRES_PASSWORD" ...) */}}
+{{- define "axera.secretFileExports" -}}
+{{- $dir := include "axera.secretFilesDir" .ctx -}}
+{{- range $i, $pair := .env }}
+{{- $kv := splitList "=" $pair }}
+{{- if $i }}{{ "\n" }}{{ end -}}
+{{ index $kv 0 }}="$(cat {{ $dir }}/{{ index $kv 1 }})" || exit 1; export {{ index $kv 0 }}
+{{- end }}
+{{- end }}
+
+{{/* Container mounts. dict "ctx" $ "vault" bool */}}
+{{- define "axera.secretFilesMounts" -}}
+{{- $s := .ctx.Values.secrets | default dict }}
+{{- if and (include "axera.secretsFromFiles" .ctx) ($s.files | default dict).csi }}
+- { name: axera-secret-files, mountPath: {{ include "axera.secretFilesDir" .ctx | quote }}, readOnly: true }
+{{- end }}
+{{- if and .vault (include "axera.vaultEnabled" .ctx) ($s.vault | default dict).csi }}
+- { name: axera-vault, mountPath: {{ include "axera.vaultDir" .ctx | quote }}, readOnly: true }
+{{- end }}
+{{- end }}
+
+{{/* Pod volumes. dict "ctx" $ "vault" bool */}}
+{{- define "axera.secretFilesVolumes" -}}
+{{- $s := .ctx.Values.secrets | default dict }}
+{{- if and (include "axera.secretsFromFiles" .ctx) ($s.files | default dict).csi }}
+- name: axera-secret-files
+  csi: {{- toYaml (set (deepCopy $s.files.csi) "readOnly" true) | nindent 4 }}
+{{- end }}
+{{- if and .vault (include "axera.vaultEnabled" .ctx) ($s.vault | default dict).csi }}
+- name: axera-vault
+  csi: {{- toYaml (set (deepCopy $s.vault.csi) "readOnly" true) | nindent 4 }}
+{{- end }}
+{{- end }}
+
+{{/* Pod annotations for an injecting agent. dict "ctx" $ "vault" bool */}}
+{{- define "axera.secretFilesAnnotations" -}}
+{{- $s := .ctx.Values.secrets | default dict }}
+{{- $ann := dict }}
+{{- if include "axera.secretsFromFiles" .ctx }}{{- $ann = merge $ann (($s.files | default dict).podAnnotations | default dict) }}{{- end }}
+{{- if and .vault (include "axera.vaultEnabled" .ctx) }}{{- $ann = merge $ann (($s.vault | default dict).podAnnotations | default dict) }}{{- end }}
+{{- range $k, $v := $ann }}
+{{ $k }}: {{ $v | quote }}
+{{- end }}
+{{- end }}
+
+{{/* The Axera mark as an SVG data URI for the OpenShift console's application menu (53-consolelink.yaml). */}}
+{{- define "axera.consoleLinkIcon" -}}
+data:image/svg+xml;base64,{{ `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -1 70 70"><path d="M32,0 L32,68 L10,68 Z" fill="#e11d48"/><path d="M38,0 L38,68 L60,68 Z" fill="#f43f5e"/><rect x="18" y="42" width="14" height="6" fill="#fb7185"/><rect x="38" y="42" width="14" height="6" fill="#fb7185"/></svg>` | b64enc }}
+{{- end }}
+
+{{/* The https address of the OpenShift ConsoleLink (templates/5x-consolelink.yaml, NOTES.txt), or "". */}}
+{{- define "axera.consoleLinkHref" -}}
+{{- $cl := .Values.consoleLink | default dict }}
+{{- $href := "" }}
+{{- with $cl.url }}
+{{- if not (regexMatch "^https://[^\\s/]+(/\\S*)?$" .) }}
+{{- fail (printf "consoleLink.url %q must be an https:// address (the OpenShift console accepts no other)" .) }}
+{{- end }}
+{{- $href = . }}
+{{- end }}
+{{- $type := include "axera.exposeType" . }}
+{{- $routeOn := and (eq $type "Route") .Values.routes.frontend.enabled }}
+{{- if and (not $href) (or (ne $type "Route") $routeOn) }}
+{{- $pub := include "axera.publicUrl" . }}
+{{- if hasPrefix "https://" $pub }}
+{{- $href = $pub }}
+{{- end }}
+{{- end }}
+{{- if and (not $href) $routeOn }}
+{{- $route := lookup "route.openshift.io/v1" "Route" .Values.global.namespace "frontend" }}
+{{- with dig "spec" "host" "" ($route | default dict) }}
+{{- $href = printf "https://%s" . }}
+{{- end }}
+{{- end }}
+{{- $href -}}
 {{- end }}

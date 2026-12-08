@@ -77,6 +77,7 @@ allowedCapabilities:
   - SETUID         # capture: tcpdump drops from root to its own user
   - SETGID         # capture: the same drop (initgroups / setgid)
   - KILL           # capture: `timeout` ends tcpdump, which runs as another user after the drop
+  - IPC_LOCK       # process sensor: its per-CPU perf rings past RLIMIT_MEMLOCK on nodes with many CPUs
   {{- if not $platform.openshift }}
   - SYS_RESOURCE   # createSCC: true off OpenShift: RLIMIT_MEMLOCK on 5.8-5.10 kernels
   {{- end }}

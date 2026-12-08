@@ -121,8 +121,8 @@ With `flow.dnsVisibility` add `--topic $C-dns` to the two topic commands and `--
 the group command; with `flow.ingress.enabled` add `--topic ingress-flows`, and with `submariner`
 `--topic intercluster-flows` (or your `submariner.topic`), to the two topic commands.
 
-The SASL mechanism must be **SCRAM-SHA-512** (or PLAIN): the flow pipeline cannot log in with
-SCRAM-SHA-256, and the chart refuses it.
+The SASL mechanism must be **SCRAM-SHA-512**, PLAIN or **GSSAPI** (Kerberos): the flow pipeline cannot
+log in with SCRAM-SHA-256, and the chart refuses it.
 
 ### 2. Tell the central platform to consume them
 
@@ -159,6 +159,36 @@ kubectl -n axera rollout restart daemonset/axera-agent
 
 `helm upgrade` rolls the pods by itself only when it can read the Secrets; `helm template` and GitOps
 renders cannot, so add the restart to your rotation procedure there.
+
+**Kafka over Kerberos** (`kafka.saslMechanism: Gssapi` with `SaslPlaintext` / `SaslSsl`): no `kafka-sasl`.
+Put the agent's keytab in a Secret of your own and give the chart its principal and the realm's
+`krb5.conf`:
+
+```bash
+kubectl -n axera create secret generic kafka-keytab --from-file=krb5.keytab=./axera-agent.keytab
+```
+
+```yaml
+kafka:
+  saslMechanism: Gssapi
+  kerberos:
+    principal: axera-agent@EXAMPLE.COM
+    keytabSecret: kafka-keytab
+    krb5Conf: |
+      [libdefaults]
+        default_realm = EXAMPLE.COM
+      [realms]
+        EXAMPLE.COM = { kdc = kdc.example.com }
+```
+
+The flow pipeline cannot log in with Kerberos, so every flow lane goes over OTLP to the shipper on
+`127.0.0.1` (ports `kafka.kerberos.relayBasePort` and up, one per lane, five at most; the agent runs on
+the host network, so keep that range free on the nodes) and the shipper writes it to the same topic with
+the keytab. Each lane holds up to 8 MB in the shipper's input buffer plus `relayQueueMaxKbytes` (4096 KiB)
+in its Kafka queue. With Gssapi the shipper's memory limit is `shipperKerberos.memoryLimit` (384Mi) unless
+`resources.shipper` is set: with the broker down and every lane full the shipper needs about 300 MiB, and
+192Mi was OOMKilled. Raising `relayQueueMaxKbytes` needs a matching raise of that limit. After rotating the keytab,
+change `kafka.kerberos.keytabVersion` and upgrade, or restart the agent.
 
 The flow pipeline uses only the **first** entry of `kafka.bootstrapServers` and discovers the other
 brokers from its metadata; the shipper uses the whole list. Every node must reach every broker the
@@ -304,7 +334,8 @@ patch to copy and apply yourself.
 | `podCIDR`, `serviceCIDR`, `extraPodCIDRs` | read or checked on a live install; required offline | In-cluster ranges (labelled ClusterSubnet). |
 | `localNetworkCIDR`, `extraLocalNetworkCIDRs` | `192.168.0.0/16` | Corporate ranges (labelled LocalNetwork); must not lie inside an in-cluster range. |
 | `kafka.bootstrapServers` | `""` | **Required.** `host:port` of the central Kafka. |
-| `kafka.securityProtocol` / `saslMechanism` | `SaslSsl` / `ScramSha512` | `Plaintext`, `Ssl`, `SaslPlaintext`, `SaslSsl` / `ScramSha512`, `Plain`. |
+| `kafka.securityProtocol` / `saslMechanism` | `SaslSsl` / `ScramSha512` | `Plaintext`, `Ssl`, `SaslPlaintext`, `SaslSsl` / `ScramSha512`, `Plain`, `Gssapi`. |
+| `kafka.kerberos.*` | `principal`, `keytabSecret`, `krb5Conf` empty; `serviceName: kafka`, `keytabKey: krb5.keytab`, `relayBasePort: 28110`, `relayQueueMaxKbytes: 4096` | Gssapi only: the agent's Kerberos identity and the shipper's flow-lane relay (see [3. Create the Kafka Secrets](#3-create-the-kafka-secrets)). |
 | `kafka.createSecret` | `false` | `false`: you create `kafka-ca` and `kafka-sasl`. |
 | `kafka.systemTrustStore` | `false` | Trust the broker through the images' public CA bundle (no `kafka-ca`). |
 | `flow.collectorPort` | `2055` | Node port the flow pipeline receives the flow agent's records on (127.0.0.1). Move it where 2055 is taken on the nodes; not 28080 or a `metrics` port. |
@@ -312,6 +343,9 @@ patch to copy and apply yourself.
 | `flow.dnsVisibility`, `flow.udp`, `flow.enablePktDrops` | `false`, `true`, `false` | Flow lanes. |
 | `process.observe.*`, `process.execExport` | application namespaces, `false` | What the process sensor ships. |
 | `images.*` | pinned by digest | `flowAgent`, `flowPipeline`, `processSensor`, `shipper`, `capture`, `auditForwarder`. |
+| `sensorPolicyFilterFix.*` | the fix image | With a CRI socket hint in effect, the default `images.processSensor` runs as this rebuild instead (see 2.1.1 to 2.2.0). |
+| `shipperKerberos.*` | the Kerberos shipper image | With `kafka.saslMechanism: Gssapi`, the default `images.shipper` runs as this build (fluent-bit plus the GSSAPI plugin) instead (see 2.2.0 to 2.3.0). |
+| `consoleLink.url` | `""` | OpenShift only: "Axera Console" in this cluster's console application menu (section "Axera"), opening the central console at this https address. Empty: no link. |
 | `imagePullSecrets` | `[]` | For a private mirror. |
 | `requireAmd64` | `true` | Schedule on amd64 nodes only. |
 | `capture.enabled`, `capture.integrationNamespaces` | `true`, `[]` | Packet capture and who may exec. |
@@ -393,28 +427,48 @@ false` here and `integration.namespacedRoles: never` on the platform.
 `auditForwarder.enabled: true` runs a DaemonSet on the control-plane nodes that reads the API server's
 `audit.log`, keeps only policy changes (NetworkPolicy, AdminNetworkPolicy, mesh security policies), RBAC
 binding writes, `exec` / `attach` into pods, secret listing and anonymous access, and posts them to the
-central platform:
+central platform. Where it posts decides the credential (2.2.0; the central Axera must be 19.10.0 or
+newer):
+
+- **Central Axera on another cluster:** `https://<central host>/api/ingest/audit`, with THIS cluster's
+  own audit-ingest token. The platform's internal token never leaves its cluster: any other off-cluster
+  target renders no forwarder (the release notes say why).
+- **Central Axera on this cluster:** its `api` Service in-cluster,
+  `http://api.<platform namespace>.svc:8080/api/Internal/Audit`, with the platform's internal token
+  (`internalToken`). The platform's `networkPolicies.apiClients.namespaces` must list `axera`.
 
 ```yaml
 auditForwarder:
   enabled: true
-  targetUri: https://<host that reaches the central api Service>/api/Internal/Audit
+  targetUri: https://<central host>/api/ingest/audit
+  ingestToken:
+    secretName: axera-audit-ingest-token         # key: token (default)
   logDir: /var/lib/rancher/k3s/server/logs     # k3s; RKE2: /var/lib/rancher/rke2/server/logs
-  caCert: ""                                   # PEM of the central API's CA, if private
-# internal token: --set-file auditForwarder.internalToken=./internal-token (keep it out of git)
+  caCert: ""                                   # PEM of the central host's CA, if private
 ```
 
-`targetUri` must reach the central platform's `api` Service. **It is not the console host**: the
-console answers 404 to `/api/Internal/*`, and the forwarder drops a batch answered 404, so the audit
-lane would be silently empty.
+The token: register this cluster in the central Axera first, then mint its token as a user who may edit
+cluster registrations, `POST /api/SetupThirdParty/<registration id>/audit-ingest-token` on the central
+API (the answer shows the `axai_…` token once; the console has no screen for it yet). Every event the
+token posts is filed under that registration. Put it in a Secret of this namespace before the install:
+
+```bash
+kubectl -n axera create secret generic axera-audit-ingest-token --from-literal=token=<axai_… token>
+```
+
+A new mint stops the previous token at once; after replacing the Secret's value, run
+`kubectl -n axera rollout restart ds/axera-audit-forwarder` (the forwarder reads it only at start).
+
+The central host's `/api/ingest/audit`:
 
 - Central from the `axera` chart on OpenShift: set `routes.api.enabled: true` and `routes.api.host`
-  there (a Route for that one path), then use `https://<routes.api.host>/api/Internal/Audit`.
-- Operator-installed central: `https://api-axera-central.apps.<cluster domain>/api/Internal/Audit`.
+  there (a Route for that one path), then use `https://<routes.api.host>/api/ingest/audit`.
+- Operator-installed central (operator 3.0.0+): `spec.routes.api` publishes the same path; use
+  `https://<that Route's host>/api/ingest/audit`.
 - Central from the `axera` chart behind an Ingress or Istio: set `expose.auditIngest.enabled: true`
   there (one exact-path rule on the UI host, and the matching NetworkPolicy), then use
-  `https://<expose.frontend.host>/api/Internal/Audit`.
-- Any other central behind an Ingress: expose only the path `/api/Internal/Audit` to Service `api`,
+  `https://<expose.frontend.host>/api/ingest/audit`.
+- Any other central behind an Ingress: expose only the path `/api/ingest/audit` to Service `api`,
   port 8080, in the platform namespace, and let the ingress controller reach the `api` pods on 8080.
   A minimal Ingress:
 
@@ -429,7 +483,7 @@ lane would be silently empty.
       - host: <audit host>
         http:
           paths:
-            - path: /api/Internal/Audit
+            - path: /api/ingest/audit
               pathType: Exact
               backend:
                 service: { name: api, port: { number: 8080 } }
@@ -517,6 +571,51 @@ kubectl apply --server-side --force-conflicts -f axera-force/crds/
 Renders without cluster access (GitOps) must carry `global.distribution` and `podCIDR`, and
 `--include-crds` for the CRDs.
 
+### 2.2.0 to 2.3.0
+
+- Kafka over Kerberos: `kafka.saslMechanism: Gssapi` with `kafka.kerberos.*` (see
+  [3. Create the Kafka Secrets](#3-create-the-kafka-secrets)). The flow lanes then reach Kafka through
+  the shipper, whose memory limit defaults to `shipperKerberos.memoryLimit` (384Mi) unless
+  `resources.shipper` is set; raise it together with `relayQueueMaxKbytes`. Other mechanisms render
+  exactly as in 2.2.0 (shipper limit 192Mi), so the upgrade restarts no agent pod.
+- With Gssapi and the default `images.shipper`, the shipper runs `quay.io/axera/fluent-bit:4.2.8-axera-krb1`
+  (`shipperKerberos`): the same fluent-bit with only the GSSAPI plugin, which the stock image lacks. Mirror
+  it for air-gapped installs. A custom `images.shipper` is kept as given and must carry the plugin.
+- OpenShift: `consoleLink.url` (empty by default) adds "Axera Console" to the console's application menu,
+  opening the central console. The installing user needs permission to create ConsoleLinks.
+
+### 2.1.1 to 2.2.0
+
+- Audit forwarder (Axera 19.10.0 or newer on the central side): a target on another cluster must be
+  `https://<central host>/api/ingest/audit`, with this cluster's own audit-ingest token in a Secret
+  (`auditForwarder.ingestToken.secretName`); the platform's internal token is rendered only for a target
+  on this cluster (a bare Service name, `*.svc` or `*.svc.cluster.local`). A 2.1 configuration that posts
+  the internal token to another cluster's `/api/Internal/Audit` renders no forwarder: the upgrade removes
+  it and its Secret and prints why. To restore it, mint the token on the central Axera, create the
+  Secret and upgrade with the new `targetUri` (see [Audit forwarder](#audit-forwarder-optional)).
+  Forwarders that post in-cluster keep working as before.
+- Process sensor: where the sensor's cgroup id map is on (a CRI socket hint in effect: k3s, RKE2 and
+  Anthos by default, or `process.criSocket`) and `images.processSensor` is the chart's default, the
+  agent runs `quay.io/axera/process-sensor:v1.7.1-axera-pf1` (`sensorPolicyFilterFix`): the same
+  upstream v1.7.1 with only its BPF objects rebuilt, so podSelector policies (process enforcement, NDR
+  containment) fire on nodes whose runtime puts a container's processes in a child cgroup. Mirror it
+  for air-gapped installs. A custom `images.processSensor` is kept as given.
+- With the chart's own SCC (`createSCC`) or off OpenShift the process sensor adds `IPC_LOCK` (its
+  per-CPU perf rings on nodes with many CPUs), and the SCC allows it.
+- The agent pods restart once where the sensor image or its capabilities change (above). On OpenShift
+  with an SCC you created yourself and no CRI socket hint, nothing in them changes and they keep running.
+
+### 2.1.0 to 2.1.1
+
+- The flow pipeline's egress lane carries the packet-translation fields (`xlat_src_addr`,
+  `xlat_src_port`, `xlat_dst_addr`, `xlat_dst_port`). With `flow.enablePktTranslation: true` (the
+  default), the console can show the address and port each external connection left the cluster with
+  (an EgressIP or the node's own address) and, when the destination was translated, where it went.
+  Axera 19.9.0 or later reads them (the destination from 19.11.0). Connections from before the
+  upgrade stay "not recorded".
+- No value, image or RBAC changes. The flow pipeline's configuration changes, so the upgrade restarts
+  the agent pods once.
+
 ### 2.0.0 to 2.1.0
 
 - New optional `flow.collectorPort` (default 2055, as before).
@@ -587,8 +686,9 @@ those errors show only in the logs of the flow pipeline container (flows) and th
 | Install refuses: `axera-integration-sa` / `axera-sa-token` belong to no release | Adopt them with the printed commands (see [Install](#4-install)); never delete them. |
 | `btf-check` logs `ERROR: /sys/kernel/btf/vmlinux not found` | The node's kernel has no BTF (`CONFIG_DEBUG_INFO_BTF=y`, kernel 5.8+): the flow agent and the process sensor cannot start there. |
 | Render fails: `images.flowPipeline ... is the legacy Axera flow pipeline build` | That mirrored image cannot read this chart's configuration: mirror the chart's default `images.flowPipeline`. |
-| Audit forwarder answers HTTP 404 (the series whose name ends in `http_client_responses_total`, with `status="404"`, on its metrics port 9598) | `targetUri` is the console host: point it at the api Route / Ingress for `/api/Internal/Audit` (see [Audit forwarder](#audit-forwarder-optional)). |
-| Audit forwarder answers HTTP 401 / 403 | Wrong `auditForwarder.internalToken`. |
+| Audit forwarder answers HTTP 404 or 503 (the series whose name ends in `http_client_responses_total`, with `status="404"`, on its metrics port 9598) | `targetUri` does not reach the audit ingest path: point it at the api Route / Ingress for `/api/ingest/audit` (see [Audit forwarder](#audit-forwarder-optional)). |
+| Audit forwarder answers HTTP 401 | Off-cluster target: the token in `auditForwarder.ingestToken` is not this cluster's, or was rotated or revoked (mint a new one, update the Secret, restart the DaemonSet). In-cluster target: wrong `auditForwarder.internalToken`. |
+| `helm upgrade` printed "NO audit forwarder was rendered" | `auditForwarder.targetUri` is off this cluster but not `https://<host>/api/ingest/audit`, or `auditForwarder.ingestToken.secretName` is empty (see [Audit forwarder](#audit-forwarder-optional)). |
 
 ## Licensing
 

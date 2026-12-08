@@ -2,6 +2,7 @@
 {{- $platform := include "axeraforce.platform" . | fromJson -}}
 {{- $compression := include "axeraforce.flpCompression" . -}}
 {{- $sasl := include "axeraforce.sasl" . -}}
+{{- $gssapi := include "axeraforce.gssapi" . -}}
 {{- $hasMC := or .Values.multiCluster .Values.clusterPublicIP (.Values.submariner).clusterGlobalCidr -}}
 {{- /* UDP lanes (flow.udp, default on): east-west UDP except DNS 53/5353, and all UDP on
 the external and intercluster lanes. Off keeps those lanes TCP-only (less Kafka/Radar volume, but
@@ -428,6 +429,17 @@ data:
                 output: time
               - input: SrcPort
                 output: src_port
+              # Agents with ENABLE_PKT_TRANSLATION only: the address and port the connection left the
+              # node with (source NAT: EgressIP or the node's own address) and, when the destination was
+              # translated, the address it went to. Radar reads them as the connection's NAT facts.
+              - input: XlatSrcAddr
+                output: xlat_src_addr
+              - input: XlatSrcPort
+                output: xlat_src_port
+              - input: XlatDstAddr
+                output: xlat_dst_addr
+              - input: XlatDstPort
+                output: xlat_dst_port
               - input: DstPort
                 output: dst_port
               - input: Flags
@@ -659,6 +671,15 @@ data:
       {{- end }}
       - name: out
         encode:
+        {{- if $gssapi }}
+          # Kafka over Kerberos: the pipeline's Kafka writer has no GSSAPI, so this lane goes over OTLP to
+          # the shipper on this node, which writes it to the same topic with the keytab.
+          type: otlplogs
+          otlplogs:
+            address: 127.0.0.1
+            port: {{ include "axeraforce.relayPort" (dict "ctx" $ "lane" 0) }}
+            connectionType: http
+        {{- else }}
           type: kafka
           kafka:
             address: {{ include "axeraforce.flpKafkaAddress" . }}
@@ -679,8 +700,18 @@ data:
               clientIDPath: /etc/kafka-sasl/username
               clientSecretPath: /etc/kafka-sasl/password
             {{- end }}
+        {{- end }}
       - name: out3
         encode:
+        {{- if $gssapi }}
+          # Kafka over Kerberos: the pipeline's Kafka writer has no GSSAPI, so this lane goes over OTLP to
+          # the shipper on this node, which writes it to the same topic with the keytab.
+          type: otlplogs
+          otlplogs:
+            address: 127.0.0.1
+            port: {{ include "axeraforce.relayPort" (dict "ctx" $ "lane" 1) }}
+            connectionType: http
+        {{- else }}
           type: kafka
           kafka:
             address: {{ include "axeraforce.flpKafkaAddress" . }}
@@ -701,11 +732,21 @@ data:
               clientIDPath: /etc/kafka-sasl/username
               clientSecretPath: /etc/kafka-sasl/password
             {{- end }}
+        {{- end }}
       {{- if $ingress }}
       # The ingress lane's encoder: out3's broker, TLS and SASL, its own topic (created beforehand;
       # the pipeline never creates one).
       - name: out5
         encode:
+        {{- if $gssapi }}
+          # Kafka over Kerberos: the pipeline's Kafka writer has no GSSAPI, so this lane goes over OTLP to
+          # the shipper on this node, which writes it to the same topic with the keytab.
+          type: otlplogs
+          otlplogs:
+            address: 127.0.0.1
+            port: {{ include "axeraforce.relayPort" (dict "ctx" $ "lane" 2) }}
+            connectionType: http
+        {{- else }}
           type: kafka
           kafka:
             address: {{ include "axeraforce.flpKafkaAddress" . }}
@@ -726,6 +767,7 @@ data:
               clientIDPath: /etc/kafka-sasl/username
               clientSecretPath: /etc/kafka-sasl/password
             {{- end }}
+        {{- end }}
       {{- end }}
       {{- if (.Values.flow).dnsVisibility }}
       # --- DNS visibility branch (opt-in) --------------------------------------
@@ -798,6 +840,15 @@ data:
                 keepEntryQuery: 'dns_id>0'
       - name: dns_out
         encode:
+        {{- if $gssapi }}
+          # Kafka over Kerberos: the pipeline's Kafka writer has no GSSAPI, so this lane goes over OTLP to
+          # the shipper on this node, which writes it to the same topic with the keytab.
+          type: otlplogs
+          otlplogs:
+            address: 127.0.0.1
+            port: {{ include "axeraforce.relayPort" (dict "ctx" $ "lane" 3) }}
+            connectionType: http
+        {{- else }}
           type: kafka
           kafka:
             address: {{ include "axeraforce.flpKafkaAddress" . }}
@@ -818,6 +869,7 @@ data:
               clientIDPath: /etc/kafka-sasl/username
               clientSecretPath: /etc/kafka-sasl/password
             {{- end }}
+        {{- end }}
       {{- end }}
       {{- if .Values.submariner }}
       # --- intercluster (Submariner globalnet) branch --------------------------
@@ -929,6 +981,15 @@ data:
                 keepEntryQuery: 'src_subnet="Reserved" and dst_ownerType!="Service" and (dst_port<32768 and dst_port>0) and ((proto=6 and tcp_flags>0){{ if $udp }} or proto=17{{ end }})'
       - name: intercluster_out
         encode:
+        {{- if $gssapi }}
+          # Kafka over Kerberos: the pipeline's Kafka writer has no GSSAPI, so this lane goes over OTLP to
+          # the shipper on this node, which writes it to the same topic with the keytab.
+          type: otlplogs
+          otlplogs:
+            address: 127.0.0.1
+            port: {{ include "axeraforce.relayPort" (dict "ctx" $ "lane" 4) }}
+            connectionType: http
+        {{- else }}
           type: kafka
           kafka:
             address: {{ include "axeraforce.flpKafkaAddress" . }}
@@ -949,4 +1010,5 @@ data:
               clientIDPath: /etc/kafka-sasl/username
               clientSecretPath: /etc/kafka-sasl/password
             {{- end }}
+        {{- end }}
       {{- end }}

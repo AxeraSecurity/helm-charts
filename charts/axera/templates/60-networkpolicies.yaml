@@ -102,8 +102,8 @@ spec:
 ---
 # In-cluster callers of the API from other namespaces, by namespace name: the agent chart's audit
 # forwarder (namespace "axera", not on the host network) posts to
-# http://api.<this namespace>.svc:8080/api/Internal/Audit with the Internal__Token. Every API route
-# still needs its own credential; this only opens the port.
+# http://api.<this namespace>.svc:8080/api/Internal/Audit with the Internal__Token (in-cluster only:
+# that path is never published). Every API route still needs its own credential; this only opens the port.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
