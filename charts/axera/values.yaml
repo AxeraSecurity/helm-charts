@@ -169,12 +169,12 @@ logging:
 # Chart.yaml (artifacthub.io/images) and set global.imageRegistry or images.<name>.registry.
 # -----------------------------------------------------------------------------
 images:
-  api:                  { repo: microsegmentation-api,                  tag: v19.14.0, digest: "sha256:5c8cfa98ae9187e192f3e0789f5c990e8d902ea715a086978614d29e9755eb8c" }
-  allowdropmonitor:     { repo: microsegmentation-allowdropmonitor,     tag: v19.14.0, digest: "sha256:a4712b19f3474695ea411db82ceb9b059f1b5c3a39dd6ca469814a83ad7ff8a5" }
-  radar:                { repo: microsegmentation-radar,                tag: v19.14.0, digest: "sha256:111b7145f6d9a957302f23dcf563ee97bdbe6dd8c14a3e758f014b4b3d4f613a" }
-  networkpolicywatcher: { repo: microsegmentation-networkpolicywatcher, tag: v19.14.0, digest: "sha256:6deb67a4eb6ddd9a6991f762312d2596cdb3a806ca3b0d33ab459a4e22fcc985" }
-  mcp:                  { repo: microsegmentation-mcp,                  tag: v19.14.0, digest: "sha256:ac048456259560091c6c043120bc8cb7e2a60622344bb5a2eda1d0f35ebc7f5c" }
-  frontend:             { repo: microsegmentation-frontend,             tag: v19.14.0, digest: "sha256:d4f640fc4a452f02ab55d157ef67afa63d7cc9f1f89e6141872428ba2d9bf775" }
+  api:                  { repo: microsegmentation-api,                  tag: v19.15.0, digest: "sha256:3cce22d41467e669a3133f8c8f43935c5849083fce4c3fd4cdb95a08b4f0a297" }
+  allowdropmonitor:     { repo: microsegmentation-allowdropmonitor,     tag: v19.15.0, digest: "sha256:fe395146364d6b0752e47a793af4a809ff715b78ff3c55f9d131d199e3c5ddf4" }
+  radar:                { repo: microsegmentation-radar,                tag: v19.15.0, digest: "sha256:6ce7919625a0345452ea2389d3a8f4a9896649e4dfbd1712f897cd858a36d0bb" }
+  networkpolicywatcher: { repo: microsegmentation-networkpolicywatcher, tag: v19.15.0, digest: "sha256:662335136c55c70f8f3a279ff3529b50a8438e72d6be455feed21495bf13d9e1" }
+  mcp:                  { repo: microsegmentation-mcp,                  tag: v19.15.0, digest: "sha256:42acfdeb5f5e558d388f61bd52912a6b3933dad499f30353be85e4777524c7c3" }
+  frontend:             { repo: microsegmentation-frontend,             tag: v19.15.0, digest: "sha256:f85d284122ddbb932e59b09f7d88f8940711229937d2299fd091615b498a7f3a" }
   # The in-cluster PostgreSQL. flavor: auto (rhel on OpenShift, alpine elsewhere) | rhel | alpine.
   #   rhel   — Red Hat-certified PostgreSQL 16 (registry.redhat.io; covered by the OpenShift pull
   #            secret). Data in /var/lib/pgsql/data, uid 26.
@@ -245,6 +245,20 @@ scheduling: {}
 # -----------------------------------------------------------------------------
 podSecurity:
   hardenAppContainers: auto
+  # A read-only root filesystem for every container, on every distribution, with an emptyDir for
+  # each path a container writes outside its volumes (/tmp everywhere; the .NET services' key ring
+  # cache, Kafka's logs, the PostgreSQL socket, the AI model server's key). Two containers keep a
+  # writable root because they write inside a directory their image fills: the frontend
+  # (/app/public/env.js) and the rhel PostgreSQL server (its home, /var/lib/pgsql).
+  #   true (default) | false (as chart 3.4.0 and earlier)
+  readOnlyRootFilesystem: true
+  # The container runtime's default seccomp profile for every pod.
+  #   auto (default) → off OpenShift every pod asks for RuntimeDefault; on OpenShift no pod asks and
+  #                    axera-scc-<namespace> lists runtime/default (with global.createSCC false your
+  #                    cluster administrator's SCC decides, as before)
+  #   none           → no pod-level profile and no seccompProfiles in the SCC (as chart 3.4.0 and earlier)
+  # Container-level settings stay as they are either way (hardenAppContainers, mcp, the test pod).
+  seccompProfile: auto
 
 # =============================================================================
 # POSTGRESQL — internal vs external
@@ -608,6 +622,14 @@ licensing:
 frontend:
   # URL base path of the UI ("" = served at /).
   basepath: ""
+  # The console's Content-Security-Policy script-src mode. "" (the default) renders enforce.
+  #   enforce → the browser runs only the console's own scripts (each page carries a nonce); any other script is
+  #             blocked. The default.
+  #   report  → nothing is blocked; the browser reports each script that enforce would block.
+  #   off     → no script-src is sent. Only for a proxy or WAF in front of the console that injects its own scripts,
+  #             until it can be allowed another way.
+  # The console reads it at start: a change rolls the frontend pod.
+  cspScriptSrc: ""
 
 # =============================================================================
 # Exposure of the UI (and /api/mcp)

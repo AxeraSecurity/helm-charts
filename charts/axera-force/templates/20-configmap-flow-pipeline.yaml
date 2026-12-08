@@ -317,6 +317,15 @@ data:
                 output: dst_ownerType
               - input: DstK8S_OwnerName
                 output: dst_owner
+              {{- if include "axeraforce.connectionNames" . }}
+              # Connection names (flow.connectionNames), on the records that carry them: the TLS server name, a proxy's CONNECT host and the AI path class (JA3/JA4 ride on the external lane).
+              - input: TlsServerName
+                output: tls_server_name
+              - input: ConnectHost
+                output: connect_host
+              - input: HttpAiPath
+                output: http_ai_path
+              {{- end }}
 
       - name: pre_filter
         transform:
@@ -472,6 +481,19 @@ data:
                 output: dst_ownerType
               - input: DstK8S_OwnerName
                 output: dst_owner
+              {{- if include "axeraforce.connectionNames" . }}
+              # Connection names (flow.connectionNames), on the records that carry them: the three above, and the TLS client fingerprints Axera's NDR reads.
+              - input: TlsServerName
+                output: tls_server_name
+              - input: ConnectHost
+                output: connect_host
+              - input: HttpAiPath
+                output: http_ai_path
+              - input: Ja3
+                output: ja3
+              - input: Ja4
+                output: ja4
+              {{- end }}
 
       - name: filter_cluster_out_egress
         transform:

@@ -57,6 +57,12 @@ requiredDropCapabilities:
   - SETGID
 runAsUser:
   type: RunAsAny
+{{- if include "axera.seccompAuto" . }}
+# The runtime's default seccomp profile for every pod this SCC admits that asks for none (no Axera
+# pod asks: an SCC of a cluster admin's own refuses a profile it does not list).
+seccompProfiles:
+  - runtime/default
+{{- end }}
 seLinuxContext:
   type: MustRunAs
 supplementalGroups:

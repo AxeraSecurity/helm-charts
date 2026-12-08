@@ -28,6 +28,7 @@ spec:
     spec:
       serviceAccountName: axera-sa
       {{- with (include "axera.scheduling" (dict "component" "kafka" "ctx" .) | trim) }}{{ . | nindent 6 }}{{- end }}
+      {{- with include "axera.podSecurityContext" . }}{{ . | nindent 6 }}{{- end }}
       containers:
         - name: kafka-ui
           image: {{ include "axera.image" (dict "img" .Values.images.kafkaUi "ctx" .) }}
@@ -42,6 +43,15 @@ spec:
             # Groovy smart-filters are server-side script execution inside a component that
             # does not authenticate its callers. Off: the UI keeps its plain field filters.
             - { name: FILTERING_GROOVY_ENABLED, value: "false" }
+          {{- with include "axera.readOnlyRootLine" . }}
+          securityContext: {{- . | nindent 12 }}
+          {{- end }}
+          {{- with include "axera.writableMounts" (dict "ctx" . "paths" (list "tmp=/tmp")) }}
+          volumeMounts: {{- . | nindent 12 }}
+          {{- end }}
+      {{- with include "axera.writableVolumes" (dict "ctx" . "names" (list "tmp")) }}
+      volumes: {{- . | nindent 8 }}
+      {{- end }}
 ---
 apiVersion: v1
 kind: Service

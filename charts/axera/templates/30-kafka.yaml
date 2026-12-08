@@ -64,6 +64,7 @@ spec:
       {{- with (include "axera.scheduling" (dict "component" "kafka" "ctx" .) | trim) }}{{ . | nindent 6 }}{{- end }}
       securityContext:
         fsGroup: 0
+        {{- with include "axera.podSeccompLine" . }}{{ . | nindent 8 }}{{- end }}
       initContainers:
         - name: copy-config
           image: {{ include "axera.image" (dict "img" .Values.images.kafka "ctx" .) }}
@@ -76,8 +77,12 @@ spec:
             - |
               set -e
               cp -RL /opt/kafka/config/. /mnt/config/
+          {{- with include "axera.readOnlyRootLine" . }}
+          securityContext: {{- . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - { name: config, mountPath: /mnt/config }
+            {{- with include "axera.writableMounts" (dict "ctx" . "paths" (list "tmp=/tmp")) }}{{ . | nindent 12 }}{{- end }}
       containers:
         - name: kafka
           image: {{ include "axera.image" (dict "img" .Values.images.kafka "ctx" .) }}
@@ -103,9 +108,14 @@ spec:
               valueFrom: { configMapKeyRef: { name: kafka-cluster-id, key: clusterId } }
             # On the PVC mounted at /var/lib/kafka/data, one level down (see the header).
             - { name: KAFKA_LOG_DIRS, value: "/var/lib/kafka/data/kraft-combined-logs" }
+          {{- with include "axera.readOnlyRootLine" . }}
+          securityContext: {{- . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - { name: config, mountPath: /opt/kafka/config }
             - { name: data, mountPath: /var/lib/kafka/data }
+            {{- /* The JVM's temp files and unpacked compression libraries; the start script's logs. */}}
+            {{- with include "axera.writableMounts" (dict "ctx" . "paths" (list "tmp=/tmp" "logs=/opt/kafka/logs")) }}{{ . | nindent 12 }}{{- end }}
           readinessProbe:
             tcpSocket: { port: 9092 }
             initialDelaySeconds: 20
@@ -118,6 +128,7 @@ spec:
       volumes:
         - name: config
           emptyDir: {}
+        {{- with include "axera.writableVolumes" (dict "ctx" . "names" (list "tmp" "logs")) }}{{ . | nindent 8 }}{{- end }}
   volumeClaimTemplates:
     - metadata:
         name: data

@@ -35,6 +35,7 @@ template:
   spec:
     serviceAccountName: axera-sa
     {{- with (include "axera.scheduling" (dict "component" "jobs" "ctx" $ctx) | trim) }}{{ . | nindent 4 }}{{- end }}
+    {{- with include "axera.podSecurityContext" $ctx }}{{ . | nindent 4 }}{{- end }}
     restartPolicy: OnFailure
     initContainers:
       - name: wait-for-db
@@ -45,11 +46,10 @@ template:
         {{- with ($ctx.Values.resources).initContainers }}
         resources: {{- toYaml . | nindent 10 }}
         {{- end }}
-        {{- if $files }}
-        {{- with (include "axera.secretFilesMounts" (dict "ctx" $ctx "vault" false) | trim) }}
+        {{- with (list (ternary (include "axera.secretFilesMounts" (dict "ctx" $ctx "vault" false) | trim) "" (not (empty $files))) (include "axera.writableMounts" (dict "ctx" $ctx "paths" (list "tmp=/tmp")) | trim) | compact | join "\n") }}
         volumeMounts: {{- . | nindent 10 }}
         {{- end }}
-        {{- else }}
+        {{- if not $files }}
         env:
           - name: PGPASSWORD
             valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: POSTGRES_PASSWORD } }
@@ -111,6 +111,7 @@ template:
           - { name: pg-ca, mountPath: /etc/axera/pg-ca, readOnly: true }
           {{- end }}
           {{- with (include "axera.secretFilesMounts" (dict "ctx" $ctx "vault" false) | trim) }}{{ . | nindent 10 }}{{- end }}
+          {{- with include "axera.writableMounts" (dict "ctx" $ctx "paths" (list "tmp=/tmp")) }}{{ . | nindent 10 }}{{- end }}
     volumes:
       - name: sql
         configMap:
@@ -121,6 +122,7 @@ template:
         secret: { secretName: {{ $ctx.Values.postgres.caSecret }}, items: [{ key: ca.crt, path: ca.crt }] }
       {{- end }}
       {{- with (include "axera.secretFilesVolumes" (dict "ctx" $ctx "vault" false) | trim) }}{{ . | nindent 6 }}{{- end }}
+      {{- with include "axera.writableVolumes" (dict "ctx" $ctx "names" (list "tmp")) }}{{ . | nindent 6 }}{{- end }}
 {{- end }}
 {{- if .Values.postgres.runMigrations }}
 {{/*

@@ -324,6 +324,10 @@
         "dnsVisibility": {
           "type": "boolean"
         },
+        "connectionNames": {
+          "type": "boolean",
+          "description": "Name each new TCP connection from its first payload (TLS server name, CONNECT host, AI path class, JA3/JA4). Needs the fixed flow agent and pipeline: the stock images swap; other images are refused."
+        },
         "dnsTopic": {
           "type": "string",
           "pattern": "^$|^[a-zA-Z0-9._-]{1,249}$",
@@ -495,6 +499,32 @@
     "sensorPolicyFilterFix": {
       "type": "object",
       "description": "The process sensor's policy filter fix: with the sensor's cgroup id map on, an images.processSensor equal to replaces runs image instead (the same upstream release with only its BPF objects rebuilt). Any other images.processSensor is kept.",
+      "properties": {
+        "replaces": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "flowAgentFix": {
+      "type": "object",
+      "description": "Whole DNS names: with flow.enableDnsTracking on, an images.flowAgent equal to replaces runs image instead (the same upstream release with one patch). Any other images.flowAgent is kept.",
+      "properties": {
+        "replaces": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "flowPipelineFix": {
+      "type": "object",
+      "description": "The flow pipeline follows the agent: beside the fixed agent, an images.flowPipeline equal to replaces runs image instead (the same release, decoding the agent's whole DNS names). Any other images.flowPipeline is kept.",
       "properties": {
         "replaces": {
           "type": "string"

@@ -55,10 +55,20 @@ spec:
         runAsGroup: 26
         fsGroup: 26
         fsGroupChangePolicy: OnRootMismatch
+        {{- with include "axera.podSeccompLine" $ctx }}{{ . | nindent 8 }}{{- end }}
+      {{- else if ne $flavor "rhel" }}
+      {{- with include "axera.podSecurityContext" $ctx }}{{ . | nindent 6 }}{{- end }}
       {{- end }}
       containers:
         - name: postgres
           image: {{ include "axera.postgresImage" $ctx }}
+          {{- /* The rhel image keeps a writable root: it writes passwd and its config into its home,
+                 /var/lib/pgsql, which the image fills. The alpine one writes only its socket. */}}
+          {{- if ne $flavor "rhel" }}
+          {{- with include "axera.readOnlyRootLine" $ctx }}
+          securityContext: {{- . | nindent 12 }}
+          {{- end }}
+          {{- end }}
           {{- if eq $flavor "alpine" }}
           args:
             - -c
@@ -140,6 +150,7 @@ spec:
             - { name: data, mountPath: /var/lib/postgresql/data }
             {{- with (include "axera.secretFilesMounts" (dict "ctx" $ctx "vault" false) | trim) }}{{ . | nindent 12 }}{{- end }}
             {{- end }}
+            {{- with include "axera.writableMounts" (dict "ctx" $ctx "paths" (ternary (list "tmp=/tmp") (list "tmp=/tmp" "run=/run/postgresql") (eq $flavor "rhel"))) }}{{ . | nindent 12 }}{{- end }}
           readinessProbe:
             exec: { command: ["pg_isready", "-U", "postgres"] }
             initialDelaySeconds: 10
@@ -150,9 +161,11 @@ spec:
             {{- include "axera.livenessBudget" $ctx | nindent 12 }}
           resources: {{- toYaml $ctx.Values.resources.postgres | nindent 12 }}
       {{- $fileVolumes := include "axera.secretFilesVolumes" (dict "ctx" $ctx "vault" false) | trim }}
-      {{- if or (eq $flavor "rhel") $fileVolumes }}
+      {{- $writable := include "axera.writableVolumes" (dict "ctx" $ctx "names" (ternary (list "tmp") (list "tmp" "run") (eq $flavor "rhel"))) }}
+      {{- if or (eq $flavor "rhel") $fileVolumes $writable }}
       volumes:
         {{- with $fileVolumes }}{{ . | nindent 8 }}{{- end }}
+        {{- with $writable }}{{ . | nindent 8 }}{{- end }}
         {{- if eq $flavor "rhel" }}
         - name: tuning
           configMap: { name: postgres-tuning }

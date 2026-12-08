@@ -272,8 +272,8 @@ true
        auto (default) → on everywhere except OpenShift (the SCC assigns these there);
        true / false   → force.
      The images run as the numeric USER 1001 with a group-0 writable /app, so runAsNonRoot holds
-     without a runAsUser. Never add readOnlyRootFilesystem: the frontend writes /app/public/env.js
-     at start.
+     without a runAsUser. readOnlyRootFilesystem comes from podSecurity.readOnlyRootFilesystem
+     (below); the frontend keeps a writable root: it writes /app/public/env.js at start.
 ========================================================================= */}}
 {{- define "axera.hardenAppContainers" -}}
 {{- $h := lower (toString (dig "hardenAppContainers" "auto" (.Values.podSecurity | default dict))) -}}
@@ -287,12 +287,106 @@ true
 {{- end }}
 
 {{- define "axera.appContainerSecurityContext" -}}
-{{- if include "axera.hardenAppContainers" . -}}
+{{- include "axera.appContainerSecurityContextOf" (dict "ctx" . "readOnlyRoot" (include "axera.readOnlyRoot" .)) -}}
+{{- end }}
+
+{{/* The frontend's: the same, never with a read-only root (it writes /app/public/env.js at start). */}}
+{{- define "axera.appContainerSecurityContextWritableRoot" -}}
+{{- include "axera.appContainerSecurityContextOf" (dict "ctx" . "readOnlyRoot" "") -}}
+{{- end }}
+
+{{- define "axera.appContainerSecurityContextOf" -}}
+{{- $harden := include "axera.hardenAppContainers" .ctx -}}
+{{- if or $harden .readOnlyRoot -}}
 securityContext:
+{{- if $harden }}
   allowPrivilegeEscalation: false
   runAsNonRoot: true
   capabilities: { drop: [ALL] }
   seccompProfile: { type: RuntimeDefault }
+{{- end }}
+{{- if .readOnlyRoot }}
+  readOnlyRootFilesystem: true
+{{- end }}
+{{- end -}}
+{{- end }}
+
+{{/* =========================================================================
+     Read-only root filesystem and seccomp profile (podSecurity):
+       readOnlyRootFilesystem: true (default) → readOnlyRootFilesystem: true on every container,
+         with an emptyDir for each path it writes outside its volumes (/tmp everywhere). Kept
+         writable: the frontend (it writes /app/public/env.js inside /app) and the rhel PostgreSQL
+         server (it writes passwd and its config into its home, /var/lib/pgsql). false → off.
+       seccompProfile: auto (default) → off OpenShift every pod asks for RuntimeDefault; on
+         OpenShift no pod asks and axera-scc-<namespace> lists runtime/default (an SCC gives the
+         first profile it lists to a pod that asks for none). none → neither.
+========================================================================= */}}
+{{- define "axera.readOnlyRoot" -}}
+{{- $v := dig "readOnlyRootFilesystem" true (.Values.podSecurity | default dict) -}}
+{{- if not (kindIs "bool" $v) -}}
+{{- fail (printf "podSecurity.readOnlyRootFilesystem must be true or false, not %v" $v) -}}
+{{- end -}}
+{{- if $v -}}true{{- end -}}
+{{- end }}
+
+{{- define "axera.seccompAuto" -}}
+{{- $v := toString (dig "seccompProfile" "auto" (.Values.podSecurity | default dict)) -}}
+{{- if not (has $v (list "auto" "none")) -}}
+{{- fail (printf "podSecurity.seccompProfile must be auto or none, not %q" $v) -}}
+{{- end -}}
+{{- if eq $v "auto" -}}true{{- end -}}
+{{- end }}
+
+{{/* "true" when the pods ask for RuntimeDefault themselves: seccompProfile auto, off OpenShift. */}}
+{{- define "axera.podSeccomp" -}}
+{{- if and (include "axera.seccompAuto" .) (not (include "axera.isOpenShift" .)) -}}true{{- end -}}
+{{- end }}
+
+{{/* A pod securityContext for a pod that has none of its own. Usage:
+       {{- with include "axera.podSecurityContext" . }}{{ . | nindent 6 }}{{- end }} */}}
+{{- define "axera.podSecurityContext" -}}
+{{- if include "axera.podSeccomp" . -}}
+securityContext:
+  seccompProfile: { type: RuntimeDefault }
+{{- end -}}
+{{- end }}
+
+{{/* The line a pod's own securityContext gets. Usage (inside the block, at its indent):
+       {{- with include "axera.podSeccompLine" . }}{{ . | nindent 8 }}{{- end }} */}}
+{{- define "axera.podSeccompLine" -}}
+{{- if include "axera.podSeccomp" . -}}
+seccompProfile: { type: RuntimeDefault }
+{{- end -}}
+{{- end }}
+
+{{/* The line a container's own securityContext gets (same usage as axera.podSeccompLine). */}}
+{{- define "axera.readOnlyRootLine" -}}
+{{- if include "axera.readOnlyRoot" . -}}
+readOnlyRootFilesystem: true
+{{- end -}}
+{{- end }}
+
+{{/* The emptyDir mounts of a read-only root: (dict "ctx" . "paths" (list "tmp=/tmp" ...)), each
+     "<volume name>=<path>". Nothing when podSecurity.readOnlyRootFilesystem is false. */}}
+{{- define "axera.writableMounts" -}}
+{{- if include "axera.readOnlyRoot" .ctx -}}
+{{- $out := list -}}
+{{- range .paths -}}
+{{- $p := splitList "=" . -}}
+{{- $out = append $out (printf "- { name: %s, mountPath: %s }" (index $p 0) (index $p 1)) -}}
+{{- end -}}
+{{- join "\n" $out -}}
+{{- end -}}
+{{- end }}
+
+{{/* The pod's emptyDir volumes for those mounts: (dict "ctx" . "names" (list "tmp" ...)). */}}
+{{- define "axera.writableVolumes" -}}
+{{- if include "axera.readOnlyRoot" .ctx -}}
+{{- $out := list -}}
+{{- range .names -}}
+{{- $out = append $out (printf "- name: %s\n  emptyDir: {}" .) -}}
+{{- end -}}
+{{- join "\n" $out -}}
 {{- end -}}
 {{- end }}
 
@@ -395,6 +489,12 @@ securityContext:
   allowPrivilegeEscalation: false
   capabilities: { drop: [ALL] }
   seccompProfile: { type: RuntimeDefault }
+  {{- with include "axera.readOnlyRootLine" . }}
+  {{- . | nindent 2 }}
+  {{- end }}
+{{- else if include "axera.readOnlyRoot" . -}}
+securityContext:
+  readOnlyRootFilesystem: true
 {{- end -}}
 {{- end }}
 
@@ -709,11 +809,15 @@ http://ollama:11434
   {{- with (.Values.resources).initContainers }}
   resources: {{- toYaml . | nindent 4 }}
   {{- end }}
+  {{- $mounts := list }}
   {{- if include "axera.secretsFromFiles" . }}
-  {{- with (include "axera.secretFilesMounts" (dict "ctx" . "vault" false) | trim) }}
+  {{- $mounts = append $mounts (include "axera.secretFilesMounts" (dict "ctx" . "vault" false) | trim) }}
+  {{- end }}
+  {{- $mounts = append $mounts (include "axera.writableMounts" (dict "ctx" . "paths" (list "tmp=/tmp")) | trim) }}
+  {{- with ($mounts | compact | join "\n") }}
   volumeMounts: {{- . | nindent 4 }}
   {{- end }}
-  {{- else }}
+  {{- if not (include "axera.secretsFromFiles" .) }}
   # User and database come from the db Secret, like the server and the migrate Job, so a Secret
   # of your own (secrets.existingSecrets.db) with another POSTGRES_USER / APP_DB_NAME is waited on
   # correctly.
@@ -759,11 +863,15 @@ http://ollama:11434
   {{- with (.Values.resources).initContainers }}
   resources: {{- toYaml . | nindent 4 }}
   {{- end }}
+  {{- $mounts := list }}
   {{- if include "axera.secretsFromFiles" . }}
-  {{- with (include "axera.secretFilesMounts" (dict "ctx" . "vault" false) | trim) }}
+  {{- $mounts = append $mounts (include "axera.secretFilesMounts" (dict "ctx" . "vault" false) | trim) }}
+  {{- end }}
+  {{- $mounts = append $mounts (include "axera.writableMounts" (dict "ctx" . "paths" (list "tmp=/tmp")) | trim) }}
+  {{- with ($mounts | compact | join "\n") }}
   volumeMounts: {{- . | nindent 4 }}
   {{- end }}
-  {{- else }}
+  {{- if not (include "axera.secretsFromFiles" .) }}
   env:
     - name: PGPASSWORD
       valueFrom: { secretKeyRef: { name: {{ $dbSecret }}, key: POSTGRES_PASSWORD } }

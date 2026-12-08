@@ -172,7 +172,7 @@ is version {{ $ver }}, older than v1.9.0
 {{- $key := index . 1 -}}
 {{- $set := dig $key dict ($ctx.Values.resources | default dict) -}}
 {{- $res := $set | default (dig $key dict ($ctx.Values.resourceDefaults | default dict)) -}}
-{{- /* PR 9 8a: with Gssapi the flow lanes relay through the shipper, so its default limit is shipperKerberos.memoryLimit
+{{- /* With Gssapi the flow lanes relay through the shipper, so its default limit is shipperKerberos.memoryLimit
      (measured worst case ~300 MiB). A set resources.shipper block always wins. */ -}}
 {{- if and (eq $key "shipper") (not $set) (include "axeraforce.gssapi" $ctx) -}}
 {{- $res = merge (dict "limits" (merge (dict "memory" (($ctx.Values.shipperKerberos | default dict).memoryLimit | default "384Mi")) (deepCopy ($res.limits | default dict)))) (deepCopy $res) -}}
@@ -381,6 +381,78 @@ is version {{ $ver }}, older than v1.11.4
 {{- toString $fix.image -}}
 {{- else -}}
 {{- $img -}}
+{{- end -}}
+{{- end }}
+
+{{/* "true" when the image reference (img) is the build a fix block names (fix.image, as tag@digest), from any
+     registry: its last path segment and tag (flow-agent:v1.11.3-axera2), with or without a digest, or a reference
+     that ends in its digest (a real sha256 only). "" otherwise. */}}
+{{- define "axeraforce.isFixImage" -}}
+{{- $img := toString .img -}}
+{{- $fixImg := toString .fix.image -}}
+{{- $seg := regexFind "[^/]+$" (first (splitList "@" $fixImg)) -}}
+{{- $named := first (splitList "@" $img) -}}
+{{- $digest := "" -}}
+{{- if contains "@" $fixImg }}{{ $digest = last (splitList "@" $fixImg) }}{{ end -}}
+{{- if and $seg (or (eq $named $seg) (hasSuffix (printf "/%s" $seg) $named)) -}}true
+{{- else if and (regexMatch "^sha256:[0-9a-f]{64}$" $digest) (hasSuffix (printf "@%s" $digest) $img) -}}true
+{{- end -}}
+{{- end }}
+
+{{/* The flow agent image: images.flowAgent, except when DNS tracking is on (flow.enableDnsTracking, the default)
+     or connection names are (flow.connectionNames), and images.flowAgent is still the stock image this chart ships
+     (flowAgentFix.replaces): the agent then runs flowAgentFix.image, the same upstream release with two patches, so
+     DNS names reach Axera whole instead of cut at 31 bytes and an answer keeps its name across CPUs (the second patch,
+     connection names, does nothing unless that switch is on). Any other images.flowAgent is kept as given. */}}
+{{- define "axeraforce.flowAgentImage" -}}
+{{- $img := toString .Values.images.flowAgent -}}
+{{- $fix := .Values.flowAgentFix | default dict -}}
+{{- $dns := eq (toString ((.Values.flow).enableDnsTracking)) "true" -}}
+{{- if and $fix.image (eq $img (toString $fix.replaces)) (or $dns (include "axeraforce.connectionNames" .)) -}}
+{{- toString $fix.image -}}
+{{- else -}}
+{{- $img -}}
+{{- end -}}
+{{- end }}
+
+{{/* The flow pipeline image: images.flowPipeline, except when the agent this chart renders is the fixed one
+     (axeraforce.flowAgentImage swapped it, or images.flowAgent is the fixed image from a mirror, by tag or digest)
+     and images.flowPipeline is still the stock image this chart ships (flowPipelineFix.replaces): the pipeline then
+     runs flowPipelineFix.image, the same v1.11.5 whose decoding keeps the agent's whole names. A pinned or custom
+     agent sends cut names, so its pipeline is kept; so is any other images.flowPipeline. flpIngressProblem and
+     flpCompressionProblem keep judging images.flowPipeline: the rebuild is the same v1.11.5. */}}
+{{- define "axeraforce.flowPipelineImage" -}}
+{{- $img := toString .Values.images.flowPipeline -}}
+{{- $fix := .Values.flowPipelineFix | default dict -}}
+{{- $fixedAgent := include "axeraforce.isFixImage" (dict "img" (include "axeraforce.flowAgentImage" .) "fix" (.Values.flowAgentFix | default dict)) -}}
+{{- if and $fix.image (eq $img (toString $fix.replaces)) $fixedAgent -}}
+{{- toString $fix.image -}}
+{{- else -}}
+{{- $img -}}
+{{- end -}}
+{{- end }}
+
+{{/* "true" when connection names are on (flow.connectionNames), "" otherwise. */}}
+{{- define "axeraforce.connectionNames" -}}
+{{- if eq (toString ((.Values.flow).connectionNames)) "true" -}}true{{- end -}}
+{{- end }}
+
+{{/* With connection names on, the flow agent and pipeline this chart renders must be the fixed builds, from any
+     registry: no other agent sends the names and no other pipeline decodes them, so the switch would silently do
+     nothing. The stock images swap (flowAgentImage, flowPipelineImage); anything else fails the render and names
+     the image to mirror. */}}
+{{- define "axeraforce.connectionNamesCheck" -}}
+{{- if include "axeraforce.connectionNames" . -}}
+{{- $afix := .Values.flowAgentFix | default dict -}}
+{{- $agent := include "axeraforce.flowAgentImage" . -}}
+{{- if not (include "axeraforce.isFixImage" (dict "img" $agent "fix" $afix)) -}}
+{{- fail (printf "flow.connectionNames needs the flow agent that sends them, and images.flowAgent %q is another agent (only %s does). Remove images.flowAgent so the default applies, or mirror %s and name it from the mirror (the same last path segment and tag, or its digest); or turn flow.connectionNames off." $agent (toString $afix.image) (toString $afix.image)) -}}
+{{- end -}}
+{{- $ffix := .Values.flowPipelineFix | default dict -}}
+{{- $flp := include "axeraforce.flowPipelineImage" . -}}
+{{- if not (include "axeraforce.isFixImage" (dict "img" $flp "fix" $ffix)) -}}
+{{- fail (printf "flow.connectionNames needs the flow pipeline that decodes them, and images.flowPipeline %q is another one (only %s does). Remove images.flowPipeline so the default applies, or mirror %s and name it from the mirror (the same last path segment and tag, or its digest); or turn flow.connectionNames off." $flp (toString $ffix.image) (toString $ffix.image)) -}}
+{{- end -}}
 {{- end -}}
 {{- end }}
 
