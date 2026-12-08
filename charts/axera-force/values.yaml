@@ -301,7 +301,7 @@ sensorPolicyFilterFix:
 # images.flowAgent at the mirrored fix directly: it is recognised by its last path segment and tag, or its digest).
 flowAgentFix:
   replaces: "quay.io/netobserv/netobserv-ebpf-agent:v1.11.3-community@sha256:663e616091c9cb8b0c2061fc44117876f8d50c111df16da9c255d882cc439a74"
-  image: "quay.io/axera/flow-agent:v1.11.3-axera2@sha256:1e2196ee0cdede5991cbfec071bda8f73e3abe1f8edc837e9c2389c2fdbb3231"
+  image: "quay.io/axera/flow-agent:v1.11.3-axera2@sha256:490fea448554b2f28c9e890eeb6b426c117c92119009f7eae24afa22bf62817a"
 
 # The flow pipeline follows the agent: the stock pipeline cuts the agent's whole names again when it decodes them.
 # Where the agent this chart renders is the fixed one (flowAgentFix swapped it, or images.flowAgent names it from

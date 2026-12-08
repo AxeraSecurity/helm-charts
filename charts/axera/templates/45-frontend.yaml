@@ -15,6 +15,9 @@ spec:
   template:
     metadata:
       labels: { app: frontend }
+      annotations:
+        # The console reads frontend-env only at start (CSP_SCRIPT_SRC among it), so a change rolls the pod.
+        checksum/config: {{ include "axera.configMapChecksum" (dict "ctx" $ "names" (list "frontend-env")) }}
     spec:
       serviceAccountName: axera-sa
       {{- with (include "axera.scheduling" (dict "component" "frontend" "ctx" .) | trim) }}{{ . | nindent 6 }}{{- end }}
