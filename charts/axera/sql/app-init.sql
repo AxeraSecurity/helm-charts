@@ -12296,3 +12296,38 @@ BEGIN
     END IF;
 END $EF$;
 COMMIT;
+
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261204135300_DocsTickets') THEN
+    CREATE TABLE "DocsTickets" (
+        "TicketHash" character varying(64) NOT NULL,
+        "UserId" text NOT NULL,
+        "SecurityStamp" character varying(256) NOT NULL,
+        "SessionId" character varying(32),
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "ExpiresAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_DocsTickets" PRIMARY KEY ("TicketHash"),
+        CONSTRAINT "FK_DocsTickets_AspNetUsers_UserId" FOREIGN KEY ("UserId") REFERENCES "AspNetUsers" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261204135300_DocsTickets') THEN
+    CREATE INDEX "IX_DocsTickets_UserId" ON "DocsTickets" ("UserId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261204135300_DocsTickets') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261204135300_DocsTickets', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
