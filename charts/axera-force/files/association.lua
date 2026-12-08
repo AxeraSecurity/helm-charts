@@ -23,7 +23,7 @@ A.proc = "/proc"          -- the shipper's own /proc lists every host pid (pod h
 A.TICK_NS = 10000000      -- USER_HZ = 100 on every Linux architecture Kubernetes runs on
 A.CAP = 32768             -- identities kept (two generations of CAP/2)
 A.TTL = 3600              -- seconds an identity is trusted
-A.SELF_CHECK_EVERY = 100  -- one in this many new sensor-attributed processes is also parsed (agreement)
+A.SELF_CHECK_EVERY = 100  -- one in this many checked sensor-attributed container processes carries its answer
 A.MAX_CHILD_TRACK = 4096  -- containers whose sub-cgroup names are tracked for the multi-child count
 A.MAX_INTERNED = 4096     -- distinct identities shared by the cache entries (wiped whole when exceeded)
 
@@ -37,7 +37,7 @@ local cur, prev, ncur = {}, {}, 0
 local cur_t, prev_t = {}, {}
 local interned, ninterned = {}, 0
 local counts, layout, depth_hist = {}, {}, {}
-local check = { checked = 0, agree = 0, disagree = 0 }
+local check = { checked = 0, agree = 0, disagree = 0, not_container = 0, unknown = 0 }
 local children, nchildren = {}, 0
 local active = {} -- container ids whose cgroup was parsed in the current heartbeat window
 local new_sensor = 0
@@ -160,7 +160,7 @@ function A.stat_start_ticks(stat)
 end
 
 -- The identity of the event's process from /proc, or nil + "no_exec_id" | "gone" | "unreadable" | "pid_reused" |
--- "host".
+-- "host". The cgroup file read comes third (the self-check's proof).
 function A.read_identity(exec_id, pid_hint)
   local ktime, pid = A.exec_id_parts(exec_id)
   if not ktime then return nil, "no_exec_id" end
@@ -176,8 +176,8 @@ function A.read_identity(exec_id, pid_hint)
   if start2 == nil then return nil, "gone" end
   if start2 ~= start then return nil, "pid_reused" end
   local r = cg.parse_proc_cgroup(cgroup)
-  if not r then return nil, "host" end
-  return r
+  if not r then return nil, "host", cgroup end
+  return r, nil, cgroup
 end
 
 -- ---- health bookkeeping --------------------------------------------------------------------------------------
@@ -230,7 +230,12 @@ local function sensor_pod_ref(pod)
 end
 
 -- Resolves one event's process. Returns identity (or nil), source:
---   "sensor"            the sensor named the pod (nothing to do; learned for the children; 1 in 100 self-checked)
+--   "sensor"            the sensor named the pod (learned for the children). Every new one is checked
+--                       against its own cgroup: one whose cgroup is no container's (a runtime monitor's scope, which
+--                       carries the id of the container it monitors; a host cgroup) carries that answer on every
+--                       event, so Radar takes it out of the workload's; of the container processes, 1 in 100 carries
+--                       its answer for the agreement count. A cgroup the parser cannot place proves nothing: the
+--                       sensor's pod stands and self_check.unknown counts it (cgparse.sensor_check)
 --   "cgroup_proc"       /proc read now or earlier for this exec_id
 --   "chain"             inherited from the parent's identity
 --   "host_by_cgroup"    /proc proves a host cgroup
@@ -238,30 +243,48 @@ end
 -- kind ("connect" | "exec" | nil) only splits the count of a process gone before it could be read: "gone_connect"
 -- for a connect (mostly an application's short-lived process: a real miss), "gone" for anything else
 -- (mostly the runtime's own short-lived plumbing).
--- The returned identity carries .check = { agree = bool } on a self-checked sensor event.
 function A.resolve(proc, parent, now, kind)
   if type(proc) ~= "table" then bump(counts, "unattributed"); return nil, "unattributed" end
   local exec_id = str(proc["exec_id"])
   if type(proc["pod"]) == "table" then
     bump(counts, "sensor")
-    if exec_id == "" or cache_get(exec_id, now) then return nil, "sensor" end
-    local ident = { sensor_pod = sensor_pod_ref(proc["pod"]), source = "sensor" }
-    new_sensor = new_sensor + 1
+    if exec_id == "" then return nil, "sensor" end
+    local known = cache_get(exec_id, now)
+    if known then
+      -- proven no container's: the answer goes on every event of the process
+      if known.source == "self_check" and known.role ~= "container" then return known, "sensor" end
+      return nil, "sensor"
+    end
+    local sensor_pod = sensor_pod_ref(proc["pod"])
+    local r, _, cgroup = A.read_identity(exec_id, proc["pid"])
+    -- The sensor's naming changes on positive proof only; a cgroup the parser cannot place keeps it
+    local proof = cgroup and cg.sensor_check(cgroup)
+    if proof == "unknown" then
+      check.unknown = check.unknown + 1
+      r = nil
+    elseif proof == "host" or proof == "pod_runtime" then
+      check.not_container = check.not_container + 1
+      local id = r and to_identity(r, "self_check") or { role = "host", source = "self_check" }
+      id.sensor_pod = sensor_pod
+      id = intern(id)
+      cache_put(exec_id, id, now)
+      return id, "sensor"
+    end
     local docker = str(proc["docker"])
-    if docker ~= "" and new_sensor % A.SELF_CHECK_EVERY == 0 then
-      local r = A.read_identity(exec_id, proc["pid"])
-      if r and r.containerId then
-        check.checked = check.checked + 1
-        local agree = r.containerId:sub(1, #docker) == docker
-        if agree then check.agree = check.agree + 1 else check.disagree = check.disagree + 1 end
+    if r and r.containerId and docker ~= "" then
+      check.checked = check.checked + 1
+      local agree = r.containerId:sub(1, #docker) == docker
+      if agree then check.agree = check.agree + 1 else check.disagree = check.disagree + 1 end
+      new_sensor = new_sensor + 1
+      if new_sensor % A.SELF_CHECK_EVERY == 0 then
         local id = to_identity(r, "self_check")
-        id.sensor_pod = ident.sensor_pod
+        id.sensor_pod = sensor_pod
         id = intern(id)
         cache_put(exec_id, id, now)
         return id, "sensor"
       end
     end
-    cache_put(exec_id, intern(ident), now)
+    cache_put(exec_id, intern({ sensor_pod = sensor_pod, source = "sensor" }), now)
     return nil, "sensor"
   end
 
@@ -288,8 +311,10 @@ function A.resolve(proc, parent, now, kind)
 
   local pc = cache_get(parent_exec_id(proc, parent), now)
   if pc and (pc.pod_uid or pc.container_id or pc.sensor_pod) then
+    -- A sensor-named parent proven outside every pod (a runtime monitor's process there) still names its children's
+    -- pod: a forked child moved into its container's cgroup. Never a host role through the chain.
     local id = { pod_uid = pc.pod_uid, pod_uid_form = pc.pod_uid_form, container_id = pc.container_id,
-                 role = pc.role or "container", depth = pc.depth, relative = pc.relative, layout = pc.layout,
+                 role = (pc.role == nil or pc.role == "host") and "container" or pc.role, depth = pc.depth, relative = pc.relative, layout = pc.layout,
                  source = "chain", parent_pod = pc.sensor_pod }
     id = intern(id)
     cache_put(exec_id, id, now)
@@ -320,7 +345,7 @@ function A.health(node, extra, now)
                 identities = A.cache_size(), mode = extra.mode, cri = extra.cri, sensor_version = extra.sensor_version,
                 contract = 2 }
   counts, layout, depth_hist, active = {}, {}, {}, {}
-  check = { checked = 0, agree = 0, disagree = 0 }
+  check = { checked = 0, agree = 0, disagree = 0, not_container = 0, unknown = 0 }
   return rec
 end
 

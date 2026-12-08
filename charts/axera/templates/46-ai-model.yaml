@@ -126,6 +126,9 @@ spec:
             - { containerPort: 11434, name: http }
           env:
             - { name: OLLAMA_HOST, value: "0.0.0.0:11434" }
+            # No calls to the model server's vendor cloud (model recommendations, cloud tags): the server
+            # only serves the models on its volume.
+            - { name: OLLAMA_NO_CLOUD, value: "1" }
             - { name: OLLAMA_MODELS, value: "/models" }
             # Memory safety on a constrained box: keep only ONE model resident at a time and serve
             # one request at a time (smaller KV cache). Raise both only if the box has the RAM.
