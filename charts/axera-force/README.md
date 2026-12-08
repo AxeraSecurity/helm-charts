@@ -573,6 +573,42 @@ kubectl apply --server-side --force-conflicts -f axera-force/crds/
 Renders without cluster access (GitOps) must carry `global.distribution` and `podCIDR`, and
 `--include-crds` for the CRDs.
 
+### 2.3.0 to 2.4.0
+
+- Whole DNS names: with `flow.enableDnsTracking` on (the default) and the default `images.flowAgent`,
+  the flow agent runs `quay.io/axera/flow-agent:v1.11.3-axera2` (`flowAgentFix`), the same upstream
+  release, patched: DNS names reach Axera whole instead of cut at 31 bytes, and a DNS answer keeps its
+  name. The flow pipeline follows the agent: with the default `images.flowPipeline` it runs
+  `quay.io/axera/axera-flowlogs-pipeline:v1.11.5-axera2` (`flowPipelineFix`), rebuilt to keep the
+  whole names when it decodes them. Mirror both for air-gapped installs.
+- A custom `images.flowAgent`, a mirror of the stock image included, is kept as given, and so is the
+  flow pipeline beside it: DNS names stay cut. From a private mirror, point `images.flowAgent` and
+  `images.flowPipeline` at your copies of the two images above, or keep them on your copies of the
+  stock images and set `replaces` in `flowAgentFix` and `flowPipelineFix` to those same references and
+  `image` to your copies of the fixed ones.
+- New optional `flow.connectionNames` (default `false`): the flow agent also reads the first payload of
+  each new TCP connection and keeps only names, never the bytes. The TLS server name, a proxy's CONNECT
+  host and the AI path class of a plain-HTTP request reach Axera on the east-west and egress lanes, the
+  JA3/JA4 fingerprints on the egress lane. Calls through an HTTP proxy or made without a DNS lookup are
+  then named. On, the stock images swap to the two above even with DNS tracking off, and any other
+  `images.flowAgent` or `images.flowPipeline` fails the render unless it is that build from a mirror
+  (the same last path segment and tag, or the same digest). Turning it on restarts the agent pods once.
+  Off, the chart renders none of it.
+- The process sensor's events now carry each process's start time (`process.start_time`), so Axera
+  judges a process that was already running when the sensor started by its own start time.
+- A container runtime's per-container monitor (CRI-O, Podman), whose cgroup carries the ID of the
+  container it monitors, is no longer taken for a process of that container. The shipper now checks
+  each new process the sensor names a pod for against the process's own cgroup. When that cgroup is no
+  container's (such a monitor, or the host's), every event of the process says so, and Axera leaves
+  the process out of the workload's processes. A cgroup the check cannot place leaves the sensor's
+  answer as it was.
+- The upgrade restarts the agent pods once on every cluster: the process sensor's export list and the
+  shipper's configuration change, and with DNS tracking on and the default images, so do the flow
+  agent and pipeline images. No other agent image changes: the process sensor's image stays the same,
+  so there is no CRD step. The audit forwarder, where enabled, does not restart.
+- Upgrade the platform to axera 3.5.0 first: Axera 19.15.0 is the version that reads the connection
+  names and the process start times.
+
 ### 2.2.0 to 2.3.0
 
 - Kafka over Kerberos: `kafka.saslMechanism: Gssapi` with `kafka.kerberos.*` (see

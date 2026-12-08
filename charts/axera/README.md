@@ -486,6 +486,45 @@ because an offline render would otherwise resolve to vanilla.
 
 Within 3.x: `helm upgrade` with the same `-f` files as the install.
 
+### 3.4.0 to 3.5.0
+
+- Axera 19.15.0. The schema moves to 162 application migrations (`DocsTickets`) and 74 analytics
+  migrations (`FlowNameEntries`, `AiAccessEntries`, `AiVolumeAndInventoryHistory`); the new ones only
+  add tables. Both migration Jobs have new names and run once on the upgrade; every block is guarded,
+  so a rerun changes nothing. The pods wait for `DocsTickets`, Radar also for
+  `AiVolumeAndInventoryHistory`. With an external PostgreSQL the pods do not wait: check that both
+  Jobs completed (`kubectl -n <ns> get jobs`).
+- Containers now run with a read-only root filesystem (`podSecurity.readOnlyRootFilesystem`, default
+  `true`): every container the chart renders, init containers, Jobs and the `helm test` pod included,
+  except the frontend and the rhel PostgreSQL server (`images.postgres.flavor`, the default on
+  OpenShift), which keep a writable root. Each path a container writes outside its volumes gets an
+  emptyDir of its own: `/tmp` everywhere, the .NET services' key ring cache, Kafka's logs, the
+  PostgreSQL socket and the AI model server's key. `false` renders neither the read-only root nor the
+  extra emptyDirs, as in 3.4.0.
+- Seccomp (`podSecurity.seccompProfile`, default `auto`): off OpenShift every pod asks for the
+  container runtime's default profile (`RuntimeDefault`). On OpenShift no pod asks for one: the
+  chart's SCC `axera-scc-<namespace>` now lists `runtime/default`, and an SCC gives the first profile
+  it lists to a pod that asks for none. With `global.createSCC=false` the SCC your administrator
+  grants decides, as before. `none` renders neither, as in 3.4.0.
+- The six Axera images change, so their pods restart. The two defaults above also restart the
+  in-cluster PostgreSQL and Kafka pods (and Kafka UI, where enabled) once, and give two more Jobs new
+  names, so they run once: the trial Job (`licensing.trial.enabled`, the default), which seeds nothing
+  once a licence exists, and, with the local AI model server, its model download Job
+  (`ai.modelSource: registry`). To keep those pods running and those Jobs from running again, set
+  `podSecurity.readOnlyRootFilesystem=false`, and off OpenShift also `podSecurity.seccompProfile=none`.
+- **The console now enforces its script policy.** Axera 19.14.0 only reported scripts its
+  Content-Security-Policy would block; 19.15.0 blocks them. If a proxy or WAF in front of the console
+  injects scripts, the console stops working after the upgrade until you set
+  `frontend.cspScriptSrc=report` (or `off`). The new optional `frontend.cspScriptSrc` sets the script-src
+  mode. Unset renders `enforce`: the browser runs only the console's own scripts and blocks any other.
+  `report` blocks nothing and reports each script `enforce` would block. `off` sends no script-src: only
+  for a proxy or WAF in front of the console that injects its own scripts, until they can be allowed
+  another way. The frontend reads its ConfigMap `frontend-env` only at start, so a change to it now
+  restarts the frontend pod.
+- The local AI model server (`ai.enabled` without `ai.external`) no longer calls its vendor's cloud
+  (model recommendations, cloud tags): it serves only the models on its volume. Its pod restarts once,
+  whatever the two `podSecurity` settings.
+
 ### 3.3.0 to 3.4.0
 
 - Axera 19.14.0. The schema moves to 161 application migrations (`McpReadOnlyMode`,
