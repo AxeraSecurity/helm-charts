@@ -212,6 +212,15 @@ rules:
   - apiGroups: ["rbac.authorization.k8s.io"]
     resources: ["roles", "clusterroles", "rolebindings", "clusterrolebindings"]
     verbs: ["get", "list", "watch"]
+  # Identity & access (KIAM) discovery: the OpenShift Users and Groups, and every Group's members,
+  # so access a person inherits from a group, and the members who have not signed in yet, show.
+  # Reads only: a write on groups would let the token put anyone in any group. Never
+  # oauth.openshift.io oauthaccesstokens: before OpenShift 4.6 a token's object name IS the bearer
+  # token, so listing them hands out every signed-in session. On a cluster without the
+  # user.openshift.io API (plain Kubernetes) the rule grants nothing.
+  - apiGroups: ["user.openshift.io"]
+    resources: ["users", "groups"]
+    verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
