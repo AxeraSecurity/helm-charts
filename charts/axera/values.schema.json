@@ -1651,6 +1651,11 @@
         "basepath": {
           "type": "string",
           "description": "URL base path of the UI (\"\" = served at /)."
+        },
+        "cspScriptSrc": {
+          "type": "string",
+          "enum": ["enforce", "report", "off", ""],
+          "description": "The console's Content-Security-Policy script-src mode: enforce (the default; \"\" renders enforce) blocks scripts without the page's nonce, report only reports them, off sends no script-src."
         }
       }
     },

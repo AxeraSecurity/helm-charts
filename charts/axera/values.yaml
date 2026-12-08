@@ -622,6 +622,14 @@ licensing:
 frontend:
   # URL base path of the UI ("" = served at /).
   basepath: ""
+  # The console's Content-Security-Policy script-src mode. "" (the default) renders enforce.
+  #   enforce → the browser runs only the console's own scripts (each page carries a nonce); any other script is
+  #             blocked. The default.
+  #   report  → nothing is blocked; the browser reports each script that enforce would block.
+  #   off     → no script-src is sent. Only for a proxy or WAF in front of the console that injects its own scripts,
+  #             until it can be allowed another way.
+  # The console reads it at start: a change rolls the frontend pod.
+  cspScriptSrc: ""
 
 # =============================================================================
 # Exposure of the UI (and /api/mcp)
