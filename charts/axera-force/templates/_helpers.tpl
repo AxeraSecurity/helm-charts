@@ -172,7 +172,7 @@ is version {{ $ver }}, older than v1.9.0
 {{- $key := index . 1 -}}
 {{- $set := dig $key dict ($ctx.Values.resources | default dict) -}}
 {{- $res := $set | default (dig $key dict ($ctx.Values.resourceDefaults | default dict)) -}}
-{{- /* PR 9 8a: with Gssapi the flow lanes relay through the shipper, so its default limit is shipperKerberos.memoryLimit
+{{- /* With Gssapi the flow lanes relay through the shipper, so its default limit is shipperKerberos.memoryLimit
      (measured worst case ~300 MiB). A set resources.shipper block always wins. */ -}}
 {{- if and (eq $key "shipper") (not $set) (include "axeraforce.gssapi" $ctx) -}}
 {{- $res = merge (dict "limits" (merge (dict "memory" (($ctx.Values.shipperKerberos | default dict).memoryLimit | default "384Mi")) (deepCopy ($res.limits | default dict)))) (deepCopy $res) -}}

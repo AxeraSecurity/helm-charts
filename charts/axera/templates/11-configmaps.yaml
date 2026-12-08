@@ -38,7 +38,7 @@ data:
   {{- with $auth.refreshPermitPerMinute }}
   RateLimiting__AuthRefresh__PermitPerMinute: {{ . | int64 | toString | quote }}
   {{- end }}
-  {{- /* PR 9: 8c's break-glass and 9A's legacy refresh-token-in-body switch; rendered only when on. */}}
+  {{- /* The local sign-in break-glass and the legacy refresh-token-in-body switch; rendered only when on. */}}
   {{- if $auth.localSignInBreakGlass }}
   Auth__LocalSignInBreakGlass: "true"
   {{- end }}
