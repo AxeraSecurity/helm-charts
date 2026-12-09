@@ -116,6 +116,10 @@
 {{- define "kafkaRemote.env" -}}
 {{- if include "kafkaRemote.on" . -}}
 - { name: KAFKA_INTER_BROKER_LISTENER_NAME, value: "PLAINTEXT" }
+{{- if include "kafkaRemote.tls" . }}
+- { name: KAFKA_LISTENER_NAME_REMOTE_SSL_KEYSTORE_TYPE, value: "PEM" }
+- { name: KAFKA_LISTENER_NAME_REMOTE_SSL_KEYSTORE_LOCATION, value: "/opt/kafka/config/remote-tls/keystore.pem" }
+{{- end }}
 {{- end -}}
 {{- end -}}
 
@@ -195,5 +199,200 @@ spec:
     - ports:
         - { protocol: TCP, port: 9094 }
   policyTypes: [Ingress]
+{{- end -}}
+{{- end -}}
+
+{{- /*
+  KF4, the certificate (Ssl and SaslSsl). kafkaRemote.createSecrets: "true" when the chart renders Secrets
+  (secrets.create true and secrets.source Kubernetes), as each chart's 10-secrets.yaml decides for its own.
+*/}}
+{{- define "kafkaRemote.createSecrets" -}}
+{{- $create := true -}}
+{{- if and .Values.secrets (kindIs "bool" .Values.secrets.create) }}{{ $create = .Values.secrets.create }}{{ end -}}
+{{- if include "axera.secretsFromFiles" . }}{{ $create = false }}{{ end -}}
+{{- if $create }}true{{ end -}}
+{{- end -}}
+
+{{- /* kafkaRemote.tlsSecretName: the Secret the broker's key and certificate come from. */}}
+{{- define "kafkaRemote.tlsSecretName" -}}
+{{- $r := include "kafkaRemote.values" . | fromJson -}}
+{{- $r.tls.secretName | default "kafka-remote-tls" -}}
+{{- end -}}
+
+{{- /*
+  kafkaRemote.material: the generated Secrets' data (base64, as a Secret's data holds it) and the certificate's
+  checksum, as JSON. Computed once per render and kept on the root context (never in .Values, which a template could
+  print), so 10-secrets.yaml, 30-kafka.yaml and NOTES see the same certificate and passwords.
+  - kafka-remote-ca: read back; generated once (genCA, 3650 days) when absent. Never issued again.
+  - kafka-remote-tls: read back; issued from that CA (genSignedCert, 730 days, CN and SAN advertisedHost, an IP
+    into ips, a name into dnsNames) when absent, when its san differs from advertisedHost, when its ca.crt is not
+    the CA's, or with fewer than 30 days left.
+  - With tls.secretName, or when the chart renders no Secrets: nothing generated; the checksum reads that Secret
+    where lookup can.
+*/}}
+{{- define "kafkaRemote.material" -}}
+{{- if not (hasKey . "_kafkaRemote") -}}
+{{- $m := dict -}}
+{{- if include "kafkaRemote.on" . -}}
+{{- $r := include "kafkaRemote.values" . | fromJson -}}
+{{- $ns := .Values.global.namespace -}}
+{{- if include "kafkaRemote.tls" . -}}
+{{- $tlsData := (lookup "v1" "Secret" $ns (include "kafkaRemote.tlsSecretName" .)).data | default dict -}}
+{{- if and (not $r.tls.secretName) (include "kafkaRemote.createSecrets" .) -}}
+{{- $caData := (lookup "v1" "Secret" $ns "kafka-remote-ca").data | default dict -}}
+{{- $caCrt := index $caData "ca.crt" | default "" -}}
+{{- $caKey := index $caData "ca.key" | default "" -}}
+{{- if not (and $caCrt $caKey) -}}
+{{- $gen := genCA "Axera Kafka remote access CA" 3650 -}}
+{{- $caCrt = $gen.Cert | b64enc -}}
+{{- $caKey = $gen.Key | b64enc -}}
+{{- end -}}
+{{- $_ := set $m "caCrt" $caCrt -}}
+{{- $_ := set $m "caKey" $caKey -}}
+{{- $host := $r.advertisedHost -}}
+{{- $left := 0 -}}
+{{- with index $tlsData "notAfter" -}}
+{{- $left = sub (int64 (unixEpoch (toDate "2006-01-02T15:04:05Z07:00" (b64dec .)))) (int64 (unixEpoch now)) -}}
+{{- end -}}
+{{- $keep := and (index $tlsData "tls.crt") (index $tlsData "tls.key") (eq (index $tlsData "san" | default "" | b64dec) $host) (eq (index $tlsData "ca.crt" | default "") $caCrt) (gt (int64 $left) 2592000) -}}
+{{- if $keep -}}
+{{- range $k := list "tls.crt" "tls.key" "ca.crt" "san" "notAfter" }}{{ $_ := set $m (printf "tls:%s" $k) (index $tlsData $k) }}{{ end -}}
+{{- else -}}
+{{- $ca := buildCustomCert $caCrt $caKey -}}
+{{- $ips := list -}}
+{{- $dns := list -}}
+{{- if regexMatch "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$" $host }}{{ $ips = list $host }}{{ else }}{{ $dns = list $host }}{{ end -}}
+{{- $cert := genSignedCert $host $ips $dns 730 $ca -}}
+{{- $_ := set $m "tls:tls.crt" ($cert.Cert | b64enc) -}}
+{{- $_ := set $m "tls:tls.key" ($cert.Key | b64enc) -}}
+{{- $_ := set $m "tls:ca.crt" $caCrt -}}
+{{- $_ := set $m "tls:san" ($host | b64enc) -}}
+{{- $_ := set $m "tls:notAfter" (dateInZone "2006-01-02T15:04:05Z07:00" (now | dateModify "+17520h") "UTC" | b64enc) -}}
+{{- end -}}
+{{- $_ := set $m "tlsChecksum" (get $m "tls:tls.crt" | sha256sum) -}}
+{{- else -}}
+{{- $_ := set $m "tlsChecksum" (index $tlsData "tls.crt" | default "" | sha256sum) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $_ := set . "_kafkaRemote" $m -}}
+{{- end -}}
+{{- toJson (get . "_kafkaRemote") -}}
+{{- end -}}
+
+{{- /* kafkaRemote.podAnnotations: on with TLS, the certificate's checksum, so a new certificate restarts the broker. */}}
+{{- define "kafkaRemote.podAnnotations" -}}
+{{- if and (include "kafkaRemote.on" .) (include "kafkaRemote.tls" .) -}}
+{{- $m := include "kafkaRemote.material" . | fromJson -}}
+checksum/kafka-remote-tls: {{ $m.tlsChecksum | quote }}
+{{- end -}}
+{{- end -}}
+
+{{- /*
+  kafkaRemote.secrets: the generated Secrets, each a document of its own starting with ---, as data (a key dropped
+  later leaves the stored object) with helm.sh/resource-policy: keep. Arguments: ctx and labels.
+*/}}
+{{- define "kafkaRemote.secrets" -}}
+{{- $ctx := .ctx -}}
+{{- if and (include "kafkaRemote.on" $ctx) (include "kafkaRemote.createSecrets" $ctx) -}}
+{{- $m := include "kafkaRemote.material" $ctx | fromJson -}}
+{{- $ns := $ctx.Values.global.namespace -}}
+{{- if $m.caCrt }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kafka-remote-ca
+  namespace: {{ $ns }}
+  labels: {{- .labels | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+data:
+  ca.crt: {{ $m.caCrt }}
+  ca.key: {{ $m.caKey }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kafka-remote-tls
+  namespace: {{ $ns }}
+  labels: {{- .labels | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+data:
+  {{- range $k := list "tls.crt" "tls.key" "ca.crt" "san" "notAfter" }}
+  {{ $k }}: {{ get $m (printf "tls:%s" $k) }}
+  {{- end }}
+{{- end }}
+{{- end -}}
+{{- end -}}
+
+{{- /*
+  kafkaRemote.initScript: the copy-config init step's part for Ssl and SaslSsl, after the copy. Outside set -e, and
+  the step exits 0: a missing Secret (its volume is optional) or a key that doesn't parse writes no keystore.pem,
+  and the start wrapper then starts the broker without the remote listener. Kafka's PEM key store reads only
+  unencrypted PKCS#8, so openssl pkey converts any key (PKCS#1, PKCS#8, SEC1). It logs one line, never the key.
+*/}}
+{{- define "kafkaRemote.initScript" -}}
+{{- if and (include "kafkaRemote.on" .) (include "kafkaRemote.tls" .) -}}
+set +e
+umask 077
+s=/etc/kafka-remote-tls d=/mnt/config/remote-tls n={{ include "kafkaRemote.tlsSecretName" . | quote }}
+mkdir -p "$d"
+if [ ! -s "$s/tls.key" ] || [ ! -s "$s/tls.crt" ]; then
+  echo "kafka-remote: Secret $n has no tls.key or tls.crt: no key store, remote access is off for this start"
+elif ! openssl pkey -in "$s/tls.key" -passin pass: -out "$d/key.pem" >/dev/null 2>&1; then
+  echo "kafka-remote: Secret $n, key tls.key: not an unencrypted private key: no key store, remote access is off for this start"
+else
+  cat "$d/key.pem" "$s/tls.crt" > "$d/keystore.pem" && chmod 0600 "$d/keystore.pem"
+fi
+rm -f "$d/key.pem"
+exit 0
+{{- end -}}
+{{- end -}}
+
+{{- /* kafkaRemote.initMounts: the init step's read-only mount of the TLS Secret; off or without TLS, nothing. */}}
+{{- define "kafkaRemote.initMounts" -}}
+{{- if and (include "kafkaRemote.on" .) (include "kafkaRemote.tls" .) -}}
+- { name: kafka-remote-tls, mountPath: /etc/kafka-remote-tls, readOnly: true }
+{{- end -}}
+{{- end -}}
+
+{{- /* kafkaRemote.volumes: the pod's remote-access volumes, each Secret optional; off, nothing. */}}
+{{- define "kafkaRemote.volumes" -}}
+{{- if and (include "kafkaRemote.on" .) (include "kafkaRemote.tls" .) -}}
+- name: kafka-remote-tls
+  secret: { secretName: {{ include "kafkaRemote.tlsSecretName" . }}, optional: true }
+{{- end -}}
+{{- end -}}
+
+{{- /*
+  kafkaRemote.args: the kafka container's args with Ssl and SaslSsl (args, not command, so the image's entrypoint
+  still runs). Without a key store it starts the broker without the remote listener: the REMOTE entries leave the
+  three listener variables and every KAFKA_LISTENER_NAME_REMOTE_* variable is unset, with one log line. Then the
+  image's own start. Off or without TLS, nothing (the image's command runs as before).
+*/}}
+{{- define "kafkaRemote.args" -}}
+{{- if and (include "kafkaRemote.on" .) (include "kafkaRemote.tls" .) -}}
+args:
+  - bash
+  - -c
+  - |
+    if [ ! -s /opt/kafka/config/remote-tls/keystore.pem ]; then
+      drop() {
+        local out="" e
+        IFS=, read -ra parts <<<"$1"
+        for e in "${parts[@]}"; do [[ $e == REMOTE:* ]] || out+="${out:+,}$e"; done
+        printf '%s' "$out"
+      }
+      export KAFKA_LISTENERS="$(drop "$KAFKA_LISTENERS")"
+      export KAFKA_ADVERTISED_LISTENERS="$(drop "$KAFKA_ADVERTISED_LISTENERS")"
+      export KAFKA_LISTENER_SECURITY_PROTOCOL_MAP="$(drop "$KAFKA_LISTENER_SECURITY_PROTOCOL_MAP")"
+      for v in $(compgen -e); do [[ $v == KAFKA_LISTENER_NAME_REMOTE_* ]] && unset "$v"; done
+      echo "kafka-remote: no key store (see the copy-config log): remote access is off for this start"
+    fi
+    exec /etc/kafka/docker/run
 {{- end -}}
 {{- end -}}

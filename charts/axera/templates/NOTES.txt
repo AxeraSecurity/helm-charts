@@ -183,6 +183,10 @@ Agents on other clusters (kafka.remoteAccess) write to the in-cluster Kafka at
 {{- if include "kafkaRemote.tls" . }}
    The CA certificate the agents trust (never copy kafka-remote-ca: it holds the CA key):
      kubectl -n {{ $ns }} get secret {{ $r.tls.secretName | default "kafka-remote-tls" }} -o jsonpath='{.data.ca\.crt}' | base64 -d
+{{- with get (include "kafkaRemote.material" . | fromJson) "tls:notAfter" }}
+   The chart's certificate for {{ $r.advertisedHost }} is valid until {{ b64dec . }}; a helm upgrade within its
+   last 30 days issues the next one from the same CA (or set kafka.remoteAccess.tls.secretName to your own).
+{{- end }}
 {{- end }}
 {{- $agentSecrets := list }}
 {{- if include "kafkaRemote.sasl" . }}{{ $agentSecrets = append $agentSecrets "kafka-sasl" }}{{ end }}

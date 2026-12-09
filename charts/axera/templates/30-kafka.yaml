@@ -61,6 +61,9 @@ spec:
   template:
     metadata:
       labels: { app: kafka }
+      {{- with include "kafkaRemote.podAnnotations" . }}
+      annotations: {{- . | nindent 8 }}
+      {{- end }}
     spec:
       serviceAccountName: axera-sa
       {{- with include "kafkaRemote.podToken" . }}{{ . | nindent 6 }}{{- end }}
@@ -80,15 +83,18 @@ spec:
             - |
               set -e
               cp -RL /opt/kafka/config/. /mnt/config/
+              {{- with include "kafkaRemote.initScript" . }}{{ . | nindent 14 }}{{- end }}
           {{- with include "axera.readOnlyRootLine" . }}
           securityContext: {{- . | nindent 12 }}
           {{- end }}
           volumeMounts:
             - { name: config, mountPath: /mnt/config }
+            {{- with include "kafkaRemote.initMounts" . }}{{ . | nindent 12 }}{{- end }}
             {{- with include "axera.writableMounts" (dict "ctx" . "paths" (list "tmp=/tmp")) }}{{ . | nindent 12 }}{{- end }}
       containers:
         - name: kafka
           image: {{ include "axera.image" (dict "img" .Values.images.kafka "ctx" .) }}
+          {{- with include "kafkaRemote.args" . }}{{ . | nindent 10 }}{{- end }}
           ports:
             - { containerPort: 9092, name: plaintext }
             - { containerPort: 9093, name: controller }
@@ -133,6 +139,7 @@ spec:
       volumes:
         - name: config
           emptyDir: {}
+        {{- with include "kafkaRemote.volumes" . }}{{ . | nindent 8 }}{{- end }}
         {{- with include "axera.writableVolumes" (dict "ctx" . "names" (list "tmp" "logs")) }}{{ . | nindent 8 }}{{- end }}
   volumeClaimTemplates:
     - metadata:

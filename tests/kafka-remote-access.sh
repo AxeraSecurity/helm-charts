@@ -26,7 +26,7 @@ for tool in helm yq python3 shasum; do
 done
 
 # The operator's internal/chart/kafka_remote_access_render_test.go pins the same bytes: change both copies together.
-PARTIAL_SHA256=111b6b06858959effad7052fce28b31987fe7b87116f9d403301f45ddc4b3720
+PARTIAL_SHA256=5f06dcc663a89fb55a004da7a0d5c4d9c1ab4e0fbdc47666eef48f30d30d80fc
 
 export KUBECONFIG=/dev/null
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/axera-kafka-remote.XXXXXX")
@@ -148,6 +148,10 @@ for d in openshift k3s rke2 anthos vanilla; do
   render "$CHART" "$WORK/out/$d.unrestricted.off" "${extra[@]}" --set networkPolicies.kafkaClients.unrestricted=true || fail=1
   render "$CHART" "$WORK/out/$d.nopolicies.on" "${extra[@]}" "${P[@]}" --set networkPolicies.enabled=false || fail=1
   render "$CHART" "$WORK/out/$d.nohostnet.on" "${extra[@]}" "${P[@]}" --set networkPolicies.kafkaClients.hostNetwork=false || fail=1
+  # KF4: the customer's own certificate, and installs whose Secrets are created outside the chart.
+  T=(--set kafka.remoteAccess.enabled=true --set kafka.remoteAccess.advertisedHost=192.0.2.10 --set 'kafka.remoteAccess.users={cluster-a}')
+  render "$CHART" "$WORK/out/$d.own.on" "${extra[@]}" "${T[@]}" --set kafka.remoteAccess.tls.secretName=kafka-remote-own || fail=1
+  render "$CHART" "$WORK/out/$d.nocreate.on" "${extra[@]}" "${T[@]}" --set secrets.create=false || fail=1
 done
 python3 -I - "$WORK/out" "$ONCASES" <<'PY' || fail=1
 import json, os, sys
@@ -216,6 +220,41 @@ for line in open(cases):
         failures.append(f"{name}: allow-remote-agents-to-kafka {np and np['spec']}")
     if not find(ds, "NetworkPolicy", "allow-agents-to-kafka"):
         failures.append(f"{name}: allow-agents-to-kafka (9092) is gone")
+    # KF4: the certificate, the init step and the start wrapper, only with Ssl and SaslSsl.
+    tls = mode in ("Ssl", "SaslSsl")
+    init = [c for c in pod.get("initContainers", []) if c["name"] == "copy-config"][0]
+    script = " ".join(init.get("command", []))
+    vols = {v["name"]: v for v in pod.get("volumes", [])}
+    ann = (sts["spec"]["template"]["metadata"].get("annotations") or {})
+    secrets = {d["metadata"]["name"]: d for d in ds if d.get("kind") == "Secret" and d["metadata"]["name"].startswith("kafka-remote-")}
+    tlsSecret = secrets.get("kafka-remote-tls")
+    got = {
+        "Secret kafka-remote-ca": "kafka-remote-ca" in secrets,
+        "Secret kafka-remote-tls": tlsSecret is not None,
+        "the key store variables": env.get("KAFKA_LISTENER_NAME_REMOTE_SSL_KEYSTORE_TYPE") == "PEM"
+            and env.get("KAFKA_LISTENER_NAME_REMOTE_SSL_KEYSTORE_LOCATION") == "/opt/kafka/config/remote-tls/keystore.pem",
+        "the init step": "openssl pkey" in script and script.rstrip().endswith("exit 0") and script.index("cp -RL") < script.index("set +e"),
+        "the init step's mount": any(m.get("name") == "kafka-remote-tls" and m.get("readOnly") for m in init.get("volumeMounts", [])),
+        "the start wrapper": (kafka.get("args") or [None])[0] == "bash" and kafka["args"][-1].rstrip().endswith("exec /etc/kafka/docker/run"),
+        "the optional Secret volume": vols.get("kafka-remote-tls", {}).get("secret") == {"secretName": "kafka-remote-tls", "optional": True},
+        "checksum/kafka-remote-tls": "checksum/kafka-remote-tls" in ann,
+    }
+    for what, v in got.items():
+        if v != tls:
+            failures.append(f"{name}: {what} rendered {v}, want {tls}")
+    if "command" in kafka:
+        failures.append(f"{name}: the kafka container sets command; the image's entrypoint must still run")
+    for sname, sd in secrets.items():
+        if "stringData" in sd or (sd["metadata"].get("annotations") or {}).get("helm.sh/resource-policy") != "keep":
+            failures.append(f"{name}: Secret {sname} is not data-only with helm.sh/resource-policy keep")
+    if tls and tlsSecret:
+        if sorted(tlsSecret.get("data", {})) != ["ca.crt", "notAfter", "san", "tls.crt", "tls.key"]:
+            failures.append(f"{name}: kafka-remote-tls keys {sorted(tlsSecret.get('data', {}))}")
+        if sorted(secrets["kafka-remote-ca"].get("data", {})) != ["ca.crt", "ca.key"]:
+            failures.append(f"{name}: kafka-remote-ca keys {sorted(secrets['kafka-remote-ca'].get('data', {}))}")
+        import hashlib
+        if ann.get("checksum/kafka-remote-tls") != hashlib.sha256(tlsSecret["data"]["tls.crt"].encode()).hexdigest():
+            failures.append(f"{name}: checksum/kafka-remote-tls is not the sha256 of the rendered tls.crt")
 for dist in sorted({l.split("\t")[1] for l in open(cases)}):
     pol = lambda ds: sorted(json.dumps(d, sort_keys=True) for d in ds if d.get("kind") == "NetworkPolicy")
     on, off = docs(f"{out}/{dist}.unrestricted.on.jsonl"), docs(f"{out}/{dist}.unrestricted.off.jsonl")
@@ -223,6 +262,14 @@ for dist in sorted({l.split("\t")[1] for l in open(cases)}):
         failures.append(f"{dist}: unrestricted, remote access on changes the NetworkPolicies")
     if any(d.get("kind") == "NetworkPolicy" for d in docs(f"{out}/{dist}.nopolicies.on.jsonl")):
         failures.append(f"{dist}: policies off renders a NetworkPolicy")
+    own = docs(f"{out}/{dist}.own.on.jsonl")
+    if any(d.get("kind") == "Secret" and d["metadata"]["name"] in ("kafka-remote-ca", "kafka-remote-tls") for d in own):
+        failures.append(f"{dist}: tls.secretName set still renders kafka-remote-ca or kafka-remote-tls")
+    opod = find(own, "StatefulSet", "kafka")["spec"]["template"]["spec"]
+    if {v["name"]: v for v in opod["volumes"]}.get("kafka-remote-tls", {}).get("secret") != {"secretName": "kafka-remote-own", "optional": True}:
+        failures.append(f"{dist}: tls.secretName is not mounted as an optional volume")
+    if any(d.get("kind") == "Secret" and d["metadata"]["name"].startswith("kafka-remote-") for d in docs(f"{out}/{dist}.nocreate.on.jsonl")):
+        failures.append(f"{dist}: secrets.create=false renders a kafka-remote Secret")
     nh = docs(f"{out}/{dist}.nohostnet.on.jsonl")
     if not find(nh, "NetworkPolicy", "allow-remote-agents-to-kafka"):
         failures.append(f"{dist}: hostNetwork false with no clients drops the remote policy")
