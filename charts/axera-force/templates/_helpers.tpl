@@ -432,6 +432,11 @@ is version {{ $ver }}, older than v1.11.4
 {{- end -}}
 {{- end }}
 
+{{/* "true" when AI signals are on (process.aiSignals), "" otherwise. */}}
+{{- define "axeraforce.aiSignals" -}}
+{{- if eq (toString ((.Values.process).aiSignals)) "true" -}}true{{- end -}}
+{{- end }}
+
 {{/* "true" when connection names are on (flow.connectionNames), "" otherwise. */}}
 {{- define "axeraforce.connectionNames" -}}
 {{- if eq (toString ((.Values.flow).connectionNames)) "true" -}}true{{- end -}}

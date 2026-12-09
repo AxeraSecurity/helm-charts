@@ -369,6 +369,10 @@
         "installTracingPolicy": {
           "type": "boolean"
         },
+        "aiSignals": {
+          "type": "boolean",
+          "description": "Report which processes open GPU devices, model files and credential files (a second policy and the shipper's file branch). Off by default. Needs installTracingPolicy."
+        },
         "tracingPolicyPodSelector": {
           "type": [
             "object",

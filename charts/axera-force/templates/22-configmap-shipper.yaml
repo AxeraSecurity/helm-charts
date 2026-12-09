@@ -391,6 +391,23 @@ data:
     local function iso_now()
       return os.date("!%Y-%m-%dT%H:%M:%SZ")
     end
+{{- if include "axeraforce.aiSignals" . }}
+
+    -- AI signals (process.aiSignals): the path of a security_file_open event of the files policy, whose
+    -- file argument carries the label axera-ai-file; nil for every other kprobe. Such an event keeps the host
+    -- drop and is shipped once per (exec id, path) within dedupeWindowSeconds; nothing is added to it.
+    local function ai_file(args)
+      if type(args) ~= "table" then return nil end
+      for _, a in ipairs(args) do
+        if type(a) == "table" and a["label"] == "axera-ai-file" then
+          local f = a["file_arg"]
+          if type(f) == "table" and type(f["path"]) == "string" then return f["path"] end
+          return ""
+        end
+      end
+      return nil
+    end
+{{- end }}
 
     function axera_process_filter(tag, timestamp, record)
       if record["axera_tick"] ~= nil then
@@ -417,6 +434,14 @@ data:
 
       if kind == "connect" then
         local args = ev["args"]
+{{- if include "axeraforce.aiSignals" . }}
+        local path = ai_file(args)
+        if path ~= nil then
+          if DROP_HOST and host then return -1, timestamp, record end
+          if repeated(table.concat({ "f", str(proc["exec_id"]), path }, "|"), timestamp) then return -1, timestamp, record end
+          return rc, timestamp, record
+        end
+{{- end }}
         local sock = type(args) == "table" and type(args[1]) == "table" and args[1]["sock_arg"] or nil
         if type(sock) ~= "table" then
           if DROP_HOST and host then return -1, timestamp, record end

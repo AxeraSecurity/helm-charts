@@ -1,0 +1,56 @@
+{{- if and .Values.process.installTracingPolicy (include "axeraforce.aiSignals" .) }}
+# AI signals (process.aiSignals, off by default): which processes open GPU devices, model files and
+# credential files. Observe only. One security_file_open hook; each selector posts a match at most once
+# per process and file every five minutes (rateLimit, scope process). The file argument carries the
+# label axera-ai-file, which the shipper and Radar key on; the inode is the last argument because the
+# rate-limit key holds only each argument's first 32 bytes, so two files whose paths start alike would
+# otherwise merge.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: axera-force-files-{{ .Release.Namespace }}
+  labels: {{- include "axeraforce.labels" . | nindent 4 }}
+spec:
+  # As in axera-force-egress: no podSelector unless a non-empty one is configured.
+  {{- with .Values.process.tracingPolicyPodSelector }}
+  {{- if or .matchLabels .matchExpressions }}
+  podSelector: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- end }}
+  kprobes:
+    # int security_file_open(struct file *file)
+    - call: "security_file_open"
+      syscall: false
+      args:
+        - index: 0
+          type: "file"
+          label: "axera-ai-file"
+        - index: 0
+          type: "uint64"
+          resolve: "f_inode.i_ino"
+          label: "inode"
+      {{- $host := (include "axeraforce.processObserve" . | fromJson).hostProcesses }}
+      {{- $sets := list
+            (dict "what" "GPU devices" "op" "Prefix" "values" (list "/dev/nvidia" "/dev/kfd" "/dev/dri/renderD" "/dev/neuron" "/dev/accel"))
+            (dict "what" "model files" "op" "Postfix" "values" (list ".safetensors" ".gguf" ".onnx" ".pt"))
+            (dict "what" "secret mounts" "op" "Prefix" "values" (list "/var/run/secrets/" "/run/secrets/"))
+            (dict "what" "credential files" "op" "Postfix" "values" (list "/.aws/credentials" "/.kube/config" "/.config/gcloud/application_default_credentials.json" "/.cache/huggingface/token" "/.huggingface/token" "/.kaggle/kaggle.json" "/.netrc")) }}
+      selectors:
+        {{- range $sets }}
+        # {{ .what }}
+        - {{- if not $host }}
+          matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: ["host_ns"]
+          {{- end }}
+          matchArgs:
+            - index: 0
+              operator: {{ .op | quote }}
+              values: {{ toJson .values }}
+          matchActions:
+            - action: Post
+              rateLimit: "5m"
+              rateLimitScope: "process"
+        {{- end }}
+{{- end }}
