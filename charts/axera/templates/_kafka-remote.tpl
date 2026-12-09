@@ -556,8 +556,9 @@ done
 {{- /*
   kafkaRemote.sidecar: the kafka-users container, a list item; off or without SASL, nothing. Arguments: ctx, image
   (the chart's rendered Kafka image) and readOnlyRoot (the chart's own read-only-root switch, as the broker has it).
-  It has no probes, so it never takes the pod out of the Service. Its memory limit is twice the peak KF6 measured,
-  and at least 256Mi.
+  It has no probes, so it never takes the pod out of the Service. Its memory limit is twice the peak KF6 measured
+  (286 MiB while applying users: one Kafka tool's JVM with -Xmx64m plus the script; at a 256Mi limit the tools ran
+  under reclaim pressure), and at least 256Mi.
 */}}
 {{- define "kafkaRemote.sidecar" -}}
 {{- $ctx := .ctx -}}
@@ -574,7 +575,7 @@ done
     - { name: LOG_DIR, value: /tmp/kafka-logs }
   resources:
     requests: { cpu: 10m, memory: 128Mi }
-    limits: { memory: 256Mi }
+    limits: { memory: 576Mi }
   {{- if .readOnlyRoot }}
   securityContext:
     readOnlyRootFilesystem: true

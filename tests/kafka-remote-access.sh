@@ -26,7 +26,7 @@ for tool in helm yq python3 shasum; do
 done
 
 # The operator's internal/chart/kafka_remote_access_render_test.go pins the same bytes: change both copies together.
-PARTIAL_SHA256=448422c7890aaaef14452c48a6e0940f5354055da0c469a8c0d929aef1c2241f
+PARTIAL_SHA256=7bcd535d3ef329949810f9cfcb94f8e9af0abc1fe25098616f7bfed85f26af81
 
 export KUBECONFIG=/dev/null
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/axera-kafka-remote.XXXXXX")
@@ -290,7 +290,7 @@ for line in open(cases):
             failures.append(f"{name}: the sidecar's script does not set passwords from a file")
         if (c.get("securityContext") or {}).get("readOnlyRootFilesystem") != (kafka.get("securityContext") or {}).get("readOnlyRootFilesystem"):
             failures.append(f"{name}: the sidecar's read-only root differs from the broker's")
-        if c["resources"] != {"requests": {"cpu": "10m", "memory": "128Mi"}, "limits": {"memory": "256Mi"}}:
+        if c["resources"] != {"requests": {"cpu": "10m", "memory": "128Mi"}, "limits": {"memory": "576Mi"}}:
             failures.append(f"{name}: the sidecar's resources {c['resources']}")
 for dist in sorted({l.split("\t")[1] for l in open(cases)}):
     pol = lambda ds: sorted(json.dumps(d, sort_keys=True) for d in ds if d.get("kind") == "NetworkPolicy")
