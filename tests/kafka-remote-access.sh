@@ -26,7 +26,7 @@ for tool in helm yq python3 shasum; do
 done
 
 # The operator's internal/chart/kafka_remote_access_render_test.go pins the same bytes: change both copies together.
-PARTIAL_SHA256=5f06dcc663a89fb55a004da7a0d5c4d9c1ab4e0fbdc47666eef48f30d30d80fc
+PARTIAL_SHA256=448422c7890aaaef14452c48a6e0940f5354055da0c469a8c0d929aef1c2241f
 
 export KUBECONFIG=/dev/null
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/axera-kafka-remote.XXXXXX")
@@ -255,6 +255,43 @@ for line in open(cases):
         import hashlib
         if ann.get("checksum/kafka-remote-tls") != hashlib.sha256(tlsSecret["data"]["tls.crt"].encode()).hexdigest():
             failures.append(f"{name}: checksum/kafka-remote-tls is not the sha256 of the rendered tls.crt")
+    # KF5: the users (Secret, sidecar, volumes, SASL variables), only with SaslPlaintext and SaslSsl.
+    sasl = mode.startswith("Sasl")
+    sasl_env = {
+        "KAFKA_LISTENER_NAME_REMOTE_SASL_ENABLED_MECHANISMS": "SCRAM-SHA-512",
+        "KAFKA_LISTENER_NAME_REMOTE_SCRAM___SHA___512_SASL_JAAS_CONFIG": "org.apache.kafka.common.security.scram.ScramLoginModule required;",
+        "KAFKA_AUTHORIZER_CLASS_NAME": "org.apache.kafka.metadata.authorizer.StandardAuthorizer",
+        "KAFKA_SUPER_USERS": "User:ANONYMOUS",
+        "KAFKA_CONNECTIONS_MAX_REAUTH_MS": "600000",
+    }
+    side = [c for c in pod["containers"] if c["name"] == "kafka-users"]
+    got = {
+        "the SASL variables": all(env.get(k) == v for k, v in sasl_env.items()),
+        "Secret kafka-remote-users": "kafka-remote-users" in secrets,
+        "the kafka-users sidecar": bool(side),
+        "the users volume": vols.get("kafka-remote-users", {}).get("secret") == {"secretName": "kafka-remote-users", "optional": True},
+        "the sidecar's memory volume": vols.get("kafka-users-tmp", {}).get("emptyDir", {}).get("medium") == "Memory",
+    }
+    for what, v in got.items():
+        if v != sasl:
+            failures.append(f"{name}: {what} rendered {v}, want {sasl}")
+    if not sasl and any(k in env for k in sasl_env):
+        failures.append(f"{name}: a SASL variable without SASL")
+    if sasl and "kafka-remote-users" in secrets:
+        data = secrets["kafka-remote-users"].get("data", {})
+        import base64, re
+        if sorted(data) != ["cluster-a", "cluster-b"] or not all(re.fullmatch(r"[A-Za-z0-9]{32}", base64.b64decode(v).decode()) for v in data.values()):
+            failures.append(f"{name}: kafka-remote-users keys {sorted(data)} or a password that is not 32 letters and digits")
+    if side:
+        c = side[0]
+        if c["image"] != kafka["image"] or any(k in c for k in ("livenessProbe", "readinessProbe", "startupProbe", "ports")):
+            failures.append(f"{name}: the sidecar has another image or a probe or a port")
+        if c["command"][:2] != ["bash", "-c"] or "--add-config-file" not in c["command"][2] or "--add-config " in c["command"][2]:
+            failures.append(f"{name}: the sidecar's script does not set passwords from a file")
+        if (c.get("securityContext") or {}).get("readOnlyRootFilesystem") != (kafka.get("securityContext") or {}).get("readOnlyRootFilesystem"):
+            failures.append(f"{name}: the sidecar's read-only root differs from the broker's")
+        if c["resources"] != {"requests": {"cpu": "10m", "memory": "128Mi"}, "limits": {"memory": "256Mi"}}:
+            failures.append(f"{name}: the sidecar's resources {c['resources']}")
 for dist in sorted({l.split("\t")[1] for l in open(cases)}):
     pol = lambda ds: sorted(json.dumps(d, sort_keys=True) for d in ds if d.get("kind") == "NetworkPolicy")
     on, off = docs(f"{out}/{dist}.unrestricted.on.jsonl"), docs(f"{out}/{dist}.unrestricted.off.jsonl")

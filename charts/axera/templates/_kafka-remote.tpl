@@ -116,6 +116,16 @@
 {{- define "kafkaRemote.env" -}}
 {{- if include "kafkaRemote.on" . -}}
 - { name: KAFKA_INTER_BROKER_LISTENER_NAME, value: "PLAINTEXT" }
+{{- if include "kafkaRemote.sasl" . }}
+{{- /* KF5: the remote users log in with SCRAM-SHA-512 and are limited by ACLs; the internal and controller listeners
+     stay anonymous with full rights. Remote connections log in again every 10 minutes, so a removed or rotated
+     password stops working within 10 minutes (SASL connections only). */}}
+- { name: KAFKA_LISTENER_NAME_REMOTE_SASL_ENABLED_MECHANISMS, value: "SCRAM-SHA-512" }
+- { name: KAFKA_LISTENER_NAME_REMOTE_SCRAM___SHA___512_SASL_JAAS_CONFIG, value: "org.apache.kafka.common.security.scram.ScramLoginModule required;" }
+- { name: KAFKA_AUTHORIZER_CLASS_NAME, value: "org.apache.kafka.metadata.authorizer.StandardAuthorizer" }
+- { name: KAFKA_SUPER_USERS, value: "User:ANONYMOUS" }
+- { name: KAFKA_CONNECTIONS_MAX_REAUTH_MS, value: "600000" }
+{{- end }}
 {{- if include "kafkaRemote.tls" . }}
 - { name: KAFKA_LISTENER_NAME_REMOTE_SSL_KEYSTORE_TYPE, value: "PEM" }
 - { name: KAFKA_LISTENER_NAME_REMOTE_SSL_KEYSTORE_LOCATION, value: "/opt/kafka/config/remote-tls/keystore.pem" }
@@ -274,6 +284,15 @@ spec:
 {{- $_ := set $m "tlsChecksum" (index $tlsData "tls.crt" | default "" | sha256sum) -}}
 {{- end -}}
 {{- end -}}
+{{- /* KF5: one password per name in users (randAlphaNum 32), read back after that. A name taken out drops its key. */ -}}
+{{- if and (include "kafkaRemote.sasl" .) (include "kafkaRemote.createSecrets" .) -}}
+{{- $old := (lookup "v1" "Secret" $ns "kafka-remote-users").data | default dict -}}
+{{- $users := dict -}}
+{{- range $u := $r.users -}}
+{{- $_ := set $users (toString $u) (index $old (toString $u) | default (randAlphaNum 32 | b64enc)) -}}
+{{- end -}}
+{{- $_ := set $m "users" $users -}}
+{{- end -}}
 {{- end -}}
 {{- $_ := set . "_kafkaRemote" $m -}}
 {{- end -}}
@@ -326,6 +345,22 @@ data:
   {{ $k }}: {{ get $m (printf "tls:%s" $k) }}
   {{- end }}
 {{- end }}
+{{- with $m.users }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kafka-remote-users
+  namespace: {{ $ns }}
+  labels: {{- $.labels | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+data:
+  {{- range $name, $password := . }}
+  {{ $name }}: {{ $password }}
+  {{- end }}
+{{- end }}
 {{- end -}}
 {{- end -}}
 
@@ -362,9 +397,17 @@ exit 0
 
 {{- /* kafkaRemote.volumes: the pod's remote-access volumes, each Secret optional; off, nothing. */}}
 {{- define "kafkaRemote.volumes" -}}
-{{- if and (include "kafkaRemote.on" .) (include "kafkaRemote.tls" .) -}}
+{{- if include "kafkaRemote.on" . -}}
+{{- if include "kafkaRemote.tls" . }}
 - name: kafka-remote-tls
   secret: { secretName: {{ include "kafkaRemote.tlsSecretName" . }}, optional: true }
+{{- end }}
+{{- if include "kafkaRemote.sasl" . }}
+- name: kafka-remote-users
+  secret: { secretName: kafka-remote-users, optional: true }
+- name: kafka-users-tmp
+  emptyDir: { medium: Memory, sizeLimit: 16Mi }
+{{- end }}
 {{- end -}}
 {{- end -}}
 
@@ -394,5 +437,150 @@ args:
       echo "kafka-remote: no key store (see the copy-config log): remote access is off for this start"
     fi
     exec /etc/kafka/docker/run
+{{- end -}}
+{{- end -}}
+
+{{- /*
+  KF5, the users (SaslPlaintext and SaslSsl). kafkaRemote.usersScript: the kafka-users sidecar. It reads the users
+  from the mounted Secret kafka-remote-users (one file per name), never from an env list, so a user change never
+  restarts the broker. It waits for the broker on 9092, removes at start every axera-remote-* user the Secret no
+  longer has, applies every user, then every 30 seconds applies only what changed (by each file's sha256) and removes
+  the users gone. Per user: SCRAM-SHA-512 with 8192 iterations through --add-config-file (the file holds
+  SCRAM-SHA-512=iterations=8192,password=<pw>, without brackets, mode 0600 on a memory volume, deleted right after:
+  no password in argv), ALLOW Write on the literal topic *, DENY Write on the topic prefix __. It touches no user
+  without the axera-remote- prefix. It never exits: a failed step logs the step, the user and the exit code and is
+  tried again at the next poll. It never prints a tool's output or errors, which can echo the password. With the
+  Secret not mounted (its volume is optional), it changes nothing.
+*/}}
+{{- define "kafkaRemote.usersScript" -}}
+B=/opt/kafka/bin S=localhost:9092 U=/etc/kafka-remote-users W=/tmp/kafka-users P=axera-remote-
+NAME='^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$'
+umask 077
+mkdir -p "$W"
+log() { echo "kafka-users: $*"; }
+run() {
+  local step=$1 user=$2 rc
+  shift 2
+  "$@" >/dev/null 2>&1
+  rc=$?
+  [ "$rc" -eq 0 ] || log "$step $user: exit $rc"
+  return "$rc"
+}
+apply_user() {
+  local n=$1 u=$P$1 f="$W/scram" pw rc
+  pw=$(cat "$U/$n" 2>/dev/null)
+  if ! [[ $pw =~ ^[A-Za-z0-9]{16,}$ ]]; then
+    log "set the password of $u: not 16 or more letters and digits, skipped"
+    return 1
+  fi
+  printf 'SCRAM-SHA-512=iterations=8192,password=%s\n' "$pw" > "$f"
+  pw=
+  run "set the password of" "$u" "$B/kafka-configs.sh" --bootstrap-server "$S" --alter --entity-type users \
+    --entity-name "$u" --add-config-file "$f"
+  rc=$?
+  rm -f "$f"
+  [ "$rc" -eq 0 ] || return 1
+  run "allow writes for" "$u" "$B/kafka-acls.sh" --bootstrap-server "$S" --add --allow-principal "User:$u" \
+    --operation Write --topic '*' || return 1
+  run "deny internal-topic writes for" "$u" "$B/kafka-acls.sh" --bootstrap-server "$S" --add \
+    --deny-principal "User:$u" --operation Write --topic __ --resource-pattern-type prefixed || return 1
+}
+remove_user() {
+  local u=$P$1 out rc
+  if ! "$B/kafka-configs.sh" --bootstrap-server "$S" --alter --entity-type users --entity-name "$u" \
+    --delete-config SCRAM-SHA-512 >/dev/null 2>&1; then
+    # Already gone (an earlier try removed it) is done; still there is a failure, tried again at the next poll.
+    out=$("$B/kafka-configs.sh" --bootstrap-server "$S" --describe --entity-type users --entity-name "$u" 2>/dev/null)
+    rc=$?
+    if [ "$rc" -ne 0 ] || grep -q SCRAM-SHA-512 <<<"$out"; then
+      out=
+      log "remove the password of $u: exit $rc"
+      return 1
+    fi
+    out=
+  fi
+  run "remove the write ACL of" "$u" "$B/kafka-acls.sh" --bootstrap-server "$S" --remove --force \
+    --allow-principal "User:$u" --operation Write --topic '*' || return 1
+  run "remove the deny ACL of" "$u" "$B/kafka-acls.sh" --bootstrap-server "$S" --remove --force \
+    --deny-principal "User:$u" --operation Write --topic __ --resource-pattern-type prefixed || return 1
+}
+declare -A applied=()
+swept=0 absent=0
+until "$B/kafka-broker-api-versions.sh" --bootstrap-server "$S" >/dev/null 2>&1; do
+  log "waiting for the broker on 9092"
+  sleep 10
+done
+log "the broker answers on 9092"
+while true; do
+  if [ ! -e "$U/..data" ]; then
+    [ "$absent" -eq 1 ] || log "Secret kafka-remote-users is not mounted: no change"
+    absent=1
+  else
+    absent=0
+    declare -A want=()
+    for f in "$U"/*; do
+      n=${f##*/}
+      [ -f "$f" ] && [[ $n =~ $NAME ]] && want[$n]=$(sha256sum "$f" | cut -d' ' -f1)
+    done
+    if [ "$swept" -eq 0 ]; then
+      if out=$("$B/kafka-configs.sh" --bootstrap-server "$S" --describe --entity-type users 2>/dev/null); then
+        gone=0
+        for u in $(grep -o "'$P[a-z0-9-]*'" <<<"$out" | tr -d "'" | sort -u); do
+          n=${u#"$P"}
+          [ -n "${want[$n]:-}" ] && continue
+          remove_user "$n" && gone=$((gone + 1))
+        done
+        swept=1
+        log "start: removed $gone users the Secret no longer has"
+      else
+        log "list the users: exit $?"
+      fi
+      out=
+    fi
+    done_n=0 failed=0 removed=0
+    for n in "${!want[@]}"; do
+      [ "${applied[$n]:-}" = "${want[$n]}" ] && continue
+      if apply_user "$n"; then applied[$n]=${want[$n]}; done_n=$((done_n + 1)); log "applied $P$n"; else failed=$((failed + 1)); fi
+    done
+    for n in "${!applied[@]}"; do
+      [ -n "${want[$n]:-}" ] && continue
+      if remove_user "$n"; then unset "applied[$n]"; removed=$((removed + 1)); log "removed $P$n"; else failed=$((failed + 1)); fi
+    done
+    [ $((done_n + removed + failed)) -eq 0 ] || log "applied $done_n, removed $removed, failed $failed; next check in 30s"
+    unset want
+  fi
+  sleep 30
+done
+{{- end -}}
+
+{{- /*
+  kafkaRemote.sidecar: the kafka-users container, a list item; off or without SASL, nothing. Arguments: ctx, image
+  (the chart's rendered Kafka image) and readOnlyRoot (the chart's own read-only-root switch, as the broker has it).
+  It has no probes, so it never takes the pod out of the Service. Its memory limit is twice the peak KF6 measured,
+  and at least 256Mi.
+*/}}
+{{- define "kafkaRemote.sidecar" -}}
+{{- $ctx := .ctx -}}
+{{- if and (include "kafkaRemote.on" $ctx) (include "kafkaRemote.sasl" $ctx) -}}
+- name: kafka-users
+  image: {{ .image }}
+  command:
+    - bash
+    - -c
+    - |
+      {{- include "kafkaRemote.usersScript" $ctx | nindent 6 }}
+  env:
+    - { name: KAFKA_HEAP_OPTS, value: "-Xmx64m" }
+    - { name: LOG_DIR, value: /tmp/kafka-logs }
+  resources:
+    requests: { cpu: 10m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  {{- if .readOnlyRoot }}
+  securityContext:
+    readOnlyRootFilesystem: true
+  {{- end }}
+  volumeMounts:
+    - { name: kafka-remote-users, mountPath: /etc/kafka-remote-users, readOnly: true }
+    - { name: kafka-users-tmp, mountPath: /tmp }
 {{- end -}}
 {{- end -}}
