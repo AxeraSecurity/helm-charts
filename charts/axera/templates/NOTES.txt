@@ -169,6 +169,37 @@ WARNING: mcp.enabled=true but expose.type={{ $exposeType }} cannot route /api/mc
 WARNING: kafka-ui is published outside the cluster and has NO authentication: anyone who reaches it
          reads every topic. Prefer kubectl port-forward svc/kafka-ui 8080:8080.
 {{- end }}
+{{- if include "kafkaRemote.on" . }}
+{{- $r := include "kafkaRemote.values" . | fromJson }}
+
+Agents on other clusters (kafka.remoteAccess) write to the in-cluster Kafka at
+     {{ $r.advertisedHost }}:{{ include "kafkaRemote.advertisedPort" . }}    ({{ $r.securityProtocol }}; Service kafka-remote, {{ $r.serviceType }})
+{{- if include "kafkaRemote.sasl" . }}
+   Their Kafka users log in with SCRAM-SHA-512 (the agents' saslMechanism ScramSha512) and may only write:
+{{- range $r.users }}
+     axera-remote-{{ . }}    password: kubectl -n {{ $ns }} get secret kafka-remote-users -o jsonpath='{.data.{{ . }}}' | base64 -d
+{{- end }}
+{{- end }}
+{{- if include "kafkaRemote.tls" . }}
+   The CA certificate the agents trust (never copy kafka-remote-ca: it holds the CA key):
+     kubectl -n {{ $ns }} get secret {{ $r.tls.secretName | default "kafka-remote-tls" }} -o jsonpath='{.data.ca\.crt}' | base64 -d
+{{- end }}
+{{- $agentSecrets := list }}
+{{- if include "kafkaRemote.sasl" . }}{{ $agentSecrets = append $agentSecrets "kafka-sasl" }}{{ end }}
+{{- if include "kafkaRemote.tls" . }}{{ $agentSecrets = append $agentSecrets "kafka-ca" }}{{ end }}
+   Add each remote cluster's name to kafka.clusters, so its topics are created and Radar reads them
+   {{- if $agentSecrets }}, and
+   create its agent's Secret{{ if gt (len $agentSecrets) 1 }}s{{ end }} {{ join " and " $agentSecrets }} by hand in namespace axera{{ end }} (README, "Agents on other clusters").
+   Turning remote access off leaves the kafka-remote-* Secrets and the axera-remote-* users and ACLs in
+   the broker; the README has the commands that remove them.
+{{- if not (include "kafkaRemote.sasl" .) }}
+
+WARNING: kafka.remoteAccess.securityProtocol={{ $r.securityProtocol }}. No login: any pod on this cluster, and
+         anyone who reaches the port from outside, can read, write and delete every topic and change the
+         broker's settings. Ssl only encrypts. Use these modes only for a test, or behind a firewall that
+         admits the remote clusters' nodes alone, on a cluster whose workloads you trust.
+{{- end }}
+{{- end }}
 {{- if not .Values.networkPolicies.enabled }}
 
 WARNING: networkPolicies.enabled=false: every pod in the cluster can reach the Axera services

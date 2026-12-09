@@ -264,6 +264,9 @@ spec:
   policyTypes: [Ingress]
 {{- end }}
 {{- end }}
+{{- if not .Values.kafka.external }}
+{{- include "kafkaRemote.networkPolicy" (dict "ctx" . "labels" (include "axera.labels" .) "unrestricted" $kafkaUnrestricted) }}
+{{- end }}
 {{- $collectorNs := (.Values.meshMonitoring).collectorNamespace }}
 {{- if or (not $collectorNs) (eq $collectorNs .Values.global.namespace) }}
 ---

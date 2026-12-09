@@ -81,3 +81,119 @@
 {{- fail "kafka.remoteAccess.users: each name once" -}}
 {{- end -}}
 {{- end -}}
+
+{{- /*
+  KF3, the listener. The name stays REMOTE, with no SSL or SASL_ in it: the image's configure script refuses to start
+  when an advertised listener's name contains them and its own SSL or SASL variables are unset. The probes, Radar,
+  the API and the local agents keep using PLAINTEXT on 9092.
+*/}}
+{{- define "kafkaRemote.protocol" -}}
+{{- $r := include "kafkaRemote.values" . | fromJson -}}
+{{- get (dict "Plaintext" "PLAINTEXT" "Ssl" "SSL" "SaslPlaintext" "SASL_PLAINTEXT" "SaslSsl" "SASL_SSL") $r.securityProtocol -}}
+{{- end -}}
+
+{{- /* kafkaRemote.advertisedPort: the port the remote agents dial, the NodePort's or the load balancer's. */}}
+{{- define "kafkaRemote.advertisedPort" -}}
+{{- $r := include "kafkaRemote.values" . | fromJson -}}
+{{- if eq $r.serviceType "LoadBalancer" }}{{ int $r.port }}{{ else }}{{ int $r.nodePort }}{{ end -}}
+{{- end -}}
+
+{{- /* The suffixes of KAFKA_LISTENERS, KAFKA_ADVERTISED_LISTENERS and KAFKA_LISTENER_SECURITY_PROTOCOL_MAP; off, none. */}}
+{{- define "kafkaRemote.listeners" -}}
+{{- if include "kafkaRemote.on" . }},REMOTE://0.0.0.0:9094{{ end -}}
+{{- end -}}
+{{- define "kafkaRemote.advertised" -}}
+{{- if include "kafkaRemote.on" . -}}
+{{- $r := include "kafkaRemote.values" . | fromJson -}}
+,REMOTE://{{ $r.advertisedHost }}:{{ include "kafkaRemote.advertisedPort" . }}
+{{- end -}}
+{{- end -}}
+{{- define "kafkaRemote.protocolMap" -}}
+{{- if include "kafkaRemote.on" . }},REMOTE:{{ include "kafkaRemote.protocol" . }}{{ end -}}
+{{- end -}}
+
+{{- /* kafkaRemote.env: the broker's further variables, as env list items; off, nothing. */}}
+{{- define "kafkaRemote.env" -}}
+{{- if include "kafkaRemote.on" . -}}
+- { name: KAFKA_INTER_BROKER_LISTENER_NAME, value: "PLAINTEXT" }
+{{- end -}}
+{{- end -}}
+
+{{- /* kafkaRemote.containerPort: the broker's port list item; off, nothing. */}}
+{{- define "kafkaRemote.containerPort" -}}
+{{- if include "kafkaRemote.on" . -}}
+- { containerPort: 9094, name: remote }
+{{- end -}}
+{{- end -}}
+
+{{- /*
+  kafkaRemote.podToken: on, the Kafka pod gets no service-account token. Nothing in it calls the API, and the account
+  may read every Secret of the namespace. Off, nothing (the base's render).
+*/}}
+{{- define "kafkaRemote.podToken" -}}
+{{- if include "kafkaRemote.on" . -}}
+automountServiceAccountToken: false
+{{- end -}}
+{{- end -}}
+
+{{- /*
+  kafkaRemote.service: Service kafka-remote, a document of its own starting with ---; off, nothing.
+  Arguments: ctx (the chart's root context) and labels (the chart's rendered labels).
+  externalTrafficPolicy Cluster: any node forwards, so the broker can move between nodes.
+*/}}
+{{- define "kafkaRemote.service" -}}
+{{- $ctx := .ctx -}}
+{{- if include "kafkaRemote.on" $ctx -}}
+{{- $r := include "kafkaRemote.values" $ctx | fromJson }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-remote
+  namespace: {{ $ctx.Values.global.namespace }}
+  labels: {{- .labels | nindent 4 }}
+  {{- with $r.serviceAnnotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ $r.serviceType }}
+  externalTrafficPolicy: Cluster
+  selector: { app: kafka }
+  {{- if and (eq $r.serviceType "LoadBalancer") $r.loadBalancerSourceRanges }}
+  loadBalancerSourceRanges: {{- toYaml $r.loadBalancerSourceRanges | nindent 4 }}
+  {{- end }}
+  ports:
+    {{- if eq $r.serviceType "LoadBalancer" }}
+    - { name: remote, port: {{ int $r.port }}, targetPort: 9094, protocol: TCP }
+    {{- else }}
+    - { name: remote, port: 9094, targetPort: 9094, nodePort: {{ int $r.nodePort }}, protocol: TCP }
+    {{- end }}
+{{- end -}}
+{{- end -}}
+
+{{- /*
+  kafkaRemote.networkPolicy: NetworkPolicy allow-remote-agents-to-kafka, a document of its own starting with ---; off,
+  nothing. The chart includes it where networkPolicies.enabled holds and kafka.external doesn't. Arguments: ctx,
+  labels, and unrestricted (the public chart's networkPolicies.kafkaClients.unrestricted: there no policy selects
+  Kafka, so all its ports are open, and one that selected it for 9094 would close 9092 to every client).
+  From anywhere: NodePort traffic usually arrives NATed by the node, so a source rule would cut real agents.
+*/}}
+{{- define "kafkaRemote.networkPolicy" -}}
+{{- $ctx := .ctx -}}
+{{- if and (include "kafkaRemote.on" $ctx) (not .unrestricted) }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-remote-agents-to-kafka
+  namespace: {{ $ctx.Values.global.namespace }}
+  labels: {{- .labels | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app: kafka }
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 9094 }
+  policyTypes: [Ingress]
+{{- end -}}
+{{- end -}}

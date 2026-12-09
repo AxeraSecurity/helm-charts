@@ -1,0 +1,54 @@
+# Example: the agents of a remote cluster (cluster-a) writing to the in-cluster Kafka of a central Axera
+# platform with kafka.remoteAccess on (axera chart README, "Agents on other clusters"), SaslSsl. Made-up
+# values: replace cluster-a and kafka.example.com:30094 with yours.
+#
+# 1. On the platform, in its values: cluster-a in kafka.clusters (so its topics are created and Radar
+#    reads them) and in kafka.remoteAccess.users; then helm upgrade the platform.
+#
+# 2. On the platform cluster, take the user's password and the CA certificate to trust. Never copy
+#    kafka-remote-ca: it holds the CA key.
+#      kubectl -n axera-central get secret kafka-remote-users -o jsonpath='{.data.cluster-a}' | base64 -d > cluster-a.password
+#      kubectl -n axera-central get secret kafka-remote-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > kafka-remote-ca.crt
+#
+# 3. On this cluster, the namespace and the agent's two Secrets, so no password sits in a values file:
+#      kubectl create namespace axera
+#      kubectl label namespace axera pod-security.kubernetes.io/enforce=privileged \
+#        pod-security.kubernetes.io/audit=privileged pod-security.kubernetes.io/warn=privileged
+#      kubectl -n axera create secret generic kafka-sasl --from-literal=username=axera-remote-cluster-a \
+#        --from-file=password=cluster-a.password
+#      kubectl -n axera create secret generic kafka-ca --from-file=ca.crt=kafka-remote-ca.crt
+#      rm cluster-a.password
+#
+# 4. Install with an edited copy of this file:
+#      cp axera-force/examples/values-remote-bundled-kafka.yaml my-agent.yaml
+#      helm install axera-force axera/axera-force -n axera -f my-agent.yaml
+#
+# 5. Register the cluster in the platform under the same name.
+#
+# After a password rotation on the platform (its key deleted from kafka-remote-users, then helm upgrade),
+# replace kafka-sasl here and restart the agent:
+#      kubectl -n axera rollout restart daemonset/axera-agent
+global:
+  distribution: openshift
+
+# The name the platform knows this cluster by: its topics are cluster-a, cluster-a-process and
+# cluster-a-dns, and its Kafka user is axera-remote-cluster-a.
+clusterName: cluster-a
+
+# The pod and Service networks: a live install reads them; set them for helm template or GitOps renders.
+#   oc get network.config cluster -o jsonpath='{.status.clusterNetwork}{"\n"}{.status.serviceNetwork}'
+# podCIDR: 10.128.0.0/14
+# serviceCIDR: 172.30.0.0/16
+
+kafka:
+  # <kafka.remoteAccess.advertisedHost>:<nodePort, or port with a LoadBalancer>, as the platform's NOTES
+  # print it. Every node of this cluster must reach it.
+  bootstrapServers: kafka.example.com:30094
+  # The platform's kafka.remoteAccess.securityProtocol.
+  securityProtocol: SaslSsl
+  # The remote listener logs in with SCRAM-SHA-512 only.
+  saslMechanism: ScramSha512
+  createSecret: false        # kafka-sasl and kafka-ca are created in step 3
+
+integration:
+  create: true               # this cluster does not host the platform

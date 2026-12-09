@@ -26,7 +26,7 @@ for tool in helm yq python3 shasum; do
 done
 
 # The operator's internal/chart/kafka_remote_access_render_test.go pins the same bytes: change both copies together.
-PARTIAL_SHA256=4bba5b3dd7a2a13d73894ec1acee8c00357165e14296cdfd7f9b5f35adad0766
+PARTIAL_SHA256=111b6b06858959effad7052fce28b31987fe7b87116f9d403301f45ddc4b3720
 
 export KUBECONFIG=/dev/null
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/axera-kafka-remote.XXXXXX")
@@ -121,6 +121,116 @@ render() {
   yq eval-all -o=json -I=0 '.' "$out.yaml" > "$out.jsonl"
 }
 
+# 3. On: each distribution, protocol and Service type (KF3 onward).
+ONCASES="$WORK/oncases"
+: > "$ONCASES"
+for d in openshift k3s rke2 anthos vanilla; do
+  extra=(--set "global.distribution=$d" "${FIXED[@]}")
+  [ "$d" = anthos ] && extra+=("${ANTHOS[@]}")
+  for mode in Plaintext Ssl SaslPlaintext SaslSsl; do
+    for st in NodePort LoadBalancer; do
+      users=()
+      case $mode in Sasl*) users=(--set 'kafka.remoteAccess.users={cluster-a,cluster-b}') ;; esac
+      name="$d.$mode.$st"
+      args=("${extra[@]}" --set kafka.remoteAccess.enabled=true --set kafka.remoteAccess.advertisedHost=kafka.example.com
+        --set "kafka.remoteAccess.securityProtocol=$mode" --set "kafka.remoteAccess.serviceType=$st"
+        --set kafka.remoteAccess.nodePort=30095 --set kafka.remoteAccess.port=443
+        --set-string 'kafka.remoteAccess.serviceAnnotations.example\.com/internal=true'
+        --set 'kafka.remoteAccess.loadBalancerSourceRanges={198.51.100.0/24}' "${users[@]}")
+      render "$CHART" "$WORK/out/$name.on" "${args[@]}" || fail=1
+      printf '%s\t%s\t%s\t%s\n' "$name" "$d" "$mode" "$st" >> "$ONCASES"
+    done
+  done
+  # The policy's own condition: never under kafkaClients.unrestricted (no policy selects Kafka there) or with the
+  # policies off; on with hostNetwork false and no clients.
+  P=(--set kafka.remoteAccess.enabled=true --set kafka.remoteAccess.advertisedHost=192.0.2.10 --set kafka.remoteAccess.securityProtocol=Plaintext)
+  render "$CHART" "$WORK/out/$d.unrestricted.on" "${extra[@]}" "${P[@]}" --set networkPolicies.kafkaClients.unrestricted=true || fail=1
+  render "$CHART" "$WORK/out/$d.unrestricted.off" "${extra[@]}" --set networkPolicies.kafkaClients.unrestricted=true || fail=1
+  render "$CHART" "$WORK/out/$d.nopolicies.on" "${extra[@]}" "${P[@]}" --set networkPolicies.enabled=false || fail=1
+  render "$CHART" "$WORK/out/$d.nohostnet.on" "${extra[@]}" "${P[@]}" --set networkPolicies.kafkaClients.hostNetwork=false || fail=1
+done
+python3 -I - "$WORK/out" "$ONCASES" <<'PY' || fail=1
+import json, os, sys
+out, cases = sys.argv[1], sys.argv[2]
+def docs(path):
+    return [d for d in (json.loads(l) for l in open(path) if l.strip()) if isinstance(d, dict)]
+def find(ds, kind, name):
+    m = [d for d in ds if d.get("kind") == kind and d.get("metadata", {}).get("name") == name]
+    return m[0] if len(m) == 1 else None
+proto = {"Plaintext": "PLAINTEXT", "Ssl": "SSL", "SaslPlaintext": "SASL_PLAINTEXT", "SaslSsl": "SASL_SSL"}
+failures, n = [], 0
+for line in open(cases):
+    name, dist, mode, st = line.rstrip("\n").split("\t")
+    n += 1
+    ds = docs(f"{out}/{name}.on.jsonl")
+    sts = find(ds, "StatefulSet", "kafka")
+    pod = sts["spec"]["template"]["spec"]
+    kafka = [c for c in pod["containers"] if c["name"] == "kafka"][0]
+    env = {}
+    for e in kafka["env"]:
+        if e["name"] in env:
+            failures.append(f"{name}: {e['name']} set twice")
+        env[e["name"]] = e.get("value")
+    port = "30095" if st == "NodePort" else "443"
+    want = {
+        "KAFKA_LISTENERS": "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,REMOTE://0.0.0.0:9094",
+        "KAFKA_LISTENER_SECURITY_PROTOCOL_MAP": "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,REMOTE:" + proto[mode],
+        "KAFKA_INTER_BROKER_LISTENER_NAME": "PLAINTEXT",
+    }
+    for k, v in want.items():
+        if env.get(k) != v:
+            failures.append(f"{name}: {k} = {env.get(k)!r}, want {v!r}")
+    adv = env.get("KAFKA_ADVERTISED_LISTENERS") or ""
+    if not (adv.startswith("PLAINTEXT://kafka.axera-central.svc.") and adv.endswith(":9092,REMOTE://kafka.example.com:" + port)):
+        failures.append(f"{name}: KAFKA_ADVERTISED_LISTENERS = {adv!r}")
+    for l in (env["KAFKA_LISTENERS"] + "," + adv).split(","):
+        ln = l.split("://")[0]
+        if "SSL" in ln or "SASL_" in ln:
+            failures.append(f"{name}: listener name {ln}")
+    remote = [p for p in kafka.get("ports", []) if p.get("name") == "remote"]
+    if [p.get("containerPort") for p in remote] != [9094]:
+        failures.append(f"{name}: container port remote {remote}")
+    for probe in ("readinessProbe", "livenessProbe"):
+        if kafka.get(probe, {}).get("tcpSocket", {}).get("port") != 9092:
+            failures.append(f"{name}: {probe} not on 9092")
+    if pod.get("automountServiceAccountToken") is not False:
+        failures.append(f"{name}: the Kafka pod mounts a service-account token")
+    svc = find(ds, "Service", "kafka-remote")
+    if not svc:
+        failures.append(f"{name}: no Service kafka-remote"); continue
+    sp = svc["spec"]
+    if sp.get("type") != st or sp.get("externalTrafficPolicy") != "Cluster" or sp.get("selector") != {"app": "kafka"}:
+        failures.append(f"{name}: Service {sp.get('type')} {sp.get('externalTrafficPolicy')} {sp.get('selector')}")
+    if (svc["metadata"].get("annotations") or {}).get("example.com/internal") != "true":
+        failures.append(f"{name}: Service annotations {svc['metadata'].get('annotations')}")
+    ports = sp.get("ports") or []
+    if st == "NodePort":
+        if ports != [{"name": "remote", "port": 9094, "targetPort": 9094, "nodePort": 30095, "protocol": "TCP"}] or "loadBalancerSourceRanges" in sp:
+            failures.append(f"{name}: Service {ports} {sp.get('loadBalancerSourceRanges')}")
+    elif ports != [{"name": "remote", "port": 443, "targetPort": 9094, "protocol": "TCP"}] or sp.get("loadBalancerSourceRanges") != ["198.51.100.0/24"]:
+        failures.append(f"{name}: Service {ports} {sp.get('loadBalancerSourceRanges')}")
+    if not find(ds, "Service", "kafka"):
+        failures.append(f"{name}: Service kafka is gone")
+    np = find(ds, "NetworkPolicy", "allow-remote-agents-to-kafka")
+    if not np or np["spec"] != {"podSelector": {"matchLabels": {"app": "kafka"}}, "ingress": [{"ports": [{"protocol": "TCP", "port": 9094}]}], "policyTypes": ["Ingress"]}:
+        failures.append(f"{name}: allow-remote-agents-to-kafka {np and np['spec']}")
+    if not find(ds, "NetworkPolicy", "allow-agents-to-kafka"):
+        failures.append(f"{name}: allow-agents-to-kafka (9092) is gone")
+for dist in sorted({l.split("\t")[1] for l in open(cases)}):
+    pol = lambda ds: sorted(json.dumps(d, sort_keys=True) for d in ds if d.get("kind") == "NetworkPolicy")
+    on, off = docs(f"{out}/{dist}.unrestricted.on.jsonl"), docs(f"{out}/{dist}.unrestricted.off.jsonl")
+    if pol(on) != pol(off):
+        failures.append(f"{dist}: unrestricted, remote access on changes the NetworkPolicies")
+    if any(d.get("kind") == "NetworkPolicy" for d in docs(f"{out}/{dist}.nopolicies.on.jsonl")):
+        failures.append(f"{dist}: policies off renders a NetworkPolicy")
+    nh = docs(f"{out}/{dist}.nohostnet.on.jsonl")
+    if not find(nh, "NetworkPolicy", "allow-remote-agents-to-kafka"):
+        failures.append(f"{dist}: hostNetwork false with no clients drops the remote policy")
+if failures:
+    print("\n".join(failures)); sys.exit(1)
+print(f"on: {n} renders as each protocol and Service type asks")
+PY
+
 if [ -n "$AGAINST" ]; then
   mkdir -p "$WORK/archive"
   tar -xzf "$AGAINST" -C "$WORK/archive"
@@ -180,6 +290,16 @@ if failures:
     print("\n".join(failures)); sys.exit(1)
 print(f"off: {n} renders equal the archive (Secret values aside)")
 PY
+fi
+
+# 4. The remote cluster's agent example renders, pointed at the remote listener with SCRAM-SHA-512.
+FORCE="$ROOT/charts/axera-force"
+if ex=$(helm template axera-force "$FORCE" -n axera -f "$FORCE/examples/values-remote-bundled-kafka.yaml" \
+      --set podCIDR=10.128.0.0/14 2>/dev/null); then
+  grep -q 'kafka.example.com:30094' <<<"$ex" || err "the agent example does not dial kafka.example.com:30094"
+  grep -q 'SCRAM-SHA-512' <<<"$ex" || err "the agent example does not log in with SCRAM-SHA-512"
+else
+  err "charts/axera-force/examples/values-remote-bundled-kafka.yaml fails the render"
 fi
 
 [ "$fail" = 0 ] && echo "kafka-remote-access: PASS"
