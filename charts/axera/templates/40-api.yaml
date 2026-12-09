@@ -68,6 +68,7 @@ spec:
       securityContext:
         fsGroup: {{ .Values.global.dpKeysFsGroup | default 1001 }}
         fsGroupChangePolicy: OnRootMismatch
+        {{- with include "axera.podSeccompLine" . }}{{ . | nindent 8 }}{{- end }}
       {{- else }}
       # Default restricted/-v2 SCC: fsGroup is MustRunAs — OpenShift auto-assigns a GID from the
       # namespace's allowed range, which already makes the PVC writable. We deliberately do NOT
@@ -190,7 +191,9 @@ spec:
             - { name: kerberos-conf, mountPath: /etc/axera/kerberos/conf, readOnly: true }
             - { name: kerberos-rcache, mountPath: /var/tmp/krb5-rcache }
             {{- end }}
+            {{- with include "axera.writableMounts" (dict "ctx" . "paths" (list "tmp=/tmp")) }}{{ . | nindent 12 }}{{- end }}
       volumes:
+        {{- with include "axera.writableVolumes" (dict "ctx" . "names" (list "tmp")) }}{{ . | nindent 8 }}{{- end }}
         {{- with (include "axera.secretFilesVolumes" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 8 }}{{- end }}
         {{- if $krbOn }}
         - name: kerberos-keytab

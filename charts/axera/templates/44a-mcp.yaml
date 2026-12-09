@@ -57,6 +57,7 @@ spec:
     spec:
       serviceAccountName: axera-mcp-sa
       {{- with (include "axera.scheduling" (dict "component" "mcp" "ctx" .) | trim) }}{{ . | nindent 6 }}{{- end }}
+      {{- with include "axera.podSecurityContext" . }}{{ . | nindent 6 }}{{- end }}
       automountServiceAccountToken: false
       containers:
         - name: mcp
@@ -94,15 +95,16 @@ spec:
             runAsNonRoot: true
             capabilities: { drop: [ALL] }
             seccompProfile: { type: RuntimeDefault }
+            {{- with include "axera.readOnlyRootLine" . }}{{ . | nindent 12 }}{{- end }}
           # /healthz is the first middleware (ahead of CORS, auth, the licence check and the
           # database), so these probes see a hung or starved process and never a dependency outage.
           # Startup allows 5 min of seeding/startup work; liveness restarts after ~2 min unanswered.
           # probes.mode (values.yaml) picks httpGet /healthz or, for images without it, tcpSocket.
           {{- include "axera.healthProbes" (dict "port" 8080 "path" "/healthz" "ctx" .) | nindent 10 }}
-          {{- with (include "axera.secretFilesMounts" (dict "ctx" $ "vault" true) | trim) }}
+          {{- with (list (include "axera.secretFilesMounts" (dict "ctx" $ "vault" true) | trim) (include "axera.writableMounts" (dict "ctx" . "paths" (list "tmp=/tmp" "aspnet=/opt/app-root/.aspnet")) | trim) | compact | join "\n") }}
           volumeMounts: {{- . | nindent 12 }}
           {{- end }}
-      {{- with (include "axera.secretFilesVolumes" (dict "ctx" $ "vault" true) | trim) }}
+      {{- with (list (include "axera.secretFilesVolumes" (dict "ctx" $ "vault" true) | trim) (include "axera.writableVolumes" (dict "ctx" . "names" (list "tmp" "aspnet")) | trim) | compact | join "\n") }}
       volumes: {{- . | nindent 8 }}
       {{- end }}
 ---

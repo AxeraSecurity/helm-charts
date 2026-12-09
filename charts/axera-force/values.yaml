@@ -209,6 +209,13 @@ flow:
   # enableDnsTracking: true.
   dnsVisibility: false
   dnsTopic: ""                       # defaults to "<clusterName>-dns" (what Axera derives)
+  # Connection names, off by default. The flow agent also reads the first payload of each new TCP connection and
+  # keeps only names: the TLS server name, a proxy's CONNECT host, the AI path class of a plain-HTTP request, and the
+  # JA3/JA4 fingerprints, never the bytes. Calls through an HTTP proxy or made without a DNS lookup are then named.
+  # Only the fixed flow agent and pipeline (flowAgentFix, flowPipelineFix) carry them: on, the stock images swap even
+  # with DNS tracking off, and any other images.flowAgent or images.flowPipeline is refused unless it is that build
+  # from a mirror (by its last path segment and tag, or its digest).
+  connectionNames: false
   # North-south ingress lane. OpenShift only (it relies on OVN-Kubernetes): refused elsewhere.
   ingress:
     enabled: false
@@ -285,6 +292,25 @@ images:
 sensorPolicyFilterFix:
   replaces: "quay.io/cilium/tetragon:v1.7.1@sha256:afc9458ba4bc3f2795da3df6b03d88ce50e175ac3903027de8036e2046b84a02"
   image: "quay.io/axera/process-sensor:v1.7.1-axera-pf1@sha256:221cf0b8c6cfded692454f4a16a2ccf7ef633be34594e42b9c76310ec9d73c34"
+
+# Whole DNS names. With flow.enableDnsTracking on (the default), an images.flowAgent equal to `replaces` runs `image`
+# instead: the same upstream v1.11.3 rebuilt with three patches (whole DNS names, opt-in connection names, and no
+# agent thread left in a pod's network namespace), so DNS names reach Axera whole instead of cut at 31 bytes, and an
+# answer keeps its name. Any other images.flowAgent is kept as given. A private mirror: mirror both
+# images and set images.flowAgent and replaces to the mirrored stock image and image to the mirrored fix (or point
+# images.flowAgent at the mirrored fix directly: it is recognised by its last path segment and tag, or its digest).
+flowAgentFix:
+  replaces: "quay.io/netobserv/netobserv-ebpf-agent:v1.11.3-community@sha256:663e616091c9cb8b0c2061fc44117876f8d50c111df16da9c255d882cc439a74"
+  image: "quay.io/axera/flow-agent:v1.11.3-axera2@sha256:490fea448554b2f28c9e890eeb6b426c117c92119009f7eae24afa22bf62817a"
+
+# The flow pipeline follows the agent: the stock pipeline cuts the agent's whole names again when it decodes them.
+# Where the agent this chart renders is the fixed one (flowAgentFix swapped it, or images.flowAgent names it from
+# any registry), an images.flowPipeline equal to `replaces` runs `image`: the same v1.11.5 rebuilt on the patched
+# agent's decoding. A custom or pinned agent sends cut names, so its pipeline is kept; so is any other
+# images.flowPipeline. A private mirror: as for flowAgentFix.
+flowPipelineFix:
+  replaces: "quay.io/netobserv/flowlogs-pipeline:v1.11.5-community@sha256:d6c6a1cc9ac181689f9f317ae06f485d4dab19edc3aa3a083bc78d203b3be7b9"
+  image: "quay.io/axera/axera-flowlogs-pipeline:v1.11.5-axera2@sha256:48d7eb85d31e3f635aa0bae10854c1cc93371b444dc08ed925a563d2454e9839"
 
 # The shipper for Kafka over Kerberos. With kafka.saslMechanism Gssapi, an images.shipper equal to `replaces` runs
 # `image` instead: the same fluent-bit 4.2.8 with only the Cyrus GSSAPI plugin added (the stock image has none, so

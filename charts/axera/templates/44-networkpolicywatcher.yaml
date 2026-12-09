@@ -29,6 +29,7 @@ spec:
       # Uses its ServiceAccount token and namespace file (axera-sa itself mounts no token).
       automountServiceAccountToken: true
       {{- with (include "axera.scheduling" (dict "component" "networkPolicyWatcher" "ctx" .) | trim) }}{{ . | nindent 6 }}{{- end }}
+      {{- with include "axera.podSecurityContext" . }}{{ . | nindent 6 }}{{- end }}
       {{- $waited := include "axera.waitForDb" . }}
       {{- if $waited }}
       initContainers:
@@ -64,11 +65,11 @@ spec:
           # Startup allows 5 min of seeding/startup work; liveness restarts after ~2 min unanswered.
           {{- include "axera.healthProbes" (dict "port" 8080 "path" "/healthz" "ctx" .) | nindent 10 }}
           resources: {{- toYaml .Values.resources.networkPolicyWatcher | nindent 12 }}
-          {{- with printf "%s%s" (include "axera.pgCaAppMount" .) (include "axera.secretFilesMounts" (dict "ctx" $ "vault" true)) }}
+          {{- with printf "%s%s" (include "axera.pgCaAppMount" .) (include "axera.secretFilesMounts" (dict "ctx" $ "vault" true)) | list (include "axera.writableMounts" (dict "ctx" . "paths" (list "tmp=/tmp" "aspnet=/opt/app-root/.aspnet"))) | reverse | compact | join "\n" }}
           volumeMounts:
             {{- . | nindent 12 }}
           {{- end }}
-      {{- with printf "%s%s" (include "axera.pgCaAppVolume" .) (include "axera.secretFilesVolumes" (dict "ctx" $ "vault" true)) }}
+      {{- with printf "%s%s" (include "axera.pgCaAppVolume" .) (include "axera.secretFilesVolumes" (dict "ctx" $ "vault" true)) | list (include "axera.writableVolumes" (dict "ctx" . "names" (list "tmp" "aspnet"))) | reverse | compact | join "\n" }}
       volumes:
         {{- . | nindent 8 }}
       {{- end }}

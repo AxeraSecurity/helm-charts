@@ -15,14 +15,19 @@ spec:
   template:
     metadata:
       labels: { app: frontend }
+      annotations:
+        # The console reads frontend-env only at start (CSP_SCRIPT_SRC among it), so a change rolls the pod.
+        checksum/config: {{ include "axera.configMapChecksum" (dict "ctx" $ "names" (list "frontend-env")) }}
     spec:
       serviceAccountName: axera-sa
       {{- with (include "axera.scheduling" (dict "component" "frontend" "ctx" .) | trim) }}{{ . | nindent 6 }}{{- end }}
+      {{- with include "axera.podSecurityContext" . }}{{ . | nindent 6 }}{{- end }}
       containers:
         - name: frontend
           image: {{ include "axera.image" (dict "img" .Values.images.frontend "ctx" .) }}
           imagePullPolicy: Always
-          {{- with include "axera.appContainerSecurityContext" . }}
+          {{- /* A writable root: the image writes /app/public/env.js at start. */}}
+          {{- with include "axera.appContainerSecurityContextWritableRoot" . }}
           {{- . | nindent 10 }}
           {{- end }}
           ports:
@@ -40,9 +45,13 @@ spec:
           # v13.0.0 image, which has no such route, tcpSocket on 3000.
           # Startup allows 5 min of seeding/startup work; liveness restarts after ~2 min unanswered.
           {{- include "axera.healthProbes" (dict "port" 3000 "path" (printf "%s/healthz" .Values.frontend.basepath) "ctx" .) | nindent 10 }}
-          {{- with .Values.resources.frontend }}
-          resources: {{- toYaml . | nindent 12 }}
+          resources: {{- toYaml .Values.resources.frontend | nindent 12 }}
+          {{- with include "axera.writableMounts" (dict "ctx" . "paths" (list "tmp=/tmp")) }}
+          volumeMounts: {{- . | nindent 12 }}
           {{- end }}
+      {{- with include "axera.writableVolumes" (dict "ctx" . "names" (list "tmp")) }}
+      volumes: {{- . | nindent 8 }}
+      {{- end }}
 ---
 apiVersion: v1
 kind: Service
