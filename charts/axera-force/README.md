@@ -250,7 +250,9 @@ helm repo update
 
 Every install needs the namespace and the Kafka Secrets above, plus `clusterName` and
 `kafka.bootstrapServers` (and `podCIDR` on Anthos, vanilla Kubernetes and every offline render). The profiles ship inside the chart; `helm pull axera/axera-force --untar`
-gives you `axera-force/profiles/` and `axera-force/examples/`.
+gives you `axera-force/profiles/` and `axera-force/examples/`. For a platform whose in-cluster Kafka
+takes agents from other clusters (the axera chart's `kafka.remoteAccess`), start from
+`axera-force/examples/values-remote-bundled-kafka.yaml`: it lists each step on both clusters.
 
 ### k3s
 

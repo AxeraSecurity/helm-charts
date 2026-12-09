@@ -861,7 +861,7 @@
       "properties": {
         "external": {
           "type": "boolean",
-          "description": "true → use your Kafka cluster (no in-cluster Kafka, no kafka-ui). false → deploy a single-node KRaft Kafka in this namespace. It is advertised on its in-cluster DNS name in PLAINTEXT, so only agents on THIS cluster can produce to it: monitoring other clusters needs an external Kafka (profiles/values-external-data.yaml)."
+          "description": "true → use your Kafka cluster (no in-cluster Kafka, no kafka-ui). false → deploy a single-node KRaft Kafka in this namespace. It is advertised on its in-cluster DNS name in PLAINTEXT, so only agents on THIS cluster can produce to it, unless kafka.remoteAccess opens a second listener for agents on other clusters; or use an external Kafka (profiles/values-external-data.yaml)."
         },
         "storage": {
           "type": "string",
@@ -879,6 +879,88 @@
         "uiIstioHost": {
           "type": "string",
           "description": "expose.type=Istio only: publish kafka-ui on this host through the same gateway (unsafe: no authentication). Empty = not published."
+        },
+        "remoteAccess": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Opens a second listener on the bundled Kafka for agents on other clusters. Off by default. Tested on OpenShift. Never with kafka.external. Each remote cluster's name must also be in kafka.clusters. Plaintext and Ssl: No login: any pod on this cluster, and anyone who reaches the port from outside, can read, write and delete every topic and change the broker's settings. Ssl only encrypts. Use these modes only for a test, or behind a firewall that admits the remote clusters' nodes alone, on a cluster whose workloads you trust.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "Opens a second listener on the bundled Kafka for agents on other clusters. Off by default. Tested on OpenShift."
+            },
+            "serviceType": {
+              "type": "string",
+              "enum": [
+                "NodePort",
+                "LoadBalancer"
+              ],
+              "description": "How the listener is exposed."
+            },
+            "advertisedHost": {
+              "type": "string",
+              "maxLength": 253,
+              "pattern": "^(([A-Za-z0-9]([-A-Za-z0-9]{0,61}[A-Za-z0-9])?)(\\.[A-Za-z0-9]([-A-Za-z0-9]{0,61}[A-Za-z0-9])?)*)?$",
+              "description": "What the remote agents dial and the broker advertises: a VIP, a worker IP or a DNS name. No scheme, no port, no IPv6. Required when enabled."
+            },
+            "nodePort": {
+              "type": "integer",
+              "minimum": 30000,
+              "maximum": 32767,
+              "description": "NodePort only. It must be free on the cluster: a second install needs another one."
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535,
+              "description": "LoadBalancer only: the Service port."
+            },
+            "serviceAnnotations": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Annotations on the kafka-remote Service, for example an internal load balancer."
+            },
+            "loadBalancerSourceRanges": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "LoadBalancer only: the source ranges the load balancer admits."
+            },
+            "securityProtocol": {
+              "type": "string",
+              "enum": [
+                "Plaintext",
+                "Ssl",
+                "SaslPlaintext",
+                "SaslSsl"
+              ],
+              "description": "SaslSsl (default) or SaslPlaintext: one SCRAM-SHA-512 user per remote cluster, allowed to write only. Plaintext and Ssl: No login: any pod on this cluster, and anyone who reaches the port from outside, can read, write and delete every topic and change the broker's settings. Ssl only encrypts. Use these modes only for a test, or behind a firewall that admits the remote clusters' nodes alone, on a cluster whose workloads you trust."
+            },
+            "users": {
+              "type": "array",
+              "maxItems": 64,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+              },
+              "description": "One name per remote cluster (a DNS label). Its Kafka user is axera-remote-<name>; the passwords are generated into Secret kafka-remote-users. SaslPlaintext and SaslSsl only, and then at least one."
+            },
+            "tls": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "secretName": {
+                  "type": "string",
+                  "description": "Empty: the chart issues the certificate (Secrets kafka-remote-ca and kafka-remote-tls). Set: your Secret with tls.crt, tls.key and optionally ca.crt; the certificate must name advertisedHost. GitOps installs (helm template) set it and pre-create kafka-remote-users."
+                }
+              },
+              "description": "Ssl and SaslSsl: the listener's certificate."
+            }
+          }
         },
         "bootstrapServers": {
           "type": "string",
@@ -1654,7 +1736,12 @@
         },
         "cspScriptSrc": {
           "type": "string",
-          "enum": ["enforce", "report", "off", ""],
+          "enum": [
+            "enforce",
+            "report",
+            "off",
+            ""
+          ],
           "description": "The console's Content-Security-Policy script-src mode: enforce (the default; \"\" renders enforce) blocks scripts without the page's nonce, report only reports them, off sends no script-src."
         }
       }

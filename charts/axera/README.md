@@ -29,9 +29,11 @@ separate **axera-force** chart.
 | **(a) Full, one cluster** | `axera` in `axera-central` and `axera-force` in `axera` on the same cluster | in-cluster (lab, proof of concept) |
 | **(b) Central + remote agents** | `axera` on one cluster, `axera-force` on every monitored cluster | your Kafka and PostgreSQL |
 | **(c) Agent only** | `axera-force` on a cluster that reports to an existing platform | see the axera-force README |
+| **(d) Central + remote agents, in-cluster Kafka** | as (b), the agents writing to the platform's own Kafka | in-cluster, `kafka.remoteAccess` on |
 
 The in-cluster Kafka is single-node and PLAINTEXT, advertised on its in-cluster DNS name: only
-agents on the same cluster can reach it. Shape (b) needs your own Kafka.
+agents on the same cluster can reach it, unless `kafka.remoteAccess` opens a second listener for
+agents on other clusters (shape (d)). Shape (b) needs your own Kafka.
 
 ### (a) Full, one cluster
 
@@ -114,6 +116,12 @@ once; a new mint stops the previous one). The console has no screen for it yet.
 ### (c) Agent only
 
 Install only the axera-force chart (its README) and register the cluster in the existing platform.
+
+### (d) Central platform, remote agents on its in-cluster Kafka
+
+As (a), plus `kafka.remoteAccess` ([Agents on other clusters](#agents-on-other-clusters-kafkaremoteaccess)):
+the remote agents write to the platform's own Kafka through a second listener, with no Kafka of
+your own.
 
 ## Prerequisites
 
@@ -328,6 +336,93 @@ Groups: `axera-radar` reads the flow, `external-flows`, `ingress-flows` and `int
 topics, `axera-process` the process topics, `axera-dns` the DNS topics. The agent's ACLs are in the
 axera-force README.
 
+### Agents on other clusters (`kafka.remoteAccess`)
+
+Agents on other clusters can write to the in-cluster Kafka through a second listener on port 9094,
+exposed by Service `kafka-remote` (NodePort or LoadBalancer). Off by default; tested on OpenShift;
+never with `kafka.external`. One broker, as before. Radar, the API and the local agents keep using
+`kafka:9092`.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `kafka.remoteAccess.enabled` | `false` | opens the second listener |
+| `kafka.remoteAccess.serviceType` | `NodePort` | `NodePort` or `LoadBalancer` |
+| `kafka.remoteAccess.advertisedHost` | none | required when enabled: what the remote agents dial and the broker advertises (a VIP, a worker IP or a DNS name; no scheme, port or IPv6). For LoadBalancer, an address you reserve or a DNS name you point at the load balancer |
+| `kafka.remoteAccess.nodePort` | `30094` | NodePort only, 30000 to 32767; it must be free on the cluster, so a second install needs another one |
+| `kafka.remoteAccess.port` | `9094` | LoadBalancer only: the Service port |
+| `kafka.remoteAccess.serviceAnnotations` | `{}` | for example an internal load balancer |
+| `kafka.remoteAccess.loadBalancerSourceRanges` | `[]` | LoadBalancer only |
+| `kafka.remoteAccess.securityProtocol` | `SaslSsl` | `Plaintext`, `Ssl`, `SaslPlaintext` or `SaslSsl` |
+| `kafka.remoteAccess.users` | `[]` | one name per remote cluster (a DNS label, at most 64); SaslPlaintext and SaslSsl only, and then at least one |
+| `kafka.remoteAccess.tls.secretName` | `""` | empty: the chart issues the certificate; set: your Secret with `tls.crt` (chain allowed), `tls.key` (PKCS#1, PKCS#8 or SEC1) and optionally `ca.crt`, naming `advertisedHost` |
+
+**SaslSsl and SaslPlaintext.** Each name in `users` is a Kafka user `axera-remote-<name>` that logs in
+with SCRAM-SHA-512 and may only write to topics that exist, never the internal `__` ones: it can't
+read, create, delete or change anything. Its password is generated into Secret `kafka-remote-users`
+(one key per name) and never sits in a values file. A sidecar in the Kafka pod, `kafka-users`, applies
+the users within 2 minutes of a change to that Secret; open connections log in again every 10
+minutes, so a removed or rotated password stops working within 10 minutes. To rotate a password,
+delete its key from `kafka-remote-users` and run `helm upgrade`. The in-cluster listener on 9092 is
+unchanged and keeps no login.
+
+**Plaintext and Ssl.** No login: any pod on this cluster, and anyone who reaches the port from
+outside, can read, write and delete every topic and change the broker's settings. Ssl only encrypts.
+Use these modes only for a test, or behind a firewall that admits the remote clusters' nodes alone,
+on a cluster whose workloads you trust.
+
+**The certificate** (Ssl and SaslSsl, `tls.secretName` empty). The chart creates a CA once (Secret
+`kafka-remote-ca`, 10 years; it holds the CA key and never leaves this namespace) and issues the
+listener's certificate from it into Secret `kafka-remote-tls` (`tls.crt`, `tls.key`, `ca.crt`), valid
+730 days for `advertisedHost`. A `helm upgrade` issues it again when `advertisedHost` changes or
+within its last 30 days, from the same CA, so the remote agents keep trusting it; the Kafka pod then
+restarts once. Run a `helm upgrade` within those 30 days, or bring your own certificate. With
+your own (`tls.secretName`), replace the Secret to renew it and restart the Kafka pod. The three
+Secrets carry `helm.sh/resource-policy: keep`. With `secrets.create=false` or
+`secrets.source: Files`, create `kafka-remote-users` (and `kafka-remote-tls`, or set
+`tls.secretName`) yourself. GitOps installs (`helm template`) do the same: without `lookup`, every
+render would issue a new CA and new passwords.
+
+**On the platform,** for each remote cluster: add its registered name to `kafka.clusters`, so its
+topics are created and Radar reads them (a write to a missing topic fails), and to
+`kafka.remoteAccess.users`. NetworkPolicy `allow-remote-agents-to-kafka` admits 9094 to the Kafka
+pod from any source, because NodePort traffic usually arrives NATed by the node. With remote access
+on, the Kafka pod gets no service-account token.
+
+**On each remote cluster,** in the agent namespace `axera`, create the agent's two Secrets by hand
+so no password sits in a CR (`charts/axera-force/examples/values-remote-bundled-kafka.yaml` is a
+complete example):
+
+```bash
+# On the platform cluster: the user's password and the CA certificate to trust.
+kubectl -n <ns> get secret kafka-remote-users -o jsonpath='{.data.cluster-a}' | base64 -d > cluster-a.password
+kubectl -n <ns> get secret kafka-remote-tls -o jsonpath='{.data.ca\.crt}' | base64 -d > kafka-remote-ca.crt
+# On the remote cluster:
+kubectl -n axera create secret generic kafka-sasl --from-literal=username=axera-remote-cluster-a \
+  --from-file=password=cluster-a.password
+kubectl -n axera create secret generic kafka-ca --from-file=ca.crt=kafka-remote-ca.crt
+rm cluster-a.password
+```
+
+Never copy `kafka-remote-ca`: it holds the CA key. Then install `axera-force` with
+`kafka.bootstrapServers: <advertisedHost>:<nodePort, or port for LoadBalancer>`, the listener's
+`securityProtocol`, `saslMechanism: ScramSha512` and `createSecret: false`. After a rotation, update
+`kafka-sasl` and restart the agent pods.
+
+**Turning it off** removes the listener, the Service, the policy and the sidecar; the Kafka pod
+restarts once. It leaves the three Secrets and the `axera-remote-*` users and their ACLs in the
+broker. They do nothing while off, and turning it on again reuses them with the same passwords. To
+remove a user for good, run these from the Kafka pod before turning it off:
+
+```bash
+U=axera-remote-cluster-a
+kubectl -n <ns> exec kafka-0 -c kafka -- /opt/kafka/bin/kafka-configs.sh --bootstrap-server localhost:9092 \
+  --alter --entity-type users --entity-name $U --delete-config SCRAM-SHA-512
+kubectl -n <ns> exec kafka-0 -c kafka -- /opt/kafka/bin/kafka-acls.sh --bootstrap-server localhost:9092 \
+  --remove --force --allow-principal User:$U --operation Write --topic '*'
+kubectl -n <ns> exec kafka-0 -c kafka -- /opt/kafka/bin/kafka-acls.sh --bootstrap-server localhost:9092 \
+  --remove --force --deny-principal User:$U --operation Write --topic __ --resource-pattern-type prefixed
+```
+
 ### Data tier guard
 
 The chart records on its Secrets where the data lives (internal or external PostgreSQL and Kafka,
@@ -467,6 +562,7 @@ because an offline render would otherwise resolve to vanilla.
 | `istio.*` | | VirtualService, Gateway, Job sidecar opt-out |
 | `images.postgres.flavor` | `auto` | `rhel` or `alpine` |
 | `postgres.*`, `kafka.*` | in-cluster | data tier |
+| `kafka.remoteAccess.*` | off | agents on other clusters write to the in-cluster Kafka (see above) |
 | `secrets.*`, `dataTier.allowChange` | | see above; `secrets.source` `Kubernetes` or `Files` |
 | `networkPolicies.*`, `monitoring.*` | | see above |
 | `scheduling.<component>` | `{}` | nodeSelector, affinity, tolerations, priorityClassName |

@@ -54,6 +54,7 @@ ANTHOS=(--set istio.virtualService.gateway=istio-system/axera-gateway)
 OPTIONAL=(--set ai.enabled=true --set mcp.enabled=true --set allowDropMonitor.enabled=true --set kafka.enableUI=true)
 KERBEROS=(--set kerberos.enabled=true --set kerberos.keytabSecret=axera-kerberos --set kerberos.realm=TEST.INVALID)
 OFF=(--set podSecurity.readOnlyRootFilesystem=false --set podSecurity.seccompProfile=none)
+REMOTE=(--set kafka.remoteAccess.enabled=true --set kafka.remoteAccess.advertisedHost=192.0.2.10 --set 'kafka.remoteAccess.users={cluster-a}')
 
 # Fill a profile's "<<< FILL" placeholders, each with a value of its type.
 fill() {
@@ -103,6 +104,12 @@ for d in openshift k3s rke2 anthos vanilla; do
   case_ "$d" --set "global.distribution=$d" "${extra[@]}"
   case_ "$d-optional" --set "global.distribution=$d" "${extra[@]}" "${OPTIONAL[@]}"
   case_ "$d-optional-kerberos" --set "global.distribution=$d" "${extra[@]}" "${OPTIONAL[@]}" "${KERBEROS[@]}"
+  # Remote access to the in-cluster Kafka (its init step, start wrapper and users sidecar). Not in the base archive.
+  if [ -z "$AGAINST" ]; then
+    case_ "$d-kafka-remote-saslssl" --set "global.distribution=$d" "${extra[@]}" "${OPTIONAL[@]}" "${REMOTE[@]}"
+    case_ "$d-kafka-remote-plaintext" --set "global.distribution=$d" "${extra[@]}" "${OPTIONAL[@]}" "${REMOTE[@]}" \
+      --set kafka.remoteAccess.securityProtocol=Plaintext
+  fi
 done
 for f in "$CHART"/profiles/*.yaml "$CHART"/examples/*.yaml; do
   base=$(basename "$f" .yaml)

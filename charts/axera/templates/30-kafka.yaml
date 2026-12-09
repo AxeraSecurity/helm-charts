@@ -1,9 +1,11 @@
+{{- include "kafkaRemote.validate" . }}
 {{- include "axera.init" . }}
 {{- if not .Values.kafka.external }}
 {{- /*
   Single-node KRaft broker (broker + controller in one process) for an all-in-one install. It is
   advertised on its in-cluster DNS name in PLAINTEXT, so only producers inside this cluster can use
-  it: monitoring more than one cluster needs your own Kafka (kafka.external=true).
+  it, unless kafka.remoteAccess opens a second listener for agents on other clusters
+  (templates/_kafka-remote.tpl); or use your own Kafka (kafka.external=true).
 
   Data directory: KAFKA_LOG_DIRS points INTO the volume, at a subdirectory. Without it Kafka falls
   back to a directory in the container's writable layer (every message and consumer offset lost on
@@ -59,8 +61,12 @@ spec:
   template:
     metadata:
       labels: { app: kafka }
+      {{- with include "kafkaRemote.podAnnotations" . }}
+      annotations: {{- . | nindent 8 }}
+      {{- end }}
     spec:
       serviceAccountName: axera-sa
+      {{- with include "kafkaRemote.podToken" . }}{{ . | nindent 6 }}{{- end }}
       {{- with (include "axera.scheduling" (dict "component" "kafka" "ctx" .) | trim) }}{{ . | nindent 6 }}{{- end }}
       securityContext:
         fsGroup: 0
@@ -77,27 +83,31 @@ spec:
             - |
               set -e
               cp -RL /opt/kafka/config/. /mnt/config/
+              {{- with include "kafkaRemote.initScript" . }}{{ . | nindent 14 }}{{- end }}
           {{- with include "axera.readOnlyRootLine" . }}
           securityContext: {{- . | nindent 12 }}
           {{- end }}
           volumeMounts:
             - { name: config, mountPath: /mnt/config }
+            {{- with include "kafkaRemote.initMounts" . }}{{ . | nindent 12 }}{{- end }}
             {{- with include "axera.writableMounts" (dict "ctx" . "paths" (list "tmp=/tmp")) }}{{ . | nindent 12 }}{{- end }}
       containers:
         - name: kafka
           image: {{ include "axera.image" (dict "img" .Values.images.kafka "ctx" .) }}
+          {{- with include "kafkaRemote.args" . }}{{ . | nindent 10 }}{{- end }}
           ports:
             - { containerPort: 9092, name: plaintext }
             - { containerPort: 9093, name: controller }
+            {{- with include "kafkaRemote.containerPort" . }}{{ . | nindent 12 }}{{- end }}
           env:
             - { name: KAFKA_NODE_ID, value: "1" }
             - { name: KAFKA_PROCESS_ROLES, value: "broker,controller" }
-            - { name: KAFKA_LISTENERS, value: "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093" }
+            - { name: KAFKA_LISTENERS, value: "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093{{ include "kafkaRemote.listeners" . }}" }
             - name: KAFKA_ADVERTISED_LISTENERS
-              value: "PLAINTEXT://kafka.{{ .Values.global.namespace }}.svc.{{ include "axera.clusterDnsDomain" . }}:9092"
+              value: "PLAINTEXT://kafka.{{ .Values.global.namespace }}.svc.{{ include "axera.clusterDnsDomain" . }}:9092{{ include "kafkaRemote.advertised" . }}"
             - { name: KAFKA_CONTROLLER_QUORUM_VOTERS, value: "1@localhost:9093" }
             - { name: KAFKA_CONTROLLER_LISTENER_NAMES, value: "CONTROLLER" }
-            - { name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP, value: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT" }
+            - { name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP, value: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT{{ include "kafkaRemote.protocolMap" . }}" }
             - { name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR, value: "1" }
             # With topic provisioning Create (the default here) Radar creates every topic it consumes
             # with its lane profile (retention 2 h), so a producer may not auto-create one with the
@@ -108,6 +118,7 @@ spec:
               valueFrom: { configMapKeyRef: { name: kafka-cluster-id, key: clusterId } }
             # On the PVC mounted at /var/lib/kafka/data, one level down (see the header).
             - { name: KAFKA_LOG_DIRS, value: "/var/lib/kafka/data/kraft-combined-logs" }
+            {{- with include "kafkaRemote.env" . }}{{ . | nindent 12 }}{{- end }}
           {{- with include "axera.readOnlyRootLine" . }}
           securityContext: {{- . | nindent 12 }}
           {{- end }}
@@ -125,9 +136,11 @@ spec:
             initialDelaySeconds: 60
             {{- include "axera.livenessBudget" . | nindent 12 }}
           resources: {{- toYaml .Values.resources.kafka | nindent 12 }}
+        {{- with include "kafkaRemote.sidecar" (dict "ctx" . "image" (include "axera.image" (dict "img" .Values.images.kafka "ctx" .)) "readOnlyRoot" (include "axera.readOnlyRoot" .)) }}{{ . | nindent 8 }}{{- end }}
       volumes:
         - name: config
           emptyDir: {}
+        {{- with include "kafkaRemote.volumes" . }}{{ . | nindent 8 }}{{- end }}
         {{- with include "axera.writableVolumes" (dict "ctx" . "names" (list "tmp" "logs")) }}{{ . | nindent 8 }}{{- end }}
   volumeClaimTemplates:
     - metadata:
@@ -151,4 +164,5 @@ spec:
   selector: { app: kafka }
   ports:
     - { name: plaintext, port: 9092, targetPort: 9092 }
+{{- include "kafkaRemote.service" (dict "ctx" . "labels" (include "axera.labels" .)) }}
 {{- end }}
