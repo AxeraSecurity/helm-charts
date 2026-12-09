@@ -317,8 +317,9 @@ postgres:
 kafka:
   # true  → use your Kafka cluster (no in-cluster Kafka, no kafka-ui).
   # false → deploy a single-node KRaft Kafka in this namespace. It is advertised on its in-cluster
-  #         DNS name in PLAINTEXT, so only agents on THIS cluster can produce to it: monitoring
-  #         other clusters needs an external Kafka (profiles/values-external-data.yaml).
+  #         DNS name in PLAINTEXT, so only agents on THIS cluster can produce to it, unless
+  #         kafka.remoteAccess below opens a second listener for agents on other clusters; or use an
+  #         external Kafka (profiles/values-external-data.yaml).
   external: false
 
   # Used when external=false.
@@ -335,6 +336,41 @@ kafka:
   # expose.type=Istio only: publish kafka-ui on this host through the same gateway (unsafe: no
   # authentication). Empty = not published.
   uiIstioHost: ""
+
+  # Agents on other clusters write to this Kafka through a second listener (off by default; tested on
+  # OpenShift). Never with external=true. Each remote cluster's name must also be in kafka.clusters, so its
+  # topics are created and read; its agents dial advertisedHost and log in as axera-remote-<name>.
+  remoteAccess:
+    enabled: false
+    # NodePort or LoadBalancer.
+    serviceType: NodePort
+    # What the remote agents dial and the broker advertises: a VIP, a worker IP or a DNS name. No scheme,
+    # no port, no IPv6. Required when enabled. For LoadBalancer, an address you reserve or a DNS name you
+    # point at the load balancer.
+    advertisedHost: ""
+    # NodePort only (30000-32767). It must be free on the cluster: a second install needs another one.
+    nodePort: 30094
+    # LoadBalancer only: the Service port.
+    port: 9094
+    serviceAnnotations: {}
+    # LoadBalancer only.
+    loadBalancerSourceRanges: []
+    # SaslSsl (default) or SaslPlaintext: one SCRAM-SHA-512 user per remote cluster, allowed to write only.
+    # Plaintext and Ssl: No login: any pod on this cluster, and anyone who reaches the port from outside, can
+    # read, write and delete every topic and change the broker's settings. Ssl only encrypts. Use these modes
+    # only for a test, or behind a firewall that admits the remote clusters' nodes alone, on a cluster whose
+    # workloads you trust.
+    securityProtocol: SaslSsl
+    # One name per remote cluster (a DNS label, at most 64). Sasl* only, and then at least one. The
+    # passwords are generated into Secret kafka-remote-users and never sit here; remove a name's key from
+    # that Secret to rotate it.
+    users: []
+    tls:
+      # Empty: the chart issues the certificate (Secrets kafka-remote-ca and kafka-remote-tls, valid 730
+      # days, issued again within its last 30 days on the next render). Set: your Secret with tls.crt,
+      # tls.key and optionally ca.crt; the certificate must name advertisedHost. GitOps installs (helm
+      # template) set it and pre-create kafka-remote-users, as they do the platform's other generated Secrets.
+      secretName: ""
 
   # Used when external=true (the Radar Kafka client in any mode).
   bootstrapServers: ""        # host1:9093,host2:9093,host3:9093
