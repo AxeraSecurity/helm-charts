@@ -236,7 +236,7 @@ process:
   # AI signals: report which processes open GPU devices, model files and credential files. Off by default.
   # On, a second policy (axera-force-files-<namespace>, one security_file_open hook, at most one event per
   # process and file every five minutes) and the shipper's file branch: the file's kind and name only, never
-  # its contents. Needs installTracingPolicy. Tested on OpenShift.
+  # its contents. Needs installTracingPolicy.
   aiSignals: false
   # Exec visibility: also ship process exec events (runtime-exec detection). Off by default: the
   # highest-volume stream.

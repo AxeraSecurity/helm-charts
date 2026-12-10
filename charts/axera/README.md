@@ -339,7 +339,7 @@ axera-force README.
 ### Agents on other clusters (`kafka.remoteAccess`)
 
 Agents on other clusters can write to the in-cluster Kafka through a second listener on port 9094,
-exposed by Service `kafka-remote` (NodePort or LoadBalancer). Off by default; tested on OpenShift;
+exposed by Service `kafka-remote` (NodePort or LoadBalancer). Off by default;
 never with `kafka.external`. One broker, as before. Radar, the API and the local agents keep using
 `kafka:9092`.
 
@@ -581,6 +581,28 @@ because an offline render would otherwise resolve to vanilla.
 ## Upgrading
 
 Within 3.x: `helm upgrade` with the same `-f` files as the install.
+
+### 3.5.0 to 3.6.0
+
+- Axera 19.16.0. The schema moves to 166 application migrations (`NotificationCenter`, `Approvals`,
+  `AiDetectors`, `EgressDeniedDomains`) and 80 analytics migrations (`GpuHourly`,
+  `AiAccessScopeAndDenied`, `InventoryMcpExposed`, `AiDetectorRuns`, `AiFirstSeen`,
+  `RuntimeFileFacts`). The new ones add tables and columns with defaults; nothing is dropped or
+  rewritten. Both migration Jobs have new names and run once on the upgrade; every block is guarded,
+  so a rerun changes nothing. The pods wait for `EgressDeniedDomains`, Radar also for
+  `RuntimeFileFacts`. With an external PostgreSQL the pods do not wait: check that both Jobs
+  completed (`kubectl -n <ns> get jobs`).
+- Custom roles get the two new permissions from the ones they hold: Incident Read gives Notifications
+  Read, Incident Manage gives Notifications Read and Manage, and Audit (Read or Manage) gives
+  Approvals Read.
+- In its first minutes the API moves the incident notification channels into the new notification
+  center, once. They send for the same incidents as before; a resolved incident now also closes its
+  OpsGenie alert.
+- Only the Axera pods restart: their images change, and their migration wait names the new
+  migrations. PostgreSQL, Kafka and the other pods keep running.
+- New, off by default: `kafka.remoteAccess` lets agents on other clusters write to the in-cluster
+  Kafka through a second listener with TLS and SCRAM users (see "Agents on other clusters"). Off,
+  the Kafka pod is the same as in 3.5.0.
 
 ### 3.4.0 to 3.5.0
 

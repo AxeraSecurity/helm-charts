@@ -345,7 +345,7 @@ patch to copy and apply yourself.
 | `flow.dnsVisibility`, `flow.udp`, `flow.enablePktDrops` | `false`, `true`, `false` | Flow lanes. |
 | `flow.connectionNames` | `false` | Name each new TCP connection from its first payload: TLS server name, a proxy's CONNECT host, the AI path class of a plain-HTTP request, JA3/JA4 (never the bytes). Needs `flowAgentFix` and `flowPipelineFix`'s images: on, the default images swap; another `images.flowAgent` or `images.flowPipeline` is refused unless it is that build from a mirror. |
 | `process.observe.*`, `process.execExport` | application namespaces, `false` | What the process sensor ships. |
-| `process.aiSignals` | `false` | Report which processes open GPU devices, model files and credential files: a second policy (`axera-force-files-<namespace>`, one file-open hook, at most one event per process and file every five minutes) and the shipper's file branch; the file's kind and name only, never its contents. Needs `process.installTracingPolicy`. Tested on OpenShift. Off, the chart renders exactly what 2.4.0 renders. |
+| `process.aiSignals` | `false` | Report which processes open GPU devices, model files and credential files: a second policy (`axera-force-files-<namespace>`, one file-open hook, at most one event per process and file every five minutes) and the shipper's file branch; the file's kind and name only, never its contents. Needs `process.installTracingPolicy`. Off, the chart renders exactly what 2.4.0 renders. |
 | `images.*` | pinned by digest | `flowAgent`, `flowPipeline`, `processSensor`, `shipper`, `capture`, `auditForwarder`. |
 | `flowAgentFix.*`, `flowPipelineFix.*` | the fixed images | With `flow.enableDnsTracking` or `flow.connectionNames` on, the default `images.flowAgent` runs as this rebuild (whole DNS names), and the default `images.flowPipeline` follows it. |
 | `sensorPolicyFilterFix.*` | the fix image | With a CRI socket hint in effect, the default `images.processSensor` runs as this rebuild instead (see 2.1.1 to 2.2.0). |
@@ -575,6 +575,15 @@ kubectl apply --server-side --force-conflicts -f axera-force/crds/
 
 Renders without cluster access (GitOps) must carry `global.distribution` and `podCIDR`, and
 `--include-crds` for the CRDs.
+
+### 2.4.0 to 2.5.0
+
+- Released with Axera 19.16.0. The agent images and the CRDs do not change, so there is no CRD step.
+  With `process.aiSignals` off (the default) no pod changes: the agent pods do not restart.
+- New, off by default: `process.aiSignals` reports which processes open GPU devices, model files and
+  credential files (see "Main values"); it needs `process.installTracingPolicy`. On, it adds the
+  policy `axera-force-files-<namespace>` and the shipper's file branch, so the agent pods restart
+  once.
 
 ### 2.3.0 to 2.4.0
 
