@@ -10397,3 +10397,628 @@ BEGIN
     END IF;
 END $EF$;
 COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE TABLE "NotificationChannels" (
+        "Id" uuid NOT NULL,
+        "Name" character varying(256) NOT NULL,
+        "Kind" character varying(32) NOT NULL,
+        "Enabled" boolean NOT NULL,
+        "Endpoint" character varying(8192),
+        "EmailServerId" uuid,
+        "SmsGatewayId" uuid,
+        "Recipients" text[] NOT NULL,
+        "LegacyIncidentChannelId" uuid,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        "UpdatedBy" character varying(256),
+        CONSTRAINT "PK_NotificationChannels" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE TABLE "NotificationConditionStates" (
+        "Key" character varying(512) NOT NULL,
+        "State" character varying(64) NOT NULL,
+        "Detail" jsonb,
+        "ChangedAt" timestamp with time zone NOT NULL,
+        "CheckedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_NotificationConditionStates" PRIMARY KEY ("Key")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE TABLE "NotificationDeliveries" (
+        "Id" uuid NOT NULL,
+        "EventId" uuid,
+        "RuleId" uuid NOT NULL,
+        "ChannelId" uuid NOT NULL,
+        "Kind" character varying(16) NOT NULL,
+        "Status" character varying(16) NOT NULL,
+        "Attempts" integer NOT NULL,
+        "NextAttemptAt" timestamp with time zone,
+        "LeaseUntil" timestamp with time zone,
+        "LastError" character varying(500),
+        "RecipientsMasked" character varying(2048),
+        "ProviderMessageId" character varying(256),
+        "DigestId" uuid,
+        "HourStart" timestamp with time zone,
+        "DedupeKey" character varying(768),
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "SentAt" timestamp with time zone,
+        CONSTRAINT "PK_NotificationDeliveries" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE TABLE "NotificationEmailServers" (
+        "Id" uuid NOT NULL,
+        "Name" character varying(256) NOT NULL,
+        "Host" character varying(512) NOT NULL,
+        "Port" integer NOT NULL,
+        "Security" character varying(16) NOT NULL,
+        "CaCertPem" text,
+        "AllowInsecureTls" boolean NOT NULL,
+        "Username" character varying(512),
+        "Password" character varying(4096),
+        "FromAddress" character varying(320) NOT NULL,
+        "FromName" character varying(256) NOT NULL DEFAULT 'Axera',
+        "IsDefault" boolean NOT NULL,
+        "Enabled" boolean NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        "UpdatedBy" character varying(256),
+        CONSTRAINT "PK_NotificationEmailServers" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE TABLE "NotificationEvents" (
+        "Id" uuid NOT NULL,
+        "Type" character varying(64) NOT NULL,
+        "Severity" integer NOT NULL,
+        "OccurredAt" timestamp with time zone NOT NULL,
+        "Subject" character varying(512) NOT NULL,
+        "Cluster" character varying(256),
+        "Namespace" character varying(256),
+        "Detector" character varying(128),
+        "Title" character varying(512) NOT NULL,
+        "Facts" jsonb NOT NULL DEFAULT ('[]'::jsonb),
+        "LinkPath" character varying(1024),
+        "DedupeKey" character varying(768) NOT NULL,
+        "Source" character varying(128),
+        "OnlyRuleId" uuid,
+        "RoutedAt" timestamp with time zone,
+        CONSTRAINT "PK_NotificationEvents" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE TABLE "NotificationRules" (
+        "Id" uuid NOT NULL,
+        "Name" character varying(256) NOT NULL,
+        "Enabled" boolean NOT NULL,
+        "EventTypes" text[] NOT NULL,
+        "MinSeverity" integer NOT NULL,
+        "Clusters" text[] NOT NULL,
+        "Namespaces" text[] NOT NULL,
+        "Detectors" text[] NOT NULL,
+        "ImmediateAtOrAbove" integer,
+        "DigestMinutes" integer NOT NULL,
+        "MaxPerHour" integer NOT NULL,
+        "DedupeMinutes" integer NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        "UpdatedBy" character varying(256),
+        CONSTRAINT "PK_NotificationRules" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE TABLE "NotificationSmsGateways" (
+        "Id" uuid NOT NULL,
+        "Name" character varying(256) NOT NULL,
+        "Provider" character varying(32) NOT NULL,
+        "Account" character varying(512),
+        "Secret" character varying(4096),
+        "Sender" character varying(64),
+        "Options" text,
+        "CaCertPem" text,
+        "AllowInsecureTls" boolean NOT NULL,
+        "Url" character varying(2048),
+        "Method" character varying(8),
+        "ContentType" character varying(16),
+        "Headers" text,
+        "SecretHeaders" text,
+        "BodyTemplate" text,
+        "SuccessJsonPath" character varying(256),
+        "SuccessValue" character varying(256),
+        "Enabled" boolean NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        "UpdatedBy" character varying(256),
+        CONSTRAINT "PK_NotificationSmsGateways" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE TABLE "NotificationRuleChannels" (
+        "RuleId" uuid NOT NULL,
+        "ChannelId" uuid NOT NULL,
+        CONSTRAINT "PK_NotificationRuleChannels" PRIMARY KEY ("RuleId", "ChannelId"),
+        CONSTRAINT "FK_NotificationRuleChannels_NotificationRules_RuleId" FOREIGN KEY ("RuleId") REFERENCES "NotificationRules" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE UNIQUE INDEX "IX_NotificationChannels_Name" ON "NotificationChannels" ("Name");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE INDEX "IX_NotificationDeliveries_CreatedAt" ON "NotificationDeliveries" ("CreatedAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE INDEX "IX_NotificationDeliveries_DigestId" ON "NotificationDeliveries" ("DigestId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE INDEX "IX_NotificationDeliveries_RuleId_ChannelId_CreatedAt" ON "NotificationDeliveries" ("RuleId", "ChannelId", "CreatedAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE INDEX "IX_NotificationDeliveries_Status_NextAttemptAt" ON "NotificationDeliveries" ("Status", "NextAttemptAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE UNIQUE INDEX "UX_NotificationDeliveries_CapNotice" ON "NotificationDeliveries" ("RuleId", "ChannelId", "HourStart") WHERE "Kind" = 'cap-notice';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE UNIQUE INDEX "UX_NotificationDeliveries_EventChannel" ON "NotificationDeliveries" ("EventId", "ChannelId") WHERE "Kind" = 'single';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE UNIQUE INDEX "IX_NotificationEmailServers_IsDefault" ON "NotificationEmailServers" ("IsDefault") WHERE "IsDefault" = true;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE UNIQUE INDEX "IX_NotificationEmailServers_Name" ON "NotificationEmailServers" ("Name");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE INDEX "IX_NotificationEvents_Type_Subject_OccurredAt" ON "NotificationEvents" ("Type", "Subject", "OccurredAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE INDEX "IX_NotificationEvents_Unrouted" ON "NotificationEvents" ("OccurredAt") WHERE "RoutedAt" IS NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE INDEX "IX_NotificationRuleChannels_ChannelId" ON "NotificationRuleChannels" ("ChannelId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    CREATE UNIQUE INDEX "IX_NotificationSmsGateways_Name" ON "NotificationSmsGateways" ("Name");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
+    SELECT gen_random_uuid(), g.role_id, 'Notifications', g.notifications_scope
+    FROM (
+        SELECT DISTINCT i."CustomRoleId" AS role_id, m.notifications_scope
+        FROM "CustomRolePermissions" i
+        JOIN (VALUES
+            ('Read', 'Read'),
+            ('Manage', 'Read'),
+            ('Manage', 'Manage')
+        ) AS m(incident_scope, notifications_scope) ON m.incident_scope = i."Scope"
+        WHERE i."Resource" = 'Incident'
+    ) AS g
+    WHERE NOT EXISTS (
+        SELECT 1 FROM "CustomRolePermissions" p
+        WHERE p."CustomRoleId" = g.role_id
+          AND p."Resource"     = 'Notifications'
+          AND p."Scope"        = g.notifications_scope
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261208151524_NotificationCenter') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261208151524_NotificationCenter', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    ALTER TABLE "NotificationEvents" ADD "NamedUserIds" text[];
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    ALTER TABLE "NotificationChannels" ADD "IncludeNamedPeople" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE TABLE "ApprovalDelegations" (
+        "Id" uuid NOT NULL,
+        "UserId" character varying(450) NOT NULL,
+        "DelegateUserId" character varying(450) NOT NULL,
+        "From" timestamp with time zone NOT NULL,
+        "To" timestamp with time zone NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_ApprovalDelegations" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE TABLE "ApprovalPolicies" (
+        "Id" uuid NOT NULL,
+        "Name" character varying(256) NOT NULL,
+        "Enabled" boolean NOT NULL,
+        "Priority" integer NOT NULL,
+        "ActionIds" text[] NOT NULL,
+        "Clusters" text[] NOT NULL,
+        "Namespaces" text[] NOT NULL,
+        "CollectionIds" uuid[] NOT NULL,
+        "RequesterMode" character varying(16) NOT NULL DEFAULT 'all',
+        "RequesterRoles" text[] NOT NULL,
+        "RunWithinHours" integer NOT NULL DEFAULT 24,
+        "AllowBreakGlass" boolean NOT NULL,
+        "ReviewWithinHours" integer NOT NULL DEFAULT 24,
+        "Stages" jsonb NOT NULL DEFAULT ('[]'::jsonb),
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        "UpdatedBy" character varying(256),
+        CONSTRAINT "PK_ApprovalPolicies" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE TABLE "ApprovalRequests" (
+        "Id" uuid NOT NULL,
+        "Reference" character varying(32) NOT NULL,
+        "ActionId" character varying(64) NOT NULL,
+        "Operation" character varying(64) NOT NULL,
+        "Targets" jsonb NOT NULL DEFAULT ('[]'::jsonb),
+        "TargetKey" character varying(512) NOT NULL,
+        "TargetLabel" character varying(512) NOT NULL,
+        "Payload" jsonb NOT NULL DEFAULT ('{}'::jsonb),
+        "PayloadSecret" character varying(16384),
+        "PayloadHash" character varying(64) NOT NULL,
+        "Binding" jsonb NOT NULL DEFAULT ('{}'::jsonb),
+        "Summary" character varying(300) NOT NULL,
+        "Facts" jsonb NOT NULL DEFAULT ('[]'::jsonb),
+        "Preview" jsonb,
+        "RequestedByUserId" character varying(450) NOT NULL,
+        "RequestedBy" character varying(256) NOT NULL,
+        "Reason" character varying(1000) NOT NULL,
+        "TicketKey" character varying(128),
+        "GitRef" character varying(256),
+        "ViaMcp" boolean NOT NULL,
+        "ViaToken" boolean NOT NULL,
+        "RunFrom" timestamp with time zone,
+        "State" character varying(16) NOT NULL,
+        "StageIndex" integer NOT NULL,
+        "Stages" jsonb NOT NULL DEFAULT ('[]'::jsonb),
+        "RunWithinHours" integer NOT NULL DEFAULT 24,
+        "ReviewWithinHours" integer NOT NULL DEFAULT 24,
+        "RunBy" timestamp with time zone,
+        "ReadyAnnouncedAt" timestamp with time zone,
+        "BreakGlass" boolean NOT NULL,
+        "BreakGlassReason" character varying(1000),
+        "ReviewState" character varying(16),
+        "ReviewBy" timestamp with time zone,
+        "RanBy" character varying(256),
+        "RanAt" timestamp with time zone,
+        "ResultStatus" integer,
+        "ResultMessage" character varying(2000),
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        "ClosedAt" timestamp with time zone,
+        CONSTRAINT "PK_ApprovalRequests" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE TABLE "SeenCallbackBodies" (
+        "BodyHash" character varying(64) NOT NULL,
+        "SeenAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_SeenCallbackBodies" PRIMARY KEY ("BodyHash")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE TABLE "ApprovalDecisions" (
+        "Id" uuid NOT NULL,
+        "RequestId" uuid NOT NULL,
+        "StageIndex" integer NOT NULL,
+        "Kind" character varying(16) NOT NULL,
+        "DeciderUserId" character varying(450) NOT NULL,
+        "Decider" character varying(256) NOT NULL,
+        "OnBehalfOfUserId" character varying(450),
+        "CountedUserId" character varying(450) NOT NULL,
+        "Note" character varying(1000),
+        "At" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_ApprovalDecisions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_ApprovalDecisions_ApprovalRequests_RequestId" FOREIGN KEY ("RequestId") REFERENCES "ApprovalRequests" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE UNIQUE INDEX "IX_ApprovalDecisions_RequestId_CountedUserId" ON "ApprovalDecisions" ("RequestId", "CountedUserId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE UNIQUE INDEX "IX_ApprovalDecisions_RequestId_DeciderUserId" ON "ApprovalDecisions" ("RequestId", "DeciderUserId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE INDEX "IX_ApprovalDelegations_DelegateUserId" ON "ApprovalDelegations" ("DelegateUserId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE UNIQUE INDEX "IX_ApprovalDelegations_UserId" ON "ApprovalDelegations" ("UserId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE UNIQUE INDEX "IX_ApprovalPolicies_Name" ON "ApprovalPolicies" ("Name");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE UNIQUE INDEX "IX_ApprovalRequests_OneOpenPerTarget" ON "ApprovalRequests" ("ActionId", "TargetKey") WHERE "State" IN ('pending', 'approved', 'running');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE UNIQUE INDEX "IX_ApprovalRequests_Reference" ON "ApprovalRequests" ("Reference");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE INDEX "IX_ApprovalRequests_RequestedByUserId" ON "ApprovalRequests" ("RequestedByUserId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE INDEX "IX_ApprovalRequests_State_UpdatedAt" ON "ApprovalRequests" ("State", "UpdatedAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE INDEX "IX_ApprovalRequests_TargetKey_State" ON "ApprovalRequests" ("TargetKey", "State");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    CREATE INDEX "IX_SeenCallbackBodies_SeenAt" ON "SeenCallbackBodies" ("SeenAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
+    SELECT gen_random_uuid(), g.role_id, 'Approvals', g.approvals_scope
+    FROM (
+        SELECT DISTINCT a."CustomRoleId" AS role_id, m.approvals_scope
+        FROM "CustomRolePermissions" a
+        JOIN (VALUES
+            ('Read', 'Read'),
+            ('Manage', 'Read')
+        ) AS m(audit_scope, approvals_scope) ON m.audit_scope = a."Scope"
+        WHERE a."Resource" = 'Audit'
+    ) AS g
+    WHERE NOT EXISTS (
+        SELECT 1 FROM "CustomRolePermissions" p
+        WHERE p."CustomRoleId" = g.role_id
+          AND p."Resource"     = 'Approvals'
+          AND p."Scope"        = g.approvals_scope
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209092351_Approvals') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261209092351_Approvals', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209155734_AiDetectors') THEN
+    ALTER TABLE "ThreatIntelSettings" ADD "AiAgentKubeApiEnabled" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209155734_AiDetectors') THEN
+    ALTER TABLE "ThreatIntelSettings" ADD "AiGpuUnrequestedEnabled" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209155734_AiDetectors') THEN
+    ALTER TABLE "ThreatIntelSettings" ADD "AiUploadVolumeEnabled" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209155734_AiDetectors') THEN
+    ALTER TABLE "Incidents" ADD "AiKind" character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209155734_AiDetectors') THEN
+    ALTER TABLE "Incidents" ADD "AiService" character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209155734_AiDetectors') THEN
+    ALTER TABLE "Incidents" ADD "AiStatus" character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209155734_AiDetectors') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261209155734_AiDetectors', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209164809_EgressDeniedDomains') THEN
+    ALTER TABLE "EgressRuleIntents" ADD "DeniedDomains" text NOT NULL DEFAULT '';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261209164809_EgressDeniedDomains') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261209164809_EgressDeniedDomains', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
