@@ -576,6 +576,15 @@ kubectl apply --server-side --force-conflicts -f axera-force/crds/
 Renders without cluster access (GitOps) must carry `global.distribution` and `podCIDR`, and
 `--include-crds` for the CRDs.
 
+### 2.4.0 to 2.5.0
+
+- Released with Axera 19.16.0. The agent images and the CRDs do not change, so there is no CRD step.
+  With `process.aiSignals` off (the default) no pod changes: the agent pods do not restart.
+- New, off by default: `process.aiSignals` reports which processes open GPU devices, model files and
+  credential files (see "Main values"); it needs `process.installTracingPolicy`. On, it adds the
+  policy `axera-force-files-<namespace>` and the shipper's file branch, so the agent pods restart
+  once.
+
 ### 2.3.0 to 2.4.0
 
 - Whole DNS names: with `flow.enableDnsTracking` on (the default) and the default `images.flowAgent`,
