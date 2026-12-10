@@ -4,6 +4,78 @@ entries:
   - annotations:
       artifacthub.io/images: |
         - name: api
+          image: quay.io/axera/microsegmentation-api:v19.16.0@sha256:d3175941353a20fa34c68ea3428bccf36202861ecfcb77d070eacc8bc1cfb67f
+        - name: allowdropmonitor
+          image: quay.io/axera/microsegmentation-allowdropmonitor:v19.16.0@sha256:fab611c3d9e2ad017ec9b5ecf9857d598bd439442403dfc276dc73883ef3d789
+        - name: radar
+          image: quay.io/axera/microsegmentation-radar:v19.16.0@sha256:0de5fbbcc5a4a83756fdf8f285565dac828670a27d16abb680bf8fcff2bdd502
+        - name: networkpolicywatcher
+          image: quay.io/axera/microsegmentation-networkpolicywatcher:v19.16.0@sha256:050d24ff83e7662e1bc19f822a5041f619788e835384bf2d835936af9b722c0c
+        - name: mcp
+          image: quay.io/axera/microsegmentation-mcp:v19.16.0@sha256:ae2446dbd653d72abd2dfc8f434f47f2aa57dee79cbebbd08ae8bddd13f154ae
+        - name: frontend
+          image: quay.io/axera/microsegmentation-frontend:v19.16.0@sha256:175f16196ef91e5a92a55c6d4cb42e9eac742776bf8946a48d782329d2c184c9
+        - name: postgres-rhel
+          image: registry.redhat.io/rhel9/postgresql-16:9.8-1787043427@sha256:8fd1bbd8d006ae5bb892c6d633c9d92fb980caed470199effaf2343099fcdb89
+        - name: postgres-alpine
+          image: quay.io/axera/postgres:16-alpine@sha256:60b180625695e90b6e450405d5f0bcb74bc8c52c65d1cd11aeb3da46cac06dd8
+        - name: postgres-backup-rhel
+          image: registry.redhat.io/rhel9/postgresql-18:9.8-1790730421@sha256:2191ac24e592c0f7ade04f72b62b7c85f75e744c2d5e1595db8712081943f1c7
+        - name: postgres-backup-alpine
+          image: quay.io/axera/postgres:18-alpine@sha256:0752ea635cca3015e574a4a467f1c54409fdfaf7ed5ba1bc0a6d32568714ab2e
+        - name: kafka
+          image: quay.io/axera/kafka:4.0.0@sha256:821720633cf189f4852051569f0794ffbb3aeef3de9e5b47684901af81176852
+        - name: kafka-ui
+          image: quay.io/axera/kafka-ui:v0.7.2@sha256:0d8ba24237b0b6520f8218c7d3c659ee1cc0cedcf2ee7d356ba17590fdb4811f
+        - name: ai-model
+          image: quay.io/axera/microsegmentation-ollama:0.24.0@sha256:a4e95f0a14e6773d2507c593336d94dd5f73fe134fb13438ce069a5a1fefd9fe
+        - name: helm-test
+          image: registry.access.redhat.com/ubi9/ubi-minimal:9.8-1791279563@sha256:5ed244b62bbf4095080144d9d35eb8fcd3d39a9801f94aadd63b9d10978a01ae
+      charts.openshift.io/archs: amd64
+      charts.openshift.io/name: Axera Microsegmentation & NDR
+      charts.openshift.io/provider: Axera Security
+      charts.openshift.io/supportURL: https://axerasecurity.com/support
+    apiVersion: v2
+    appVersion: 19.16.0
+    created: "2026-12-10T17:48:02.103468+03:00"
+    description: Axera — Kubernetes microsegmentation and network detection & response
+      (NDR). The central platform (console, API, flow analytics, policy engine) for
+      OpenShift, k3s, RKE2 / Rancher, Anthos and vanilla Kubernetes. Maps east-west
+      and egress flows, turns observed traffic into least-privilege NetworkPolicy
+      and raises incidents. Observes first and enforces nothing until you choose.
+      Runs all-internal (PostgreSQL + Kafka in the namespace) or against your own
+      PostgreSQL and Kafka. Pair it with the axera-force chart on every monitored
+      cluster.
+    digest: 71ff0f6236aa63af25d6a66767ee5b5f663592bfcd934904b9d117ad4cbb8df0
+    home: https://axerasecurity.com
+    icon: https://axerasecurity.github.io/helm-charts/axera-logo.svg
+    keywords:
+    - microsegmentation
+    - network-detection-and-response
+    - ndr
+    - kubernetes-network-policy
+    - zero-trust
+    - security
+    - openshift
+    - k3s
+    - rke2
+    - rancher
+    - anthos
+    kubeVersion: '>=1.25.0-0'
+    maintainers:
+    - email: support@axerasecurity.com
+      name: Axera Security
+      url: https://axerasecurity.com
+    name: axera
+    sources:
+    - https://github.com/AxeraSecurity/helm-charts
+    type: application
+    urls:
+    - https://axerasecurity.github.io/helm-charts/axera-3.6.0.tgz
+    version: 3.6.0
+  - annotations:
+      artifacthub.io/images: |
+        - name: api
           image: quay.io/axera/microsegmentation-api:v19.15.0@sha256:3cce22d41467e669a3133f8c8f43935c5849083fce4c3fd4cdb95a08b4f0a297
         - name: allowdropmonitor
           image: quay.io/axera/microsegmentation-allowdropmonitor:v19.15.0@sha256:fe395146364d6b0752e47a793af4a809ff715b78ff3c55f9d131d199e3c5ddf4
@@ -662,6 +734,84 @@ entries:
         - name: audit-forwarder
           image: docker.io/timberio/vector:0.40.1-debian@sha256:881a3728091fab7a39dade6ca70f1e76e14e0a308bdb57a00009dc3d0b54e74d
     apiVersion: v2
+    appVersion: 19.16.0
+    created: "2026-12-10T17:48:02.108633+03:00"
+    description: 'Axera cluster agent for one Kubernetes cluster (OpenShift, k3s,
+      RKE2 / Rancher, Anthos, or vanilla kubeadm): one DaemonSet in namespace "axera"
+      that runs the eBPF flow agent, the flow pipeline, the process sensor and the
+      shipper, sending flow and process telemetry to a central Axera platform through
+      Kafka, with an optional packet-capture sidecar, an optional API audit forwarder,
+      and the integration ServiceAccount used to register the cluster in Axera.'
+    digest: 32b54b9ec0ed6d396cb83c9cd8ea2625dde12348fda077e05751b7fc1156b44a
+    home: https://axerasecurity.com
+    icon: https://axerasecurity.github.io/helm-charts/axera-logo.svg
+    keywords:
+    - axera
+    - ebpf
+    - network-observability
+    - microsegmentation
+    - kubernetes-security
+    - kafka
+    - openshift
+    - k3s
+    - rke2
+    - rancher
+    - anthos
+    kubeVersion: '>=1.25.0-0'
+    maintainers:
+    - email: support@axerasecurity.com
+      name: Axera Security
+      url: https://axerasecurity.com
+    name: axera-force
+    sources:
+    - https://github.com/AxeraSecurity/helm-charts
+    type: application
+    urls:
+    - https://axerasecurity.github.io/helm-charts/axera-force-2.5.0.tgz
+    version: 2.5.0
+  - annotations:
+      artifacthub.io/crds: |
+        - kind: TracingPolicy
+          version: v1alpha1
+          name: tracingpolicies.cilium.io
+          displayName: TracingPolicy
+          description: Cluster-wide process sensor policy (observe-only tcp_connect by default).
+        - kind: TracingPolicyNamespaced
+          version: v1alpha1
+          name: tracingpoliciesnamespaced.cilium.io
+          displayName: TracingPolicyNamespaced
+          description: Namespaced process sensor policy.
+        - kind: PodInfo
+          version: v1alpha1
+          name: podinfo.cilium.io
+          displayName: PodInfo
+          description: Pod metadata the process sensor keeps.
+      artifacthub.io/images: |
+        - name: flow-agent
+          image: quay.io/netobserv/netobserv-ebpf-agent:v1.11.3-community@sha256:663e616091c9cb8b0c2061fc44117876f8d50c111df16da9c255d882cc439a74
+        - name: flow-pipeline
+          image: quay.io/netobserv/flowlogs-pipeline:v1.11.5-community@sha256:d6c6a1cc9ac181689f9f317ae06f485d4dab19edc3aa3a083bc78d203b3be7b9
+        - name: flow-agent-dns-fix
+          image: quay.io/axera/flow-agent:v1.11.3-axera2@sha256:490fea448554b2f28c9e890eeb6b426c117c92119009f7eae24afa22bf62817a
+        - name: flow-pipeline-dns-fix
+          image: quay.io/axera/axera-flowlogs-pipeline:v1.11.5-axera2@sha256:48d7eb85d31e3f635aa0bae10854c1cc93371b444dc08ed925a563d2454e9839
+        - name: process-sensor
+          image: quay.io/cilium/tetragon:v1.7.1@sha256:afc9458ba4bc3f2795da3df6b03d88ce50e175ac3903027de8036e2046b84a02
+        - name: process-sensor-policy-filter-fix
+          image: quay.io/axera/process-sensor:v1.7.1-axera-pf1@sha256:221cf0b8c6cfded692454f4a16a2ccf7ef633be34594e42b9c76310ec9d73c34
+        - name: shipper
+          image: quay.io/axera/fluent-bit:4.2.8@sha256:f8c65280140252318fb5a20450face7e6af505245546d62f4a3cc7166489f764
+          platforms:
+            - linux/amd64
+        - name: shipper-kerberos
+          image: quay.io/axera/fluent-bit:4.2.8-axera-krb1@sha256:95afa71dac238fe5cd3bc7c121604aaa95da9d05a88abc4fdf9c4af15b630738
+          platforms:
+            - linux/amd64
+        - name: capture
+          image: quay.io/openshift/origin-network-tools:4.19.0@sha256:052dd26abfe4e7de9649ddb5b7b8514865d5b76551dd2dd126463a7e0e2fc28c
+        - name: audit-forwarder
+          image: docker.io/timberio/vector:0.40.1-debian@sha256:881a3728091fab7a39dade6ca70f1e76e14e0a308bdb57a00009dc3d0b54e74d
+    apiVersion: v2
     appVersion: 19.15.0
     created: "2026-12-08T21:56:14.070361+03:00"
     description: 'Axera cluster agent for one Kubernetes cluster (OpenShift, k3s,
@@ -1045,4 +1195,4 @@ entries:
     urls:
     - https://axerasecurity.github.io/helm-charts/axera-force-2.0.0.tgz
     version: 2.0.0
-generated: "2026-12-08T21:56:14.059416+03:00"
+generated: "2026-12-10T17:48:02.097583+03:00"
