@@ -337,8 +337,8 @@ kafka:
   # authentication). Empty = not published.
   uiIstioHost: ""
 
-  # Agents on other clusters write to this Kafka through a second listener (off by default; tested on
-  # OpenShift). Never with external=true. Each remote cluster's name must also be in kafka.clusters, so its
+  # Agents on other clusters write to this Kafka through a second listener (off by default).
+  # Never with external=true. Each remote cluster's name must also be in kafka.clusters, so its
   # topics are created and read; its agents dial advertisedHost and log in as axera-remote-<name>.
   remoteAccess:
     enabled: false

@@ -883,11 +883,11 @@
         "remoteAccess": {
           "type": "object",
           "additionalProperties": false,
-          "description": "Opens a second listener on the bundled Kafka for agents on other clusters. Off by default. Tested on OpenShift. Never with kafka.external. Each remote cluster's name must also be in kafka.clusters. Plaintext and Ssl: No login: any pod on this cluster, and anyone who reaches the port from outside, can read, write and delete every topic and change the broker's settings. Ssl only encrypts. Use these modes only for a test, or behind a firewall that admits the remote clusters' nodes alone, on a cluster whose workloads you trust.",
+          "description": "Opens a second listener on the bundled Kafka for agents on other clusters. Off by default. Never with kafka.external. Each remote cluster's name must also be in kafka.clusters. Plaintext and Ssl: No login: any pod on this cluster, and anyone who reaches the port from outside, can read, write and delete every topic and change the broker's settings. Ssl only encrypts. Use these modes only for a test, or behind a firewall that admits the remote clusters' nodes alone, on a cluster whose workloads you trust.",
           "properties": {
             "enabled": {
               "type": "boolean",
-              "description": "Opens a second listener on the bundled Kafka for agents on other clusters. Off by default. Tested on OpenShift."
+              "description": "Opens a second listener on the bundled Kafka for agents on other clusters. Off by default."
             },
             "serviceType": {
               "type": "string",

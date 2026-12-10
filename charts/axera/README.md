@@ -339,7 +339,7 @@ axera-force README.
 ### Agents on other clusters (`kafka.remoteAccess`)
 
 Agents on other clusters can write to the in-cluster Kafka through a second listener on port 9094,
-exposed by Service `kafka-remote` (NodePort or LoadBalancer). Off by default; tested on OpenShift;
+exposed by Service `kafka-remote` (NodePort or LoadBalancer). Off by default;
 never with `kafka.external`. One broker, as before. Radar, the API and the local agents keep using
 `kafka:9092`.
 
