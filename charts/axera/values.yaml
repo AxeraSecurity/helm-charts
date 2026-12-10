@@ -171,10 +171,10 @@ logging:
 images:
   api:                  { repo: microsegmentation-api,                  tag: v19.16.0, digest: "sha256:d3175941353a20fa34c68ea3428bccf36202861ecfcb77d070eacc8bc1cfb67f" }
   allowdropmonitor:     { repo: microsegmentation-allowdropmonitor,     tag: v19.16.0, digest: "sha256:fab611c3d9e2ad017ec9b5ecf9857d598bd439442403dfc276dc73883ef3d789" }
-  radar:                { repo: microsegmentation-radar,                tag: v19.16.0, digest: "sha256:68373d0d1788a104389a73a545fb666c8c1c62dcb27481f9a2734c31f10ae3b4" }
+  radar:                { repo: microsegmentation-radar,                tag: v19.16.0, digest: "sha256:0de5fbbcc5a4a83756fdf8f285565dac828670a27d16abb680bf8fcff2bdd502" }
   networkpolicywatcher: { repo: microsegmentation-networkpolicywatcher, tag: v19.16.0, digest: "sha256:050d24ff83e7662e1bc19f822a5041f619788e835384bf2d835936af9b722c0c" }
   mcp:                  { repo: microsegmentation-mcp,                  tag: v19.16.0, digest: "sha256:ae2446dbd653d72abd2dfc8f434f47f2aa57dee79cbebbd08ae8bddd13f154ae" }
-  frontend:             { repo: microsegmentation-frontend,             tag: v19.16.0, digest: "sha256:7c05244aed5f723281e1c345798dde589d1164622bc849be341e99a99f0e8a2f" }
+  frontend:             { repo: microsegmentation-frontend,             tag: v19.16.0, digest: "sha256:175f16196ef91e5a92a55c6d4cb42e9eac742776bf8946a48d782329d2c184c9" }
   # The in-cluster PostgreSQL. flavor: auto (rhel on OpenShift, alpine elsewhere) | rhel | alpine.
   #   rhel   — Red Hat-certified PostgreSQL 16 (registry.redhat.io; covered by the OpenShift pull
   #            secret). Data in /var/lib/pgsql/data, uid 26.

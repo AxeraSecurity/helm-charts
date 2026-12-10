@@ -50,13 +50,13 @@ annotations:
     - name: allowdropmonitor
       image: quay.io/axera/microsegmentation-allowdropmonitor:v19.16.0@sha256:fab611c3d9e2ad017ec9b5ecf9857d598bd439442403dfc276dc73883ef3d789
     - name: radar
-      image: quay.io/axera/microsegmentation-radar:v19.16.0@sha256:68373d0d1788a104389a73a545fb666c8c1c62dcb27481f9a2734c31f10ae3b4
+      image: quay.io/axera/microsegmentation-radar:v19.16.0@sha256:0de5fbbcc5a4a83756fdf8f285565dac828670a27d16abb680bf8fcff2bdd502
     - name: networkpolicywatcher
       image: quay.io/axera/microsegmentation-networkpolicywatcher:v19.16.0@sha256:050d24ff83e7662e1bc19f822a5041f619788e835384bf2d835936af9b722c0c
     - name: mcp
       image: quay.io/axera/microsegmentation-mcp:v19.16.0@sha256:ae2446dbd653d72abd2dfc8f434f47f2aa57dee79cbebbd08ae8bddd13f154ae
     - name: frontend
-      image: quay.io/axera/microsegmentation-frontend:v19.16.0@sha256:7c05244aed5f723281e1c345798dde589d1164622bc849be341e99a99f0e8a2f
+      image: quay.io/axera/microsegmentation-frontend:v19.16.0@sha256:175f16196ef91e5a92a55c6d4cb42e9eac742776bf8946a48d782329d2c184c9
     - name: postgres-rhel
       image: registry.redhat.io/rhel9/postgresql-16:9.8-1787043427@sha256:8fd1bbd8d006ae5bb892c6d633c9d92fb980caed470199effaf2343099fcdb89
     - name: postgres-alpine
