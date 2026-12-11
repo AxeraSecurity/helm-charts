@@ -41,7 +41,7 @@ clusterName: cluster-a
 # serviceCIDR: 172.30.0.0/16
 
 kafka:
-  # <kafka.remoteAccess.advertisedHost>:<nodePort, or port with a LoadBalancer>, as the platform's NOTES
+  # <kafka.remoteAccess.advertisedHost>:<nodePort, port with a LoadBalancer, or 443 with a Route>, as the platform's NOTES
   # print it. Every node of this cluster must reach it.
   bootstrapServers: kafka.example.com:30094
   # The platform's kafka.remoteAccess.securityProtocol.

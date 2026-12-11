@@ -202,6 +202,11 @@ WARNING: kafka.remoteAccess.securityProtocol={{ $r.securityProtocol }}. No login
          anyone who reaches the port from outside, can read, write and delete every topic and change the
          broker's settings. Ssl only encrypts. Use these modes only for a test, or behind a firewall that
          admits the remote clusters' nodes alone, on a cluster whose workloads you trust.
+{{- if eq $r.serviceType "Route" }}
+         On a Route, Ssl has no login and the router's 443 is open to everyone who reaches the cluster's
+         apps, not only to the remote clusters: restrict it with the router's source allowlist in
+         kafka.remoteAccess.routeAnnotations, or use SaslSsl.
+{{- end }}
 {{- end }}
 {{- end }}
 {{- if not .Values.networkPolicies.enabled }}

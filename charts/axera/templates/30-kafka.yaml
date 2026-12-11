@@ -1,4 +1,9 @@
 {{- include "kafkaRemote.validate" . }}
+{{- /* PR 15 V42: the public chart alone may render off OpenShift; a Route listener needs the router. */}}
+{{- $kafkaRemote := include "kafkaRemote.values" . | fromJson }}
+{{- if and (include "kafkaRemote.on" .) (eq $kafkaRemote.serviceType "Route") (ne (include "axera.distribution" .) "openshift") }}
+{{- fail (printf "kafka.remoteAccess.serviceType=Route needs OpenShift (route.openshift.io/v1); this render resolved the distribution to %q. Use NodePort or LoadBalancer, or set global.distribution=openshift if this really is OpenShift." (include "axera.distribution" .)) }}
+{{- end }}
 {{- include "axera.init" . }}
 {{- if not .Values.kafka.external }}
 {{- /*

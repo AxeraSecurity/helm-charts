@@ -342,7 +342,9 @@ kafka:
   # topics are created and read; its agents dial advertisedHost and log in as axera-remote-<name>.
   remoteAccess:
     enabled: false
-    # NodePort or LoadBalancer.
+    # NodePort, LoadBalancer or Route (OpenShift: through the router on 443 with TLS passthrough; Ssl or
+    # SaslSsl only; advertisedHost becomes the Route's host, a lower-case DNS name the remote clusters resolve
+    # to this cluster's router; nodePort, port and loadBalancerSourceRanges don't apply).
     serviceType: NodePort
     # What the remote agents dial and the broker advertises: a VIP, a worker IP or a DNS name. No scheme,
     # no port, no IPv6. Required when enabled. For LoadBalancer, an address you reserve or a DNS name you
@@ -355,11 +357,16 @@ kafka:
     serviceAnnotations: {}
     # LoadBalancer only.
     loadBalancerSourceRanges: []
+    # Route only: annotations on the kafka-remote Route, for example the router's source-address allowlist
+    # (haproxy.router.openshift.io/ip_whitelist).
+    routeAnnotations: {}
     # SaslSsl (default) or SaslPlaintext: one SCRAM-SHA-512 user per remote cluster, allowed to write only.
     # Plaintext and Ssl: No login: any pod on this cluster, and anyone who reaches the port from outside, can
     # read, write and delete every topic and change the broker's settings. Ssl only encrypts. Use these modes
     # only for a test, or behind a firewall that admits the remote clusters' nodes alone, on a cluster whose
-    # workloads you trust.
+    # workloads you trust. On a Route, Ssl has no login and the router's 443 is open to everyone who reaches
+    # the cluster's apps, not only to the remote clusters: restrict it with the router's source allowlist in
+    # routeAnnotations, or use SaslSsl.
     securityProtocol: SaslSsl
     # One name per remote cluster (a DNS label, at most 64). Sasl* only, and then at least one. The
     # passwords are generated into Secret kafka-remote-users and never sit here; remove a name's key from

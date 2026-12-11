@@ -893,9 +893,10 @@
               "type": "string",
               "enum": [
                 "NodePort",
-                "LoadBalancer"
+                "LoadBalancer",
+                "Route"
               ],
-              "description": "How the listener is exposed."
+              "description": "How the listener is exposed. Route (OpenShift): through the router on 443 with TLS passthrough; Ssl or SaslSsl only; advertisedHost becomes the Route's host (a lower-case DNS name)."
             },
             "advertisedHost": {
               "type": "string",
@@ -921,6 +922,13 @@
                 "type": "string"
               },
               "description": "Annotations on the kafka-remote Service, for example an internal load balancer."
+            },
+            "routeAnnotations": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Route only: annotations on the kafka-remote Route, for example the router's source-address allowlist (haproxy.router.openshift.io/ip_whitelist)."
             },
             "loadBalancerSourceRanges": {
               "type": "array",
