@@ -41,8 +41,11 @@ clusterName: cluster-a
 # serviceCIDR: 172.30.0.0/16
 
 kafka:
-  # <kafka.remoteAccess.advertisedHost>:<nodePort, or port with a LoadBalancer>, as the platform's NOTES
-  # print it. Every node of this cluster must reach it.
+  # <kafka.remoteAccess.advertisedHost>:<nodePort, port with a LoadBalancer, or 443 with a Route>, as the platform's NOTES
+  # print it. Every node of this cluster must reach it. Through a Route (OpenShift), for example:
+  #   bootstrapServers: kafka.apps.example.com:443   with securityProtocol SaslSsl
+  # and, without a CA here, insecureSkipVerify: true and no kafka-ca: the link stays encrypted, but the agent no
+  # longer checks that it reached this broker.
   bootstrapServers: kafka.example.com:30094
   # The platform's kafka.remoteAccess.securityProtocol.
   securityProtocol: SaslSsl

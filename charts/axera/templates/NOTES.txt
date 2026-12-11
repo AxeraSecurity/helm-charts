@@ -180,6 +180,11 @@ Agents on other clusters (kafka.remoteAccess) write to the in-cluster Kafka at
      axera-remote-{{ . }}    password: kubectl -n {{ $ns }} get secret kafka-remote-users -o jsonpath='{.data.{{ . }}}' | base64 -d
 {{- end }}
 {{- end }}
+{{- if eq $r.serviceType "Route" }}
+   Through Route kafka-remote: the remote clusters must resolve {{ $r.advertisedHost }} to this cluster's router.
+   Without a CA there, the agents may set kafka.insecureSkipVerify: true (no kafka-ca Secret): the link stays
+   encrypted, but the agent no longer checks that it reached this broker.
+{{- end }}
 {{- if include "kafkaRemote.tls" . }}
    The CA certificate the agents trust (never copy kafka-remote-ca: it holds the CA key):
      kubectl -n {{ $ns }} get secret {{ $r.tls.secretName | default "kafka-remote-tls" }} -o jsonpath='{.data.ca\.crt}' | base64 -d
@@ -202,6 +207,11 @@ WARNING: kafka.remoteAccess.securityProtocol={{ $r.securityProtocol }}. No login
          anyone who reaches the port from outside, can read, write and delete every topic and change the
          broker's settings. Ssl only encrypts. Use these modes only for a test, or behind a firewall that
          admits the remote clusters' nodes alone, on a cluster whose workloads you trust.
+{{- if eq $r.serviceType "Route" }}
+         On a Route, Ssl has no login and the router's 443 is open to everyone who reaches the cluster's
+         apps, not only to the remote clusters: restrict it with the router's source allowlist in
+         kafka.remoteAccess.routeAnnotations, or use SaslSsl.
+{{- end }}
 {{- end }}
 {{- end }}
 {{- if not .Values.networkPolicies.enabled }}

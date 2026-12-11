@@ -339,19 +339,21 @@ axera-force README.
 ### Agents on other clusters (`kafka.remoteAccess`)
 
 Agents on other clusters can write to the in-cluster Kafka through a second listener on port 9094,
-exposed by Service `kafka-remote` (NodePort or LoadBalancer). Off by default;
+exposed by Service `kafka-remote` (NodePort or LoadBalancer) or, on OpenShift, through the router on 443
+(Route). Off by default;
 never with `kafka.external`. One broker, as before. Radar, the API and the local agents keep using
 `kafka:9092`.
 
 | Key | Default | Meaning |
 |---|---|---|
 | `kafka.remoteAccess.enabled` | `false` | opens the second listener |
-| `kafka.remoteAccess.serviceType` | `NodePort` | `NodePort` or `LoadBalancer` |
+| `kafka.remoteAccess.serviceType` | `NodePort` | `NodePort`, `LoadBalancer` or `Route` (OpenShift only: the router on 443 with TLS passthrough; `Ssl` or `SaslSsl` only; `advertisedHost` becomes the Route's host, a lower-case DNS name the remote clusters resolve to this cluster's router; `nodePort`, `port` and `loadBalancerSourceRanges` don't apply; the router doesn't admit a host another Route already holds) |
 | `kafka.remoteAccess.advertisedHost` | none | required when enabled: what the remote agents dial and the broker advertises (a VIP, a worker IP or a DNS name; no scheme, port or IPv6). For LoadBalancer, an address you reserve or a DNS name you point at the load balancer |
 | `kafka.remoteAccess.nodePort` | `30094` | NodePort only, 30000 to 32767; it must be free on the cluster, so a second install needs another one |
 | `kafka.remoteAccess.port` | `9094` | LoadBalancer only: the Service port |
 | `kafka.remoteAccess.serviceAnnotations` | `{}` | for example an internal load balancer |
 | `kafka.remoteAccess.loadBalancerSourceRanges` | `[]` | LoadBalancer only |
+| `kafka.remoteAccess.routeAnnotations` | `{}` | Route only: annotations on Route `kafka-remote`, for example the router's source allowlist (`haproxy.router.openshift.io/ip_whitelist`) |
 | `kafka.remoteAccess.securityProtocol` | `SaslSsl` | `Plaintext`, `Ssl`, `SaslPlaintext` or `SaslSsl` |
 | `kafka.remoteAccess.users` | `[]` | one name per remote cluster (a DNS label, at most 64); SaslPlaintext and SaslSsl only, and then at least one |
 | `kafka.remoteAccess.tls.secretName` | `""` | empty: the chart issues the certificate; set: your Secret with `tls.crt` (chain allowed), `tls.key` (PKCS#1, PKCS#8 or SEC1) and optionally `ca.crt`, naming `advertisedHost` |
@@ -368,7 +370,10 @@ unchanged and keeps no login.
 **Plaintext and Ssl.** No login: any pod on this cluster, and anyone who reaches the port from
 outside, can read, write and delete every topic and change the broker's settings. Ssl only encrypts.
 Use these modes only for a test, or behind a firewall that admits the remote clusters' nodes alone,
-on a cluster whose workloads you trust.
+on a cluster whose workloads you trust. On a Route, Ssl has no login and the router's 443 is open to
+everyone who reaches the cluster's apps, not only to the remote clusters: restrict it with the router's
+source allowlist in `routeAnnotations`, or use SaslSsl. A Route never takes Plaintext or SaslPlaintext:
+the router picks the Route by the TLS server name.
 
 **The certificate** (Ssl and SaslSsl, `tls.secretName` empty). The chart creates a CA once (Secret
 `kafka-remote-ca`, 10 years; it holds the CA key and never leaves this namespace) and issues the
@@ -385,7 +390,8 @@ render would issue a new CA and new passwords.
 **On the platform,** for each remote cluster: add its registered name to `kafka.clusters`, so its
 topics are created and Radar reads them (a write to a missing topic fails), and to
 `kafka.remoteAccess.users`. NetworkPolicy `allow-remote-agents-to-kafka` admits 9094 to the Kafka
-pod from any source, because NodePort traffic usually arrives NATed by the node. With remote access
+pod from any source, because NodePort traffic usually arrives NATed by the node; with `Route`,
+`allow-router-to-kafka-remote` admits 9094 from the router alone. With remote access
 on, the Kafka pod gets no service-account token.
 
 **On each remote cluster,** in the agent namespace `axera`, create the agent's two Secrets by hand
@@ -404,11 +410,16 @@ rm cluster-a.password
 ```
 
 Never copy `kafka-remote-ca`: it holds the CA key. Then install `axera-force` with
-`kafka.bootstrapServers: <advertisedHost>:<nodePort, or port for LoadBalancer>`, the listener's
+`kafka.bootstrapServers: <advertisedHost>:<nodePort, port for LoadBalancer, or 443 for Route>`, the listener's
 `securityProtocol`, `saslMechanism: ScramSha512` and `createSecret: false`. After a rotation, update
 `kafka-sasl` and restart the agent pods.
 
-**Turning it off** removes the listener, the Service, the policy and the sidecar; the Kafka pod
+**Without a CA,** for example through a Route, the remote agents may set `kafka.insecureSkipVerify: true`
+and skip `kafka-ca`: with Ssl nothing is copied to the remote cluster, with SaslSsl only `kafka-sasl`. The
+link stays encrypted, but the agent no longer checks that it reached this broker. Switching `serviceType`
+restarts the Kafka pod once when the advertised address changes.
+
+**Turning it off** removes the listener, the Service (and the Route), the policy and the sidecar; the Kafka pod
 restarts once. It leaves the three Secrets and the `axera-remote-*` users and their ACLs in the
 broker. They do nothing while off, and turning it on again reuses them with the same passwords. To
 remove a user for good, run these from the Kafka pod before turning it off:

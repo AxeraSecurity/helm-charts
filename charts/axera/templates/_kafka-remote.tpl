@@ -11,11 +11,12 @@
 
 {{- /* kafkaRemote.values: kafka.remoteAccess with its defaults filled in, as JSON. An absent block is off. */}}
 {{- define "kafkaRemote.values" -}}
-{{- $d := dict "enabled" false "serviceType" "NodePort" "advertisedHost" "" "nodePort" 30094 "port" 9094 "serviceAnnotations" (dict) "loadBalancerSourceRanges" (list) "securityProtocol" "SaslSsl" "users" (list) "tls" (dict "secretName" "") -}}
+{{- $d := dict "enabled" false "serviceType" "NodePort" "advertisedHost" "" "nodePort" 30094 "port" 9094 "serviceAnnotations" (dict) "routeAnnotations" (dict) "loadBalancerSourceRanges" (list) "securityProtocol" "SaslSsl" "users" (list) "tls" (dict "secretName" "") -}}
 {{- $v := (.Values.kafka | default dict).remoteAccess | default dict -}}
 {{- $r := mergeOverwrite $d (deepCopy $v) -}}
 {{- if not $r.users }}{{ $_ := set $r "users" (list) }}{{ end -}}
 {{- if not $r.serviceAnnotations }}{{ $_ := set $r "serviceAnnotations" (dict) }}{{ end -}}
+{{- if not $r.routeAnnotations }}{{ $_ := set $r "routeAnnotations" (dict) }}{{ end -}}
 {{- if not $r.loadBalancerSourceRanges }}{{ $_ := set $r "loadBalancerSourceRanges" (list) }}{{ end -}}
 {{- if not $r.tls }}{{ $_ := set $r "tls" (dict "secretName" "") }}{{ end -}}
 {{- toJson $r -}}
@@ -53,11 +54,19 @@
 {{- if or (gt (len $r.advertisedHost) 253) (not (regexMatch "^([A-Za-z0-9]([-A-Za-z0-9]{0,61}[A-Za-z0-9])?)(\\.[A-Za-z0-9]([-A-Za-z0-9]{0,61}[A-Za-z0-9])?)*$" $r.advertisedHost)) -}}
 {{- fail (printf "kafka.remoteAccess.advertisedHost %q: a DNS name or an IPv4 address, with no scheme, port or path" $r.advertisedHost) -}}
 {{- end -}}
-{{- if not (has $r.serviceType (list "NodePort" "LoadBalancer")) -}}
-{{- fail (printf "kafka.remoteAccess.serviceType %q: NodePort or LoadBalancer" (toString $r.serviceType)) -}}
+{{- if not (has $r.serviceType (list "NodePort" "LoadBalancer" "Route")) -}}
+{{- fail (printf "kafka.remoteAccess.serviceType %q: NodePort, LoadBalancer or Route" (toString $r.serviceType)) -}}
 {{- end -}}
 {{- if not (has $r.securityProtocol (list "Plaintext" "Ssl" "SaslPlaintext" "SaslSsl")) -}}
 {{- fail (printf "kafka.remoteAccess.securityProtocol %q: Plaintext, Ssl, SaslPlaintext or SaslSsl" (toString $r.securityProtocol)) -}}
+{{- end -}}
+{{- if eq $r.serviceType "Route" -}}
+{{- if not (has $r.securityProtocol (list "Ssl" "SaslSsl")) -}}
+{{- fail "kafka.remoteAccess.serviceType Route needs securityProtocol Ssl or SaslSsl: the router picks the Route by the TLS server name" -}}
+{{- end -}}
+{{- if or (ne $r.advertisedHost (lower $r.advertisedHost)) (regexMatch "^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$" $r.advertisedHost) -}}
+{{- fail "kafka.remoteAccess.serviceType Route needs advertisedHost as a lower-case DNS name, not an IPv4 address: it becomes the Route's host" -}}
+{{- end -}}
 {{- end -}}
 {{- if or (lt (int $r.nodePort) 30000) (gt (int $r.nodePort) 32767) -}}
 {{- fail (printf "kafka.remoteAccess.nodePort %v: 30000 to 32767" $r.nodePort) -}}
@@ -92,10 +101,10 @@
 {{- get (dict "Plaintext" "PLAINTEXT" "Ssl" "SSL" "SaslPlaintext" "SASL_PLAINTEXT" "SaslSsl" "SASL_SSL") $r.securityProtocol -}}
 {{- end -}}
 
-{{- /* kafkaRemote.advertisedPort: the port the remote agents dial, the NodePort's or the load balancer's. */}}
+{{- /* kafkaRemote.advertisedPort: the port the remote agents dial, the NodePort's, the load balancer's or the router's (443). */}}
 {{- define "kafkaRemote.advertisedPort" -}}
 {{- $r := include "kafkaRemote.values" . | fromJson -}}
-{{- if eq $r.serviceType "LoadBalancer" }}{{ int $r.port }}{{ else }}{{ int $r.nodePort }}{{ end -}}
+{{- if eq $r.serviceType "LoadBalancer" }}{{ int $r.port }}{{ else if eq $r.serviceType "Route" }}443{{ else }}{{ int $r.nodePort }}{{ end -}}
 {{- end -}}
 
 {{- /* The suffixes of KAFKA_LISTENERS, KAFKA_ADVERTISED_LISTENERS and KAFKA_LISTENER_SECURITY_PROTOCOL_MAP; off, none. */}}
@@ -154,6 +163,9 @@ automountServiceAccountToken: false
   kafkaRemote.service: Service kafka-remote, a document of its own starting with ---; off, nothing.
   Arguments: ctx (the chart's root context) and labels (the chart's rendered labels).
   externalTrafficPolicy Cluster: any node forwards, so the broker can move between nodes.
+  Route (PR 15 V42): a ClusterIP Service (the API server refuses externalTrafficPolicy on one), then Route
+  kafka-remote as a document of its own: host advertisedHost, TLS passthrough, so the router picks it by the server
+  name and the broker's own certificate reaches the client.
 */}}
 {{- define "kafkaRemote.service" -}}
 {{- $ctx := .ctx -}}
@@ -170,8 +182,12 @@ metadata:
   annotations: {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
+  {{- if eq $r.serviceType "Route" }}
+  type: ClusterIP
+  {{- else }}
   type: {{ $r.serviceType }}
   externalTrafficPolicy: Cluster
+  {{- end }}
   selector: { app: kafka }
   {{- if and (eq $r.serviceType "LoadBalancer") $r.loadBalancerSourceRanges }}
   loadBalancerSourceRanges: {{- toYaml $r.loadBalancerSourceRanges | nindent 4 }}
@@ -179,9 +195,28 @@ spec:
   ports:
     {{- if eq $r.serviceType "LoadBalancer" }}
     - { name: remote, port: {{ int $r.port }}, targetPort: 9094, protocol: TCP }
+    {{- else if eq $r.serviceType "Route" }}
+    - { name: remote, port: 9094, targetPort: 9094, protocol: TCP }
     {{- else }}
     - { name: remote, port: 9094, targetPort: 9094, nodePort: {{ int $r.nodePort }}, protocol: TCP }
     {{- end }}
+{{- if eq $r.serviceType "Route" }}
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: kafka-remote
+  namespace: {{ $ctx.Values.global.namespace }}
+  labels: {{- .labels | nindent 4 }}
+  {{- with $r.routeAnnotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  host: {{ $r.advertisedHost }}
+  to: { kind: Service, name: kafka-remote }
+  port: { targetPort: remote }
+  tls: { termination: passthrough }
+{{- end }}
 {{- end -}}
 {{- end -}}
 
@@ -191,23 +226,35 @@ spec:
   labels, and unrestricted (the public chart's networkPolicies.kafkaClients.unrestricted: there no policy selects
   Kafka, so all its ports are open, and one that selected it for 9094 would close 9092 to every client).
   From anywhere: NodePort traffic usually arrives NATed by the node, so a source rule would cut real agents.
+  Route (PR 15 V42): allow-router-to-kafka-remote in its place: only the router (the namespaces labelled
+  network.openshift.io/policy-group: ingress, as allow-from-openshift-ingress selects them) reaches 9094.
 */}}
 {{- define "kafkaRemote.networkPolicy" -}}
 {{- $ctx := .ctx -}}
 {{- if and (include "kafkaRemote.on" $ctx) (not .unrestricted) }}
+{{- $r := include "kafkaRemote.values" $ctx | fromJson }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-remote-agents-to-kafka
+  name: {{ if eq $r.serviceType "Route" }}allow-router-to-kafka-remote{{ else }}allow-remote-agents-to-kafka{{ end }}
   namespace: {{ $ctx.Values.global.namespace }}
   labels: {{- .labels | nindent 4 }}
 spec:
   podSelector:
     matchLabels: { app: kafka }
   ingress:
+    {{- if eq $r.serviceType "Route" }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              network.openshift.io/policy-group: ingress
+      ports:
+        - { protocol: TCP, port: 9094 }
+    {{- else }}
     - ports:
         - { protocol: TCP, port: 9094 }
+    {{- end }}
   policyTypes: [Ingress]
 {{- end -}}
 {{- end -}}

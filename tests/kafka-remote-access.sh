@@ -26,7 +26,7 @@ for tool in helm yq python3 shasum; do
 done
 
 # The operator's internal/chart/kafka_remote_access_render_test.go pins the same bytes: change both copies together.
-PARTIAL_SHA256=7bcd535d3ef329949810f9cfcb94f8e9af0abc1fe25098616f7bfed85f26af81
+PARTIAL_SHA256=c24b252c34294030682d70e4b927a5c4558543be2d36e0aaf50e36fcd871c205
 
 export KUBECONFIG=/dev/null
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/axera-kafka-remote.XXXXXX")
@@ -89,6 +89,14 @@ refused "$SCHEMA" "${ON[@]}" --set 'kafka.remoteAccess.users={Cluster-A}'
 refused "$SCHEMA" "${ON[@]}" --set 'kafka.remoteAccess.users={cluster-a,cluster-a}'
 refused "$SCHEMA" "${ON[@]}" --set "kafka.remoteAccess.users={$(seq -s, -f 'cluster-%g' 1 65)}"
 refused "$SCHEMA" "${ON[@]}" --set kafka.remoteAccess.unknown=1
+# PR 15 V42: Route, with the CRD's words; and, in this chart alone, only on OpenShift.
+OS=(--set global.distribution=openshift)
+RT=(--set kafka.remoteAccess.enabled=true --set kafka.remoteAccess.serviceType=Route --set 'kafka.remoteAccess.users={cluster-a}')
+refused "Route needs securityProtocol Ssl or SaslSsl" "${OS[@]}" "${RT[@]}" --set kafka.remoteAccess.advertisedHost=kafka.example.com --set kafka.remoteAccess.securityProtocol=Plaintext
+refused "Route needs securityProtocol Ssl or SaslSsl" "${OS[@]}" "${RT[@]}" --set kafka.remoteAccess.advertisedHost=kafka.example.com --set kafka.remoteAccess.securityProtocol=SaslPlaintext
+refused "Route needs advertisedHost as a lower-case DNS name, not an IPv4 address" "${OS[@]}" "${RT[@]}" --set kafka.remoteAccess.advertisedHost=192.0.2.10
+refused "Route needs advertisedHost as a lower-case DNS name, not an IPv4 address" "${OS[@]}" "${RT[@]}" --set kafka.remoteAccess.advertisedHost=Kafka.example.com
+refused "kafka.remoteAccess.serviceType=Route needs OpenShift" --set global.distribution=k3s "${RT[@]}" --set kafka.remoteAccess.advertisedHost=kafka.example.com
 helm template axera "$CHART" -n axera-central "${FIXED[@]}" --set kafka.remoteAccess.enabled=false \
   --set kafka.external=true --set kafka.bootstrapServers=kafka.example.com:9093 --set kafka.saslMechanism=ScramSha512 --set kafka.saslUsername=axera --set kafka.saslPassword=test \
   >/dev/null 2>&1 || err "off with kafka.external fails the render"
@@ -139,6 +147,7 @@ for d in openshift k3s rke2 anthos vanilla; do
         --set 'kafka.remoteAccess.loadBalancerSourceRanges={198.51.100.0/24}' "${users[@]}")
       render "$CHART" "$WORK/out/$name.on" "${args[@]}" || fail=1
       printf '%s\t%s\t%s\t%s\n' "$name" "$d" "$mode" "$st" >> "$ONCASES"
+      { printf '%s' "$name"; printf '\t%s' "${args[@]}"; printf '\n'; } >> "$WORK/onargs"
     done
   done
   # The policy's own condition: never under kafkaClients.unrestricted (no policy selects Kafka there) or with the
@@ -315,6 +324,106 @@ if failures:
 print(f"on: {n} renders as each protocol and Service type asks")
 PY
 
+# 3b. PR 15 V42, Route (OpenShift), in SaslSsl and Ssl: a ClusterIP Service, the passthrough Route on advertisedHost
+# with the chart's labels and routeAnnotations alone, the broker advertising :443 and otherwise as under NodePort, and
+# the router alone admitted to 9094; under kafkaClients.unrestricted, or with the policies off, no policy.
+for mode in SaslSsl Ssl; do
+  R=(--set global.distribution=openshift "${FIXED[@]}" --set kafka.remoteAccess.enabled=true --set kafka.remoteAccess.advertisedHost=kafka.example.com
+    --set "kafka.remoteAccess.securityProtocol=$mode" --set kafka.remoteAccess.nodePort=30095 --set kafka.remoteAccess.port=443
+    --set-string 'kafka.remoteAccess.serviceAnnotations.example\.com/internal=true'
+    --set 'kafka.remoteAccess.loadBalancerSourceRanges={198.51.100.0/24}' --set 'kafka.remoteAccess.users={cluster-a,cluster-b}')
+  render "$CHART" "$WORK/out/route.$mode" "${R[@]}" --set kafka.remoteAccess.serviceType=Route \
+    --set-string 'kafka.remoteAccess.routeAnnotations.haproxy\.router\.openshift\.io/ip_whitelist=198.51.100.0/24' || fail=1
+  render "$CHART" "$WORK/out/route.$mode.unrestricted" "${R[@]}" --set kafka.remoteAccess.serviceType=Route --set networkPolicies.kafkaClients.unrestricted=true || fail=1
+  render "$CHART" "$WORK/out/route.$mode.nopolicies" "${R[@]}" --set kafka.remoteAccess.serviceType=Route --set networkPolicies.enabled=false || fail=1
+done
+python3 -I - "$WORK/out" <<'PY' || fail=1
+import base64, json, subprocess, sys
+out = sys.argv[1]
+def docs(path):
+    return [d for d in (json.loads(l) for l in open(path) if l.strip()) if isinstance(d, dict)]
+def find(ds, kind, name):
+    m = [d for d in ds if d.get("kind") == kind and d.get("metadata", {}).get("name") == name]
+    return m[0] if len(m) == 1 else None
+def env(ds):
+    sts = find(ds, "StatefulSet", "kafka")
+    k = [c for c in sts["spec"]["template"]["spec"]["containers"] if c["name"] == "kafka"][0]
+    return {e["name"]: e.get("value", json.dumps(e.get("valueFrom"), sort_keys=True)) for e in k["env"]}
+failures = []
+for mode in ("SaslSsl", "Ssl"):
+    ds = docs(f"{out}/route.{mode}.jsonl")
+    np_ = docs(f"{out}/openshift.{mode}.NodePort.on.jsonl")
+    svc = find(ds, "Service", "kafka-remote")
+    s = svc["spec"]
+    if s.get("type") != "ClusterIP" or "externalTrafficPolicy" in s or "loadBalancerSourceRanges" in s:
+        failures.append(f"{mode}: Service spec {s}")
+    if s.get("ports") != [{"name": "remote", "port": 9094, "targetPort": 9094, "protocol": "TCP"}]:
+        failures.append(f"{mode}: Service ports {s.get('ports')}")
+    r = find(ds, "Route", "kafka-remote")
+    if r is None:
+        failures.append(f"{mode}: no Route kafka-remote"); continue
+    want = {"host": "kafka.example.com", "to": {"kind": "Service", "name": "kafka-remote"},
+            "port": {"targetPort": "remote"}, "tls": {"termination": "passthrough"}}
+    if r["spec"] != want:
+        failures.append(f"{mode}: Route spec {r['spec']}")
+    if r["metadata"].get("annotations") != {"haproxy.router.openshift.io/ip_whitelist": "198.51.100.0/24"}:
+        failures.append(f"{mode}: Route annotations {r['metadata'].get('annotations')}")
+    if r["metadata"].get("labels") != svc["metadata"].get("labels"):
+        failures.append(f"{mode}: Route labels differ from the chart's")
+    if set(r["metadata"]) - {"name", "namespace", "labels", "annotations"}:
+        failures.append(f"{mode}: Route metadata {sorted(r['metadata'])}")
+    re_, ne = env(ds), env(np_)
+    if not re_.get("KAFKA_ADVERTISED_LISTENERS", "").endswith(",REMOTE://kafka.example.com:443"):
+        failures.append(f"{mode}: advertised {re_.get('KAFKA_ADVERTISED_LISTENERS')}")
+    ne["KAFKA_ADVERTISED_LISTENERS"] = ne["KAFKA_ADVERTISED_LISTENERS"].replace(":30095", ":443")
+    if re_ != ne:
+        failures.append(f"{mode}: the broker's env differs from NodePort's beyond the advertised port: " +
+                        ", ".join(sorted(k for k in set(re_) | set(ne) if re_.get(k) != ne.get(k))))
+    for label, d in (("Route", ds), ("NodePort", np_)):
+        crt = base64.b64decode(find(d, "Secret", "kafka-remote-tls")["data"]["tls.crt"])
+        txt = subprocess.run(["openssl", "x509", "-noout", "-subject", "-ext", "subjectAltName", "-nameopt", "multiline"],
+                             input=crt, capture_output=True, check=True).stdout.decode()
+        cn = [l.split("=", 1)[1].strip() for l in txt.splitlines() if l.strip().startswith("commonName")]
+        san = [x.strip() for l in txt.splitlines() for x in l.split(",") if x.strip().startswith(("DNS:", "IP Address:"))]
+        if cn != ["kafka.example.com"] or san != ["DNS:kafka.example.com"]:
+            failures.append(f"{mode} ({label}): certificate CN {cn}, SAN {san}, want kafka.example.com alone")
+    pol = find(ds, "NetworkPolicy", "allow-router-to-kafka-remote")
+    if pol is None or find(ds, "NetworkPolicy", "allow-remote-agents-to-kafka") is not None:
+        failures.append(f"{mode}: want allow-router-to-kafka-remote in place of allow-remote-agents-to-kafka")
+    elif pol["spec"]["ingress"] != [{"from": [{"namespaceSelector": {"matchLabels": {"network.openshift.io/policy-group": "ingress"}}}],
+                                     "ports": [{"protocol": "TCP", "port": 9094}]}] or pol["spec"]["podSelector"] != {"matchLabels": {"app": "kafka"}}:
+        failures.append(f"{mode}: policy {pol['spec']}")
+    for v in ("unrestricted", "nopolicies"):
+        d2 = docs(f"{out}/route.{mode}.{v}.jsonl")
+        if find(d2, "NetworkPolicy", "allow-router-to-kafka-remote") or find(d2, "NetworkPolicy", "allow-remote-agents-to-kafka"):
+            failures.append(f"{mode} ({v}): a remote-access policy renders")
+if failures:
+    print("\n".join(failures)); sys.exit(1)
+print("route: SaslSsl and Ssl render the Service, Route, listener, certificate and policy")
+PY
+
+# 3c. NOTES.txt for Route prints the bootstrap address on :443, the way without a CA and, with Ssl, the Route sentence
+# of the warning; NodePort prints neither Route line. helm template skips NOTES.txt, so a copy of the chart renders it
+# as a ConfigMap's text.
+mkdir -p "$WORK/notes" && cp -R "$CHART" "$WORK/notes/axera"
+{ printf '{{- define "notesCheck.body" -}}\n'; cat "$CHART/templates/NOTES.txt"; printf '\n{{- end -}}\n'; } > "$WORK/notes/axera/templates/_notes-check.tpl"
+printf 'apiVersion: v1\nkind: ConfigMap\nmetadata: { name: notes-check }\ndata:\n  notes: |\n{{ include "notesCheck.body" . | indent 4 }}\n' \
+  > "$WORK/notes/axera/templates/notes-check.yaml"
+notes() {
+  helm template axera "$WORK/notes/axera" -n axera-central --show-only templates/notes-check.yaml "${FIXED[@]}" \
+    --set global.distribution=openshift --set kafka.remoteAccess.enabled=true --set kafka.remoteAccess.advertisedHost=kafka.example.com \
+    --set kafka.remoteAccess.nodePort=30095 "$@" 2>/dev/null
+}
+n=$(notes --set kafka.remoteAccess.serviceType=Route --set kafka.remoteAccess.securityProtocol=Ssl) || err "NOTES (Route, Ssl) fails the render"
+grep -qF 'kafka.example.com:443    (Ssl; Service kafka-remote, Route)' <<<"$n" || err "NOTES (Route, Ssl) do not print kafka.example.com:443"
+grep -qF 'kafka.insecureSkipVerify: true (no kafka-ca Secret)' <<<"$n" || err "NOTES (Route) do not name insecureSkipVerify"
+grep -qF "On a Route, Ssl has no login" <<<"$n" || err "NOTES (Route, Ssl) lack the Route sentence of the warning"
+n=$(notes --set kafka.remoteAccess.serviceType=Route --set 'kafka.remoteAccess.users={cluster-a}') || err "NOTES (Route, SaslSsl) fails the render"
+grep -qF 'kafka.example.com:443    (SaslSsl; Service kafka-remote, Route)' <<<"$n" || err "NOTES (Route, SaslSsl) do not print kafka.example.com:443"
+n=$(notes --set kafka.remoteAccess.securityProtocol=Ssl) || err "NOTES (NodePort, Ssl) fails the render"
+grep -qF 'kafka.example.com:30095    (Ssl; Service kafka-remote, NodePort)' <<<"$n" || err "NOTES (NodePort) do not print kafka.example.com:30095"
+grep -qE "Through Route|On a Route" <<<"$n" && err "NOTES (NodePort) print a Route line"
+
 if [ -n "$AGAINST" ]; then
   mkdir -p "$WORK/archive"
   tar -xzf "$AGAINST" -C "$WORK/archive"
@@ -325,7 +434,13 @@ if [ -n "$AGAINST" ]; then
     render "$CHART" "$WORK/out/$name.false" "${args[@]}" --set kafka.remoteAccess.enabled=false || fail=1
     render "$CHART" "$WORK/out/$name.every-field" "${args[@]}" -f "$WORK/values/off-every-field.yaml" || fail=1
   done < "$CASES"
-  python3 -I - "$WORK/out" "$CASES" <<'PY' || fail=1
+  # PR 15 V42: NodePort and LoadBalancer, in each protocol and distribution, render what the archive renders.
+  while IFS=$'\t' read -r -a row; do
+    name=${row[0]}; args=("${row[@]:1}")
+    render "$WORK/archive/axera" "$WORK/out/$name.onarchive" "${args[@]}" || fail=1
+    printf '%s\n' "$name" >> "$WORK/onnames"
+  done < "$WORK/onargs"
+  python3 -I - "$WORK/out" "$CASES" "$WORK/onnames" <<'PY' || fail=1
 import json, os, sys
 out, cases = sys.argv[1], sys.argv[2]
 def docs(path):
@@ -353,6 +468,10 @@ def norm(ds):
             for f in ("data", "stringData"):
                 if isinstance(d.get(f), dict):
                     d[f] = {k: "-" for k in d[f]}
+        if d.get("kind") == "StatefulSet":
+            ann = d.get("spec", {}).get("template", {}).get("metadata", {}).get("annotations") or {}
+            if "checksum/kafka-remote-tls" in ann:
+                ann["checksum/kafka-remote-tls"] = "-"
         keep.append(json.dumps(d, sort_keys=True))
     return sorted(keep)
 failures, n = [], 0
@@ -370,9 +489,20 @@ for name in [l.split("\t")[0] for l in open(cases) if l.strip()]:
             failures.append(f"{name} ({off}): differs from the archive: " +
                             ", ".join(f"here {o.get('kind')}/{o.get('metadata', {}).get('name')}" for o in here[:4]) + " " +
                             ", ".join(f"there {o.get('kind')}/{o.get('metadata', {}).get('name')}" for o in there[:4]))
+on_n = 0
+for name in [l.strip() for l in open(sys.argv[3]) if l.strip()]:
+    got, base = docs(f"{out}/{name}.on.jsonl"), docs(f"{out}/{name}.onarchive.jsonl")
+    if base is None or got is None:
+        failures.append(f"{name} (on): not rendered"); continue
+    on_n += 1
+    a, b = norm(got), norm(base)
+    if a != b:
+        here = [json.loads(x) for x in a if x not in b]
+        failures.append(f"{name} (on): differs from the archive: " +
+                        ", ".join(f"{o.get('kind')}/{o.get('metadata', {}).get('name')}" for o in here[:4]))
 if failures:
     print("\n".join(failures)); sys.exit(1)
-print(f"off: {n} renders equal the archive (Secret values aside)")
+print(f"off: {n} renders equal the archive (Secret values aside); NodePort and LoadBalancer: {on_n} equal it too")
 PY
 fi
 
@@ -385,6 +515,20 @@ if ex=$(helm template axera-force "$FORCE" -n axera -f "$FORCE/examples/values-r
 else
   err "charts/axera-force/examples/values-remote-bundled-kafka.yaml fails the render"
 fi
+# PR 15 V42: through a Route without a CA: insecureSkipVerify, createSecret false, :443, in Ssl and SaslSsl: neither writer
+# reads a CA and no CA is mounted, so the remote cluster needs no kafka-ca.
+for mode in Ssl SaslSsl; do
+  if ex=$(helm template axera-force "$FORCE" -n axera -f "$FORCE/examples/values-remote-bundled-kafka.yaml" --set podCIDR=10.128.0.0/14 \
+        --set kafka.bootstrapServers=kafka.example.com:443 --set "kafka.securityProtocol=$mode" --set kafka.insecureSkipVerify=true 2>/dev/null); then
+    grep -q 'kafka.example.com:443' <<<"$ex" || err "skip-verify ($mode): the agent does not dial kafka.example.com:443"
+    grep -qE 'caCertPath|ssl\.ca\.location' <<<"$ex" && err "skip-verify ($mode): a writer reads a CA"
+    grep -q 'certificate.verification false' <<<"$ex" || err "skip-verify ($mode): the shipper still verifies"
+    [ "$(yq 'select(.kind=="DaemonSet") | .spec.template.spec.volumes[] | select(.secret.secretName=="kafka-ca") | .name' <<<"$ex")" = "" ] \
+      || err "skip-verify ($mode): the DaemonSet mounts kafka-ca"
+  else
+    err "skip-verify ($mode): the agent example fails the render"
+  fi
+done
 
 [ "$fail" = 0 ] && echo "kafka-remote-access: PASS"
 exit "$fail"
