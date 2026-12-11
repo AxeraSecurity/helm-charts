@@ -344,7 +344,10 @@ kafka:
     enabled: false
     # NodePort, LoadBalancer or Route (OpenShift: through the router on 443 with TLS passthrough; Ssl or
     # SaslSsl only; advertisedHost becomes the Route's host, a lower-case DNS name the remote clusters resolve
-    # to this cluster's router; nodePort, port and loadBalancerSourceRanges don't apply).
+    # to this cluster's router; nodePort, port and loadBalancerSourceRanges don't apply; the router doesn't admit a
+    # host another Route already holds). Without a CA on the remote cluster, its agents may set
+    # kafka.insecureSkipVerify: the link stays encrypted, but the agent no longer checks that it reached this broker.
+    # Switching the mode restarts the broker once when the advertised address changes.
     serviceType: NodePort
     # What the remote agents dial and the broker advertises: a VIP, a worker IP or a DNS name. No scheme,
     # no port, no IPv6. Required when enabled. For LoadBalancer, an address you reserve or a DNS name you

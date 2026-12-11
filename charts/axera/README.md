@@ -414,6 +414,11 @@ Never copy `kafka-remote-ca`: it holds the CA key. Then install `axera-force` wi
 `securityProtocol`, `saslMechanism: ScramSha512` and `createSecret: false`. After a rotation, update
 `kafka-sasl` and restart the agent pods.
 
+**Without a CA,** for example through a Route, the remote agents may set `kafka.insecureSkipVerify: true`
+and skip `kafka-ca`: with Ssl nothing is copied to the remote cluster, with SaslSsl only `kafka-sasl`. The
+link stays encrypted, but the agent no longer checks that it reached this broker. Switching `serviceType`
+restarts the Kafka pod once when the advertised address changes.
+
 **Turning it off** removes the listener, the Service (and the Route), the policy and the sidecar; the Kafka pod
 restarts once. It leaves the three Secrets and the `axera-remote-*` users and their ACLs in the
 broker. They do nothing while off, and turning it on again reuses them with the same passwords. To

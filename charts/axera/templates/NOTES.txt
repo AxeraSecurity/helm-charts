@@ -180,6 +180,11 @@ Agents on other clusters (kafka.remoteAccess) write to the in-cluster Kafka at
      axera-remote-{{ . }}    password: kubectl -n {{ $ns }} get secret kafka-remote-users -o jsonpath='{.data.{{ . }}}' | base64 -d
 {{- end }}
 {{- end }}
+{{- if eq $r.serviceType "Route" }}
+   Through Route kafka-remote: the remote clusters must resolve {{ $r.advertisedHost }} to this cluster's router.
+   Without a CA there, the agents may set kafka.insecureSkipVerify: true (no kafka-ca Secret): the link stays
+   encrypted, but the agent no longer checks that it reached this broker.
+{{- end }}
 {{- if include "kafkaRemote.tls" . }}
    The CA certificate the agents trust (never copy kafka-remote-ca: it holds the CA key):
      kubectl -n {{ $ns }} get secret {{ $r.tls.secretName | default "kafka-remote-tls" }} -o jsonpath='{.data.ca\.crt}' | base64 -d
