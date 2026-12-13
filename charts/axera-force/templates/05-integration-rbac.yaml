@@ -155,7 +155,9 @@ rules:
     verbs: ["get", "list", "watch"]
   - apiGroups: ["route.openshift.io"]
     resources: ["routes"]
-    verbs: ["get", "list", "watch"]
+    verbs: ["get", "list", "watch"{{ if dig "routeWrite" "enabled" false (.Values.integration | default dict) }}, "patch"{{ end }}]
+{{- /* The one switch in this role: integration.routeWrite.enabled (default false) adds "patch" on Routes, for a virtual
+patch's edge layer, which writes only a Route's ip_allowlist / ip_whitelist annotations. Off renders byte for byte as before. */}}
   # Ingress Traffic's entry-point index on OpenShift: how each IngressController publishes the router
   # and the installer-provisioned ingress VIPs of the Infrastructure object. Reads only.
   - apiGroups: ["operator.openshift.io"]
