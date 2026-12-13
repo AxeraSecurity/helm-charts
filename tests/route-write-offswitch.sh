@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The route-write switch (PR 15 V13, F11) in charts/axera and charts/axera-force. Off (the default), each chart's
 # integration RBAC renders byte for byte as the base ref's; on (integration.routeWrite.enabled=true), the only change
-# is "patch" added to the route.openshift.io routes rule.
+# is ClusterRole and ClusterRoleBinding axera-integration-route-write-<namespace>: "patch" on route.openshift.io
+# routes for axera-integration-sa, nothing else (tests/route-write-on-check.py, a copy of the backend's script).
 #
 #   tests/route-write-offswitch.sh [base-ref]     (default origin/main)
 #
-# Needs helm 3 and git. Renders only (helm template): no cluster is contacted.
+# Needs helm 3, git and python3. Renders only (helm template): no cluster is contacted.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -32,17 +33,10 @@ check() {
     diff "$WORK/base.yaml" "$WORK/off.yaml" | head -20 || true
     fail=1
   fi
-  if ! awk '{ if (prev ~ /resources: \["routes"\]$/ && $0 ~ /verbs: \["get", "list", "watch"\]$/) { sub(/"watch"\]$/, "\"watch\", \"patch\"]"); n++ } print; prev = $0 }
-            END { if (n != 1) exit 3 }' "$WORK/off.yaml" > "$WORK/expected.yaml"; then
-    echo "FAIL $chart: the routes rule wasn't found once"
-    fail=1
-    return
-  fi
-  if cmp -s "$WORK/expected.yaml" "$WORK/on.yaml"; then
-    echo "ok   $chart: on adds only \"patch\" on routes"
+  if python3 "$ROOT/tests/route-write-on-check.py" "$WORK/off.yaml" "$WORK/on.yaml"; then
+    echo "ok   $chart: on adds only the route-write ClusterRole and binding"
   else
-    echo "FAIL $chart: on differs from off by more than \"patch\" on routes"
-    diff "$WORK/expected.yaml" "$WORK/on.yaml" | head -20 || true
+    echo "FAIL $chart: on differs from off by more than the route-write ClusterRole and binding"
     fail=1
   fi
 }

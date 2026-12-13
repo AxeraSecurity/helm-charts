@@ -177,9 +177,7 @@ rules:
     verbs: ["get", "list", "watch"]
   - apiGroups: ["route.openshift.io"]
     resources: ["routes"]
-    verbs: ["get", "list", "watch"{{ if dig "routeWrite" "enabled" false (.Values.integration | default dict) }}, "patch"{{ end }}]
-{{- /* The one switch in this role: integration.routeWrite.enabled (default false) adds "patch" on Routes, for a virtual
-patch's edge layer, which writes only a Route's ip_allowlist / ip_whitelist annotations. Off renders byte for byte as before. */}}
+    verbs: ["get", "list", "watch"]
   # Ingress Traffic's entry-point index on OpenShift: how each IngressController publishes the router
   # (HostNetwork / LoadBalancerService, PROXY protocol, access logging, forwarded-header policy) and
   # the installer-provisioned ingress VIPs of the Infrastructure object. Reads only.
@@ -472,6 +470,39 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: axera-integration-ingress-logging-{{ .Values.global.namespace }}
+subjects:
+  - kind: ServiceAccount
+    name: axera-integration-sa
+    namespace: {{ .Values.global.namespace }}
+{{- end }}
+{{- /*
+A virtual patch's edge layer (integration.routeWrite.enabled, default false): patch on OpenShift Routes, in a
+ClusterRole of its own so the base role's rules stay the text every delivery form shares. Axera itself changes
+only a Route's haproxy.router.openshift.io/ip_allowlist and ip_whitelist annotations: nothing in shadow; at
+enforce a merge patch on the resourceVersion it read, never widening what the Route admits; a lift puts back
+the values from before the patch. Off renders nothing here.
+*/}}
+{{- if dig "routeWrite" "enabled" false $integration }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: axera-integration-route-write-{{ .Values.global.namespace }}
+  labels: {{- include "axera.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["route.openshift.io"]
+    resources: ["routes"]
+    verbs: ["patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: axera-integration-route-write-{{ .Values.global.namespace }}
+  labels: {{- include "axera.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: axera-integration-route-write-{{ .Values.global.namespace }}
 subjects:
   - kind: ServiceAccount
     name: axera-integration-sa
