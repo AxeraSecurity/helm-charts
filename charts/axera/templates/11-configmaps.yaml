@@ -311,9 +311,12 @@ data:
   Radar__FlowVerdictLedger__RetentionDays: {{ .Values.app.flowVerdictLedger.retentionDays | quote }}
   # Egress NAT per connection (app.egressConnections.enabled); anything but an explicit false is on.
   Radar__EgressConnections__Enabled: {{ ne (toString ((.Values.app).egressConnections).enabled) "false" | quote }}
-  # Loaded-code console apply (app.reachability.loadedCodeConsoleApply); anything but an explicit true is off.
+  {{- /* Loaded-code console apply (app.reachability.loadedCodeConsoleApply): rendered only when set to a boolean,
+         so an unset (or null) value keeps Radar's default (off) and never renders a value Radar cannot parse. */}}
   {{- $reachability := ((.Values.app).reachability) | default dict }}
-  Reachability__LoadedCode__ConsoleApply: {{ eq (toString $reachability.loadedCodeConsoleApply) "true" | quote }}
+  {{- if kindIs "bool" $reachability.loadedCodeConsoleApply }}
+  Reachability__LoadedCode__ConsoleApply: {{ $reachability.loadedCodeConsoleApply | toString | quote }}
+  {{- end }}
   {{- /* app.performance: rendered only when set, so an unset knob
          keeps Radar's own default. int64 so a large value never renders as 1e+06. */}}
   {{- $perf := (.Values.app).performance | default dict }}

@@ -1580,7 +1580,7 @@
             "object",
             "null"
           ],
-          "description": "Workload Intel reachability. loadedCodeConsoleApply: true lets Process Activity apply and remove the shipped loaded-code process policy on a registered cluster; anything but an explicit true is off.",
+          "description": "Workload Intel reachability. loadedCodeConsoleApply: true lets Process Activity apply and remove the shipped loaded-code process policy on a registered cluster; rendered only when set; null keeps Radar's default (off).",
           "properties": {
             "loadedCodeConsoleApply": {
               "type": [

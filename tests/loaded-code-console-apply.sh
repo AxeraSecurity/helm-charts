@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The loaded-code console-apply switch (3.7.0) in charts/axera: app.reachability.loadedCodeConsoleApply reaches Radar's
 # radar-app-config as Reachability__LoadedCode__ConsoleApply, the key Radar reads at start (default off). Off by
-# default: the default, a null block and false each render "false"; true renders "true", changes only that line and
-# rolls Radar (its config checksum changes); a value that is not a boolean is refused by the schema; the key never
-# goes to the shared axera-app-config.
+# default: the default and false render "false"; a null block renders no key, so Radar's own default (off) applies;
+# true renders "true", changes only that line and rolls Radar (its config checksum changes); a value that is not a
+# boolean is refused by the schema; the key never goes to the shared axera-app-config. The template block is the
+# operator chart's, word for word.
 #
 #   tests/loaded-code-console-apply.sh
 #
@@ -27,10 +28,12 @@ render > "$WORK/default.yaml"
 configmap radar-app-config < "$WORK/default.yaml" > "$WORK/default-radar.yaml"
 [ -s "$WORK/default-radar.yaml" ] || { echo "FAIL radar-app-config not rendered"; exit 1; }
 
-for c in default null false; do
+got=$(render --set app.reachability=null | configmap radar-app-config | grep -E "^  $KEY:" || true)
+if [ -z "$got" ]; then echo "ok   null renders no $KEY (Radar's default, off)"; else echo "FAIL null renders [$got]; Radar's own default must apply"; fail=1; fi
+
+for c in default false; do
   case $c in
     default) args=() ;;
-    null) args=(--set app.reachability=null) ;;
     false) args=(--set app.reachability.loadedCodeConsoleApply=false) ;;
   esac
   got=$(render ${args[@]+"${args[@]}"} | configmap radar-app-config | grep -E "^  $KEY:" || true)
