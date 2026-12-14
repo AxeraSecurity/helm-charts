@@ -576,6 +576,16 @@ kubectl apply --server-side --force-conflicts -f axera-force/crds/
 Renders without cluster access (GitOps) must carry `global.distribution` and `podCIDR`, and
 `--include-crds` for the CRDs.
 
+### 2.5.0 to 2.6.0
+
+- Released with Axera 19.17.0. The agent images and the CRDs do not change, so there is no CRD step.
+  With the defaults no pod changes: the agent pods do not restart.
+- New, off by default: `integration.routeWrite.enabled` lets the platform's virtual patches write an
+  OpenShift Route's source allowlist on this cluster: ClusterRole and ClusterRoleBinding
+  `axera-integration-route-write-<namespace>`, `patch` on routes for the integration account. Off, the
+  integration RBAC renders as in 2.5.0.
+- Agents can reach a platform's Kafka through an OpenShift Route on 443 (`examples/values-remote-bundled-kafka.yaml`).
+
 ### 2.4.0 to 2.5.0
 
 - Released with Axera 19.16.0. The agent images and the CRDs do not change, so there is no CRD step.

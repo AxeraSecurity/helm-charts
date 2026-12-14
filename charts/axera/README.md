@@ -593,6 +593,36 @@ because an offline render would otherwise resolve to vanilla.
 
 Within 3.x: `helm upgrade` with the same `-f` files as the install.
 
+### 3.6.0 to 3.7.0
+
+- Axera 19.17.0. The schema moves to 178 application migrations (`MeshAccessApprovalPolicy` and eleven
+  for virtual patches, `VirtualPatches` to `VirtualPatchAdvisoryMatchIndexes`) and 84 analytics
+  migrations (`AuthzBundlePreviews`, `MeshVerdictSrcIdentityIndex`, `MeshIdentityRollup`,
+  `ExternalFlowFirstSeen`). The new ones add tables, columns and indexes; nothing is dropped or
+  rewritten. Both migration Jobs have new names and run once on the upgrade; every block is guarded,
+  so a rerun changes nothing. The pods wait for `VirtualPatchAdvisoryMatchIndexes`, Radar also for
+  `ExternalFlowFirstSeen`. With an external PostgreSQL the pods do not wait: check that both Jobs
+  completed (`kubectl -n <ns> get jobs`).
+- Mesh access requests are now approval requests, decided in Approvals. The upgrade adds an enabled
+  approval policy, "Mesh access requests", unless one with that name exists: one approval from the
+  Admin role or a role holding `MeshPolicy` Write or Manage. A request that no enabled policy covers
+  is refused, so keep one; change its deciders under Roles, Approval policies. At its first start the
+  API moves the open requests filed before the upgrade into Approvals as pending requests; one whose
+  requester is no longer an Axera user is closed as withdrawn.
+- Custom roles get the new `VirtualPatch` permissions from the ones they hold: Incident Read gives
+  VirtualPatch Read, and Incident Manage gives VirtualPatch Read, Write and Manage.
+- Radar records when it first sees each connection from the upgrade on; a connection it already knew
+  reads as first seen at an unknown time, never as new.
+- Only the Axera pods restart: their images change, and their migration wait names the new
+  migrations. PostgreSQL, Kafka and the other pods keep running.
+- New, off by default:
+  - `integration.routeWrite.enabled` lets a virtual patch write an OpenShift Route's source
+    allowlist: ClusterRole and ClusterRoleBinding `axera-integration-route-write-<namespace>`, `patch`
+    on routes for the integration account. Off, the integration RBAC renders as in 3.6.0.
+  - `kafka.remoteAccess.serviceType: Route` (OpenShift) lets remote agents reach Kafka through the
+    router on 443 with TLS passthrough (`Ssl` or `SaslSsl`); see "Agents on other clusters". With
+    remote access off, or on with `NodePort` or `LoadBalancer`, the Kafka pod is the same as in 3.6.0.
+
 ### 3.5.0 to 3.6.0
 
 - Axera 19.16.0. The schema moves to 166 application migrations (`NotificationCenter`, `Approvals`,
