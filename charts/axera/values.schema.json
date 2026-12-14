@@ -1179,9 +1179,12 @@
         "clusters": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^[a-zA-Z0-9._-]+$"
           },
-          "description": "Topic catalogue by convention: the agents' cluster names (exactly as each cluster is registered in Axera). Radar derives \"<c>\" (flows), \"<c>-process\" and \"<c>-dns\" per cluster plus the shared topics below and merges them with the explicit lists above. Adding a cluster = one entry here + helm upgrade. Empty = exactly the explicit lists."
+          "description": "Topic catalogue by convention: the agents' cluster names (exactly as each cluster is registered in Axera). Radar derives \"<c>\" (flows), \"<c>-process\" and \"<c>-dns\" per cluster plus the shared topics below and merges them with the explicit lists above. Adding a cluster = one entry here + helm upgrade. Empty = exactly the explicit lists. Each name is a Kafka topic name too: letters, digits, \".\", \"_\" and \"-\", at most 240 characters (so \"<cluster>-process\" stays within Kafka's 249)."
         },
         "sharedTopics": {
           "type": "object",
@@ -1565,6 +1568,21 @@
           "description": "Egress NAT per connection (Policy Monitoring's Egress NAT cell and Connections drawer). Anything but an explicit enabled: false is on.",
           "properties": {
             "enabled": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "reachability": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Workload Intel reachability. loadedCodeConsoleApply: true lets Process Activity apply and remove the shipped loaded-code process policy on a registered cluster; anything but an explicit true is off.",
+          "properties": {
+            "loadedCodeConsoleApply": {
               "type": [
                 "boolean",
                 "null"

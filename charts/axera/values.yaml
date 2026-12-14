@@ -580,6 +580,12 @@ app:
   # (the packet-translation keys).
   egressConnections:
     enabled: true
+  # Workload Intel reachability. loadedCodeConsoleApply: true lets a user with RadarFlow write rights apply or
+  # remove the shipped loaded-code process policy on a registered cluster from Process Activity, through that
+  # cluster's integration token; Radar removes only a copy it applied itself. Off by default. Reaches Radar as
+  # Reachability__LoadedCode__ConsoleApply; Radar reads it at start, so a change restarts Radar.
+  reachability:
+    loadedCodeConsoleApply: false
   # Flow windows' install defaults. Empty = the built-in 15 minutes and 7 days. Each cluster can
   # override both in Settings > Integrations > Flow Windows without a restart; a change here restarts
   # Radar and the API.

@@ -317,6 +317,9 @@ change and no Radar restart: Radar provisions its topics as the mode below says 
 - `Strimzi` renders one KafkaTopic per topic of the clusters in `kafka.clusters`. List each cluster
   there by its registered name.
 
+Each `kafka.clusters` name is part of topic names (`<cluster>`, `<cluster>-process`, `<cluster>-dns`), so the
+schema takes letters, digits, `.`, `_` and `-`, at most 240 characters.
+
 `kafka.clusters` also sets which clusters the log-forwarding option **Forward every connection
 (evidence)** covers. Radar reads that list when it starts.
 
@@ -595,6 +598,7 @@ because an offline render would otherwise resolve to vanilla.
 | `app.collectionExclude` | `[]` | per registered cluster (`cluster` `""` = every cluster): `namespaces` (exact or `prefix*`) and `cidrs` whose records Radar drops before storage; `crossTraffic` `Keep` (default) or `Drop`. Keep CIDRs in an entry of their own: one invalid value voids its whole entry |
 | `app.flowWindows` | `{}` | install defaults of the flow windows: `idleMinutes` (1–1440, built-in 15) and `liveWindowDays` (1–14, built-in 7); each cluster can override both in the console |
 | `app.egressConnections.enabled` | `true` | per-connection egress NAT (needs axera-force 2.1.1+ agents) |
+| `app.reachability.loadedCodeConsoleApply` | `false` | Process Activity may apply and remove the shipped loaded-code process policy on a registered cluster (`RadarFlow` Write); Radar removes only a copy it applied itself |
 | `auth.accessTokenLifetimeMinutes` | `30` | minutes a sign-in access token lasts (5–1440); `auth.refreshPermitPerMinute` caps token refreshes per client (null: the API's default) |
 | `auth.localSignInBreakGlass` | `false` | break-glass: local Admin sign-in stays possible although a directory or OpenShift admin exists; emergency only, clear it afterwards |
 | `auth.browserRefreshTokenInBody` | `false` | legacy: the sign-in and refresh answers carry the refresh token in the body, for automation that cannot keep the cookie |
@@ -632,6 +636,13 @@ Within 3.x: `helm upgrade` with the same `-f` files as the install.
 - Radar now also records when it first sees each external destination, from the upgrade on; an external
   destination it already knew reads as first seen at an unknown time, never as new. In-cluster connections
   keep the first-seen times they already had.
+- At the default log level (Warning), and at Error or Fatal, Radar's request diagnostics (`Radar.Diagnostics`)
+  now stay at Information: one line per heavy read with its time, the only server-side read time a log carries.
+  At Information or Debug nothing changes. `logging.overrides` with `Radar.Diagnostics: Warning` keeps the 3.6.0
+  output.
+- `kafka.clusters` names are checked on install and upgrade: letters, digits, `.`, `_` and `-`, at most 240
+  characters, because each name is part of Kafka topic names. A name outside these never gave a usable topic;
+  a values file that has one now stops `helm upgrade` with a schema error.
 - The Axera pods restart: their images change, and their migration wait names the new migrations.
   Both PostgreSQL pods restart once too, for the volume below. Kafka and the other pods keep running.
 - PostgreSQL mounts `/dev/shm` from a memory-backed volume of up to `postgres.tuning.devShmSize`
@@ -645,6 +656,10 @@ Within 3.x: `helm upgrade` with the same `-f` files as the install.
   - `kafka.remoteAccess.serviceType: Route` (OpenShift) lets remote agents reach Kafka through the
     router on 443 with TLS passthrough (`Ssl` or `SaslSsl`); see "Agents on other clusters". With
     remote access off, or on with `NodePort` or `LoadBalancer`, the Kafka pod is the same as in 3.6.0.
+  - `app.reachability.loadedCodeConsoleApply` lets a user with `RadarFlow` Write apply and remove the shipped
+    loaded-code process policy on a registered cluster from Process Activity, through that cluster's
+    integration account; Radar removes only a copy it applied itself. Process Activity's refusal already
+    named this value; the chart now has it.
 
 ### 3.5.0 to 3.6.0
 
