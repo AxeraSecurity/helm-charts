@@ -661,6 +661,15 @@
             }
           },
           "additionalProperties": false
+        },
+        "routeWrite": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "OpenShift, opt-in: lets a virtual patch's edge layer write a Route's allowlist annotations (patch on Routes)."
+            }
+          }
         }
       },
       "additionalProperties": false

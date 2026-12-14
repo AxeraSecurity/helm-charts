@@ -2674,6 +2674,15 @@
               }
             }
           }
+        },
+        "routeWrite": {
+          "type": "object",
+          "description": "OpenShift only: let a virtual patch's edge layer write a Route's allowlist annotations (adds patch on routes.route.openshift.io to the integration ClusterRole).",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
         }
       }
     },

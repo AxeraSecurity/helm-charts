@@ -393,6 +393,13 @@ integration:
   ingressLoggingApply:
     enabled: false
     ingressControllers: [default]
+  # routeWrite: let a virtual patch's edge layer write a Route's allowlist annotations
+  #   (haproxy.router.openshift.io/ip_allowlist and ip_whitelist, nothing else). Off by default: the layer is
+  #   then not offered on Routes. enabled=true renders ClusterRole and ClusterRoleBinding
+  #   axera-integration-route-write-<namespace>: "patch" on routes.route.openshift.io for the integration
+  #   ServiceAccount, nothing else.
+  routeWrite:
+    enabled: false
 
 # OpenShift SecurityContextConstraints axera-ebpf-axera and its use-Role. auto: on OpenShift only;
 # true: always (fails on a cluster without the SCC API); false: never (an admin pre-creates it).
