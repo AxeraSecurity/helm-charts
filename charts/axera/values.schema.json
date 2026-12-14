@@ -1529,6 +1529,16 @@
             },
             "siemForwardAllows": {
               "type": "boolean"
+            },
+            "trafficPolicies": {
+              "type": "object",
+              "description": "Traffic rules (VirtualService, DestinationRule writes from Mesh Traffic).",
+              "properties": {
+                "enforceChangeControl": {
+                  "type": "boolean",
+                  "description": "Hold traffic-rule writes to a namespace's change-control mandate (ticket or Git reference). Unset keeps Radar's default (on); false turns only this gate off."
+                }
+              }
             }
           }
         },

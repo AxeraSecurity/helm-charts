@@ -625,6 +625,10 @@ Within 3.x: `helm upgrade` with the same `-f` files as the install.
   requester is no longer an Axera user is closed as withdrawn.
 - Custom roles get the new `VirtualPatch` permissions from the ones they hold: Incident Read gives
   VirtualPatch Read, and Incident Manage gives VirtualPatch Read, Write and Manage.
+- Traffic rules (VirtualService and DestinationRule writes from Mesh Traffic) now follow a namespace's
+  change-control mandate, as AuthorizationPolicy writes do: where the mandate asks for a ticket or a
+  Git reference, a write without one is refused. The console sends it with the change.
+  `app.mesh.trafficPolicies.enforceChangeControl: false` turns only this gate off.
 - Radar now also records when it first sees each external destination, from the upgrade on; an external
   destination it already knew reads as first seen at an unknown time, never as new. In-cluster connections
   keep the first-seen times they already had.

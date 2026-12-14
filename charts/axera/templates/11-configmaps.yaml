@@ -297,6 +297,13 @@ data:
   # ride it only when explicitly turned on, or they bury the denials in the customer's SIEM.
   MeshMonitoring__SiemForwardEnabled: {{ (default (dict) .Values.app.mesh).siemForwardEnabled | default false | quote }}
   MeshMonitoring__SiemForwardAllows: {{ (default (dict) .Values.app.mesh).siemForwardAllows | default false | quote }}
+  {{- /* app.mesh.trafficPolicies.enforceChangeControl: traffic-rule writes under a namespace's change-control
+         mandate. Rendered only when set to a boolean, so an unset field keeps Radar's default (on); false turns
+         the gate off. */}}
+  {{- $trafficPolicies := ((default (dict) .Values.app.mesh).trafficPolicies) | default dict }}
+  {{- if kindIs "bool" $trafficPolicies.enforceChangeControl }}
+  Radar__Mesh__TrafficPolicies__EnforceChangeControl: {{ $trafficPolicies.enforceChangeControl | toString | quote }}
+  {{- end }}
   # Flow verdict ledger (Analytics allow / probable-drop from the flow agent's telemetry, TCP only).
   Radar__FlowVerdictLedger__Enabled: {{ .Values.app.flowVerdictLedger.enabled | quote }}
   Radar__FlowVerdictLedger__PairHourlyRetentionDays: {{ .Values.app.flowVerdictLedger.pairHourlyRetentionDays | quote }}

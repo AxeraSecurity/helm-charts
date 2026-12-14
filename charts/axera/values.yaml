@@ -557,11 +557,16 @@ app:
   archiverIntervalMinutes: 60
   # Mesh verdict ledger (Radar): live rows and the day buckets that answer "how many mesh denials
   # last week". siemForward* turn on the "mesh-verdict" SIEM stream.
+  # trafficPolicies.enforceChangeControl: traffic-rule writes (VirtualService, DestinationRule) follow
+  # a namespace's change-control mandate (ticket or Git reference), as AuthorizationPolicy writes do.
+  # Unset keeps Radar's default (on); false turns only this gate off.
   mesh:
     liveRetentionDays: 7
     dailyRetentionDays: 400
     siemForwardEnabled: false
     siemForwardAllows: false
+    # trafficPolicies:
+    #   enforceChangeControl: true
   # Flow verdict ledger: the Analytics allow / probable-drop figures, derived from the flow agent's
   # TCP records on every monitored cluster (CNI-independent).
   flowVerdictLedger:
