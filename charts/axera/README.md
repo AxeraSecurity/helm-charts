@@ -304,12 +304,22 @@ ScramSha512 on that broker.
 
 ### Kafka topics
 
-List the agent clusters by their registered names in `kafka.clusters`: Radar then consumes
-`<cluster>` (flows), `<cluster>-process` and `<cluster>-dns` for each, plus the shared
-`external-flows`, `ingress-flows` and `intercluster-flows`. `kafka.topicProvisioning.mode`: `Create`
-(the default with the in-cluster Kafka) creates missing topics and never alters existing ones;
-`Verify` (the default with an external Kafka) only checks and reports; `Strimzi` renders one
-KafkaTopic per derived topic. The legacy explicit lists (`kafka.topics`, `processTopics`, ...)
+Radar follows the clusters registered in Axera (the console's cluster connections). For each one it
+consumes `<cluster>` (flows), `<cluster>-process` and `<cluster>-dns`, plus the shared
+`external-flows`, `ingress-flows` and `intercluster-flows`. A cluster registered later needs no values
+change and no Radar restart: Radar provisions its topics as the mode below says and starts reading them.
+
+`kafka.topicProvisioning.mode`:
+- `Create` (the default with the in-cluster Kafka) creates missing topics and never alters existing ones.
+- `Verify` (the default with an external Kafka) only checks and reports. Create a new cluster's topics
+  before its agents start; Settings › Integrations › Kafka topics has the command.
+- `Strimzi` renders one KafkaTopic per topic of the clusters in `kafka.clusters`. List each cluster
+  there by its registered name.
+
+`kafka.clusters` also sets which clusters the log-forwarding option **Forward every connection
+(evidence)** covers. Radar reads that list when it starts.
+
+The legacy explicit lists (`kafka.topics`, `processTopics`, ...)
 still work and are merged with the derived ones. A topic named in an explicit list never gets a
 KafkaTopic in `Strimzi` mode; the default `kafka.topics` names `external-flows`, so create that
 one yourself (or set `kafka.topics: []` to have it rendered).
@@ -387,9 +397,12 @@ Secrets carry `helm.sh/resource-policy: keep`. With `secrets.create=false` or
 `tls.secretName`) yourself. GitOps installs (`helm template`) do the same: without `lookup`, every
 render would issue a new CA and new passwords.
 
-**On the platform,** for each remote cluster: add its registered name to `kafka.clusters`, so its
-topics are created and Radar reads them (a write to a missing topic fails), and to
-`kafka.remoteAccess.users`. NetworkPolicy `allow-remote-agents-to-kafka` admits 9094 to the Kafka
+**On the platform,** for each remote cluster:
+- Register it in the console, so Radar creates its topics and reads them. A write to a missing topic
+  fails. In `Strimzi` mode, list the cluster in `kafka.clusters` too ([Kafka topics](#kafka-topics)).
+- Add its name to `kafka.remoteAccess.users`.
+
+NetworkPolicy `allow-remote-agents-to-kafka` admits 9094 to the Kafka
 pod from any source, because NodePort traffic usually arrives NATed by the node; with `Route`,
 `allow-router-to-kafka-remote` admits 9094 from the router alone. With remote access
 on, the Kafka pod gets no service-account token.

@@ -196,7 +196,7 @@ Agents on other clusters (kafka.remoteAccess) write to the in-cluster Kafka at
 {{- $agentSecrets := list }}
 {{- if include "kafkaRemote.sasl" . }}{{ $agentSecrets = append $agentSecrets "kafka-sasl" }}{{ end }}
 {{- if include "kafkaRemote.tls" . }}{{ $agentSecrets = append $agentSecrets "kafka-ca" }}{{ end }}
-   Add each remote cluster's name to kafka.clusters, so its topics are created and Radar reads them
+   Register each remote cluster in the console, so Radar creates its topics and reads them (in Strimzi mode, list it in kafka.clusters too)
    {{- if $agentSecrets }}, and
    create its agent's Secret{{ if gt (len $agentSecrets) 1 }}s{{ end }} {{ join " and " $agentSecrets }} by hand in namespace axera{{ end }} (README, "Agents on other clusters").
    Turning remote access off leaves the kafka-remote-* Secrets and the axera-remote-* users and ACLs in
