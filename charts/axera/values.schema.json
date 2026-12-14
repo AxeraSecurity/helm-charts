@@ -850,6 +850,10 @@
                 "string",
                 "number"
               ]
+            },
+            "devShmSize": {
+              "type": "string",
+              "description": "/dev/shm of both StatefulSets (memory-backed emptyDir sizeLimit), for parallel queries and parallel VACUUM; counts against resources.postgres's memory limit"
             }
           }
         }

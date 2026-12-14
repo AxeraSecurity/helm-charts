@@ -310,6 +310,13 @@ postgres:
     randomPageCost: "1.1"           # SSD / network block storage
     autovacuumVacuumScaleFactor: "0.05"
     autovacuumAnalyzeScaleFactor: "0.02"
+    # /dev/shm of both StatefulSets: a memory-backed emptyDir of at most this size. PostgreSQL keeps a
+    # parallel query's hash tables and a parallel VACUUM's dead-row list there. The container runtime's
+    # own /dev/shm is 64 MB: a parallel hash join at workMem above, or a parallel VACUUM of a large
+    # table at maintenanceWorkMem, outgrows it, and the statement fails with SQLSTATE 53100. Only what
+    # is in use is held, and it counts against resources.postgres's memory limit. Scale it with
+    # workMem and maintenanceWorkMem.
+    devShmSize: 1Gi
 
 # =============================================================================
 # KAFKA — internal vs external

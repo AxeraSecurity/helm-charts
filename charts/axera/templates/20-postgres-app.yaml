@@ -150,6 +150,8 @@ spec:
             - { name: data, mountPath: /var/lib/postgresql/data }
             {{- with (include "axera.secretFilesMounts" (dict "ctx" $ctx "vault" false) | trim) }}{{ . | nindent 12 }}{{- end }}
             {{- end }}
+            # Dynamic shared memory: parallel queries and parallel VACUUM (postgres.tuning.devShmSize).
+            - { name: shm, mountPath: /dev/shm }
             {{- with include "axera.writableMounts" (dict "ctx" $ctx "paths" (ternary (list "tmp=/tmp") (list "tmp=/tmp" "run=/run/postgresql") (eq $flavor "rhel"))) }}{{ . | nindent 12 }}{{- end }}
           readinessProbe:
             exec: { command: ["pg_isready", "-U", "postgres"] }
@@ -162,7 +164,6 @@ spec:
           resources: {{- toYaml $ctx.Values.resources.postgres | nindent 12 }}
       {{- $fileVolumes := include "axera.secretFilesVolumes" (dict "ctx" $ctx "vault" false) | trim }}
       {{- $writable := include "axera.writableVolumes" (dict "ctx" $ctx "names" (ternary (list "tmp") (list "tmp" "run") (eq $flavor "rhel"))) }}
-      {{- if or (eq $flavor "rhel") $fileVolumes $writable }}
       volumes:
         {{- with $fileVolumes }}{{ . | nindent 8 }}{{- end }}
         {{- with $writable }}{{ . | nindent 8 }}{{- end }}
@@ -170,7 +171,8 @@ spec:
         - name: tuning
           configMap: { name: postgres-tuning }
         {{- end }}
-      {{- end }}
+        - name: shm
+          emptyDir: { medium: Memory, sizeLimit: {{ (($ctx.Values.postgres).tuning).devShmSize | default "1Gi" }} }
   volumeClaimTemplates:
     - metadata:
         name: data

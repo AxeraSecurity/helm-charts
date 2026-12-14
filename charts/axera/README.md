@@ -279,7 +279,8 @@ Two PostgreSQL 16 StatefulSets (`postgres-app`, `postgres-radar`) and a single-n
 `images.postgres.flavor: auto` picks the Red Hat image on OpenShift (data in `/var/lib/pgsql/data`,
 uid 26) and the community alpine image elsewhere (data in a `pgdata` subdirectory, uid 70). The two
 keep their data in different layouts, so the flavour cannot change on an existing install. Size the
-server with `postgres.tuning` together with `resources.postgres`. The Kafka cluster ID is kept in
+server with `postgres.tuning` together with `resources.postgres`; `postgres.tuning.devShmSize` sizes
+its `/dev/shm`. The Kafka cluster ID is kept in
 ConfigMap `kafka-cluster-id`; a new install takes the fixed ID the earlier charts used, so an
 upgrade finds its formatted volume. `kafka.clusterId` overrides both.
 
@@ -627,8 +628,12 @@ Within 3.x: `helm upgrade` with the same `-f` files as the install.
 - Radar now also records when it first sees each external destination, from the upgrade on; an external
   destination it already knew reads as first seen at an unknown time, never as new. In-cluster connections
   keep the first-seen times they already had.
-- Only the Axera pods restart: their images change, and their migration wait names the new
-  migrations. PostgreSQL, Kafka and the other pods keep running.
+- The Axera pods restart: their images change, and their migration wait names the new migrations.
+  Both PostgreSQL pods restart once too, for the volume below. Kafka and the other pods keep running.
+- PostgreSQL mounts `/dev/shm` from a memory-backed volume of up to `postgres.tuning.devShmSize`
+  (1Gi). The container runtime's own is 64 MB, and a parallel query or a parallel VACUUM on a large
+  table outgrew it with SQLSTATE 53100. Only what is in use is held, and it counts against
+  `resources.postgres`'s memory limit.
 - New, off by default:
   - `integration.routeWrite.enabled` lets a virtual patch write an OpenShift Route's source
     allowlist: ClusterRole and ClusterRoleBinding `axera-integration-route-write-<namespace>`, `patch`
