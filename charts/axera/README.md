@@ -613,14 +613,16 @@ Within 3.x: `helm upgrade` with the same `-f` files as the install.
 
 ### 3.6.0 to 3.7.0
 
-- Axera 19.17.0. The schema moves to 178 application migrations (`MeshAccessApprovalPolicy` and eleven
-  for virtual patches, `VirtualPatches` to `VirtualPatchAdvisoryMatchIndexes`) and 84 analytics
-  migrations (`AuthzBundlePreviews`, `MeshVerdictSrcIdentityIndex`, `MeshIdentityRollup`,
-  `ExternalFlowFirstSeen`). The new ones add tables, columns and indexes; nothing is dropped or
-  rewritten. Both migration Jobs have new names and run once on the upgrade; every block is guarded,
-  so a rerun changes nothing. The pods wait for `VirtualPatchAdvisoryMatchIndexes`, Radar also for
-  `ExternalFlowFirstSeen`. With an external PostgreSQL the pods do not wait: check that both Jobs
-  completed (`kubectl -n <ns> get jobs`).
+- Axera 19.17.0 brings the application schema from 166 to 180 migrations. The 14 additions are
+  `MeshAccessApprovalPolicy`, eleven for virtual patches (from `VirtualPatches` through
+  `VirtualPatchAdvisoryMatchIndexes`), `ApprovalExecutionWarning` and `ContainmentOperations`.
+  The analytics schema moves from 80 to 85 migrations with `AuthzBundlePreviews`,
+  `MeshVerdictSrcIdentityIndex`, `MeshIdentityRollup`, `ExternalFlowFirstSeen` and `AuthzPendingCleanup`.
+  These migrations add tables, columns and indexes without dropping or rewriting existing data.
+  Both migration Jobs have new names and run once on upgrade. Each block checks the migration
+  history so a rerun changes nothing. With the built-in PostgreSQL, the pods wait for
+  `ContainmentOperations` and Radar also waits for `AuthzPendingCleanup`. With external PostgreSQL,
+  the pods start without waiting. Check that both Jobs completed (`kubectl -n <ns> get jobs`).
 - Mesh access requests are now approval requests, decided in Approvals. The upgrade adds an enabled
   approval policy, "Mesh access requests", unless one with that name exists: one approval from the
   Admin role or a role holding `MeshPolicy` Write or Manage. A request that no enabled policy covers

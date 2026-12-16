@@ -11806,3 +11806,75 @@ BEGIN
     END IF;
 END $EF$;
 COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261214164619_ApprovalExecutionWarning') THEN
+    ALTER TABLE "ApprovalRequests" ADD "ExecutionWarning" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261214164619_ApprovalExecutionWarning') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261214164619_ApprovalExecutionWarning', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261215170040_ContainmentOperations') THEN
+    ALTER TABLE "ContainmentActions" ADD "ObjectUid" character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261215170040_ContainmentOperations') THEN
+    ALTER TABLE "ContainmentActions" ADD "RunId" character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261215170040_ContainmentOperations') THEN
+    CREATE TABLE "ContainmentOperations" (
+        "IncidentId" uuid NOT NULL,
+        "OperationId" uuid NOT NULL,
+        "Kind" character varying(16) NOT NULL,
+        "RunId" character varying(64),
+        "State" character varying(16) NOT NULL,
+        "PlannedJson" text,
+        "StartedBy" character varying(256),
+        "StartedAt" timestamp with time zone NOT NULL,
+        "LeaseUntil" timestamp with time zone NOT NULL,
+        "FinishedAt" timestamp with time zone,
+        "Outcome" text,
+        CONSTRAINT "PK_ContainmentOperations" PRIMARY KEY ("IncidentId")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261215170040_ContainmentOperations') THEN
+    CREATE INDEX "IX_ContainmentOperations_State_LeaseUntil" ON "ContainmentOperations" ("State", "LeaseUntil");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261215170040_ContainmentOperations') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261215170040_ContainmentOperations', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+

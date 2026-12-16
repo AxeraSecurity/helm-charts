@@ -4697,3 +4697,36 @@ END $EF$;
 COMMIT;
 
 
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261214164621_AuthzPendingCleanup') THEN
+    ALTER TABLE "AuthorizationPolicyRecords" ADD "PendingCleanupName" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261214164621_AuthzPendingCleanup') THEN
+    ALTER TABLE "AuthorizationPolicyRecords" ADD "PendingCleanupReason" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261214164621_AuthzPendingCleanup') THEN
+    ALTER TABLE "AuthorizationPolicyRecords" ADD "PendingCleanupSinceUtc" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261214164621_AuthzPendingCleanup') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261214164621_AuthzPendingCleanup', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
