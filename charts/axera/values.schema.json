@@ -1783,6 +1783,10 @@
             ""
           ],
           "description": "The console's Content-Security-Policy script-src mode: enforce (the default; \"\" renders enforce) blocks scripts without the page's nonce, report only reports them, off sends no script-src."
+        },
+        "imageVersion": {
+          "type": "string",
+          "description": "The console image's own version (for example 19.17.0), for an image whose tag is not its version. From 19.17.0 on, the console waits for API and Radar of its release or later before it starts; unset reads images.frontend.tag."
         }
       }
     },

@@ -1370,3 +1370,20 @@ data:image/svg+xml;base64,{{ `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0
 {{- end }}
 {{- $href -}}
 {{- end }}
+
+{{- /*
+  Console rollout order. From 19.17.0 on, the console image carries /app/wait-backend.mjs, and the console pod waits in
+  its wait-for-backend init container until API and Radar answer /api/version and /api/radar/version as that release
+  or later. So a new console never runs against an older backend; on an upgrade the previous console pod keeps serving
+  until then. The console's version is frontend.imageVersion when that is set (an image whose tag is not its version,
+  such as a mirror's own tag), otherwise images.frontend.tag. An earlier console, or an image whose version is unknown,
+  starts without waiting.
+*/}}
+{{- define "axera.consoleWaitsForBackend" -}}
+{{- $f := .Values.frontend | default dict -}}
+{{- $raw := ternary $f.imageVersion (((.Values.images | default dict).frontend | default dict).tag | default "") (hasKey $f "imageVersion") -}}
+{{- $version := trimPrefix "v" (toString $raw) -}}
+{{- if regexMatch "^[0-9]+\\.[0-9]+\\.[0-9]+([-+].*)?$" $version -}}
+{{- if semverCompare ">=19.17.0-0" $version -}}true{{- end -}}
+{{- end -}}
+{{- end }}
