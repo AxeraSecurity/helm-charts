@@ -22,6 +22,23 @@ spec:
       serviceAccountName: axera-sa
       {{- with (include "axera.scheduling" (dict "component" "frontend" "ctx" .) | trim) }}{{ . | nindent 6 }}{{- end }}
       {{- with include "axera.podSecurityContext" . }}{{ . | nindent 6 }}{{- end }}
+      {{- if include "axera.consoleWaitsForBackend" . }}
+      initContainers:
+        # Rollout order (axera.consoleWaitsForBackend): this console starts once API and Radar each answer three
+        # times in a row as its release or later. It logs every 30 s while it waits and never fails the pod.
+        # The same URLs as Services__API__Url and Services__Radar__Url.
+        - name: wait-for-backend
+          image: {{ include "axera.image" (dict "img" .Values.images.frontend "ctx" .) }}
+          imagePullPolicy: Always
+          {{- with include "axera.appContainerSecurityContext" . }}{{ . | nindent 10 }}{{- end }}
+          command: ["node", "/app/wait-backend.mjs"]
+          env:
+            - { name: AXERA_API_URL, value: "http://api:8080" }
+            - { name: AXERA_RADAR_URL, value: "http://radar:8080" }
+          # The console's own resources: an init container no larger than the pod's containers adds nothing to the
+          # pod's effective request, and a namespace quota that asks every container for them admits it.
+          resources: {{- toYaml .Values.resources.frontend | nindent 12 }}
+      {{- end }}
       containers:
         - name: frontend
           image: {{ include "axera.image" (dict "img" .Values.images.frontend "ctx" .) }}

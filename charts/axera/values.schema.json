@@ -850,6 +850,10 @@
                 "string",
                 "number"
               ]
+            },
+            "devShmSize": {
+              "type": "string",
+              "description": "/dev/shm of both StatefulSets (memory-backed emptyDir sizeLimit), for parallel queries and parallel VACUUM; counts against resources.postgres's memory limit"
             }
           }
         }
@@ -1175,9 +1179,12 @@
         "clusters": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^[a-zA-Z0-9._-]+$"
           },
-          "description": "Topic catalogue by convention: the agents' cluster names (exactly as each cluster is registered in Axera). Radar derives \"<c>\" (flows), \"<c>-process\" and \"<c>-dns\" per cluster plus the shared topics below and merges them with the explicit lists above. Adding a cluster = one entry here + helm upgrade. Empty = exactly the explicit lists."
+          "description": "Topic catalogue by convention: the agents' cluster names (exactly as each cluster is registered in Axera). Radar derives \"<c>\" (flows), \"<c>-process\" and \"<c>-dns\" per cluster plus the shared topics below and merges them with the explicit lists above. Adding a cluster = one entry here + helm upgrade. Empty = exactly the explicit lists. Each name is a Kafka topic name too: letters, digits, \".\", \"_\" and \"-\", at most 240 characters (so \"<cluster>-process\" stays within Kafka's 249)."
         },
         "sharedTopics": {
           "type": "object",
@@ -1525,6 +1532,16 @@
             },
             "siemForwardAllows": {
               "type": "boolean"
+            },
+            "trafficPolicies": {
+              "type": "object",
+              "description": "Traffic rules (VirtualService, DestinationRule writes from Mesh Traffic).",
+              "properties": {
+                "enforceChangeControl": {
+                  "type": "boolean",
+                  "description": "Hold traffic-rule writes to a namespace's change-control mandate (ticket or Git reference). Unset keeps Radar's default (on); false turns only this gate off."
+                }
+              }
             }
           }
         },
@@ -1551,6 +1568,21 @@
           "description": "Egress NAT per connection (Policy Monitoring's Egress NAT cell and Connections drawer). Anything but an explicit enabled: false is on.",
           "properties": {
             "enabled": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "reachability": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Workload Intel reachability. loadedCodeConsoleApply: true lets Process Activity apply and remove the shipped loaded-code process policy on a registered cluster; rendered only when set; null keeps Radar's default (off).",
+          "properties": {
+            "loadedCodeConsoleApply": {
               "type": [
                 "boolean",
                 "null"
@@ -1751,6 +1783,10 @@
             ""
           ],
           "description": "The console's Content-Security-Policy script-src mode: enforce (the default; \"\" renders enforce) blocks scripts without the page's nonce, report only reports them, off sends no script-src."
+        },
+        "imageVersion": {
+          "type": "string",
+          "description": "The console image's own version (for example 19.17.0), for an image whose tag is not its version. From 19.17.0 on, the console waits for API and Radar of its release or later before it starts; unset reads images.frontend.tag."
         }
       }
     },

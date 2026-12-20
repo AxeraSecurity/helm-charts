@@ -11,9 +11,9 @@ description: >-
   cluster.
 type: application
 # Chart version (SemVer): bump on every chart change.
-version: 3.6.0
+version: 3.7.0
 # Axera platform version deployed by default.
-appVersion: "19.16.0"
+appVersion: "19.17.0"
 # OpenShift 4.12+, k3s, RKE2 and GKE releases with Kubernetes 1.25 or newer.
 kubeVersion: ">=1.25.0-0"
 home: https://axerasecurity.com
@@ -46,17 +46,17 @@ annotations:
   # installs). The PostgreSQL entries cover both flavours: rhel (OpenShift) and alpine (elsewhere).
   artifacthub.io/images: |
     - name: api
-      image: quay.io/axera/microsegmentation-api:v19.16.0@sha256:d3175941353a20fa34c68ea3428bccf36202861ecfcb77d070eacc8bc1cfb67f
+      image: quay.io/axera/microsegmentation-api:v19.17.0@sha256:c8462225046d46b871c68df8392f04de9c397a919eaffca72f2460a219a1d413
     - name: allowdropmonitor
-      image: quay.io/axera/microsegmentation-allowdropmonitor:v19.16.0@sha256:fab611c3d9e2ad017ec9b5ecf9857d598bd439442403dfc276dc73883ef3d789
+      image: quay.io/axera/microsegmentation-allowdropmonitor:v19.17.0@sha256:999f544f433ea55ebe83b5069c4cb00ff331475a0837eb44690350561f57ef72
     - name: radar
-      image: quay.io/axera/microsegmentation-radar:v19.16.0@sha256:0de5fbbcc5a4a83756fdf8f285565dac828670a27d16abb680bf8fcff2bdd502
+      image: quay.io/axera/microsegmentation-radar:v19.17.0@sha256:7f40a63841b18c38ae4b71a0cd388a02c8060e6c5fb07905c04d5e175fc9e2d3
     - name: networkpolicywatcher
-      image: quay.io/axera/microsegmentation-networkpolicywatcher:v19.16.0@sha256:050d24ff83e7662e1bc19f822a5041f619788e835384bf2d835936af9b722c0c
+      image: quay.io/axera/microsegmentation-networkpolicywatcher:v19.17.0@sha256:758a6f581cf589f59e6fdfb3a1d5bc2ca98734b518e4d3e85100780fb8ed8b48
     - name: mcp
-      image: quay.io/axera/microsegmentation-mcp:v19.16.0@sha256:ae2446dbd653d72abd2dfc8f434f47f2aa57dee79cbebbd08ae8bddd13f154ae
+      image: quay.io/axera/microsegmentation-mcp:v19.17.0@sha256:d5ada32ca35f1ab758b7d9f2e975fe6b09af535991b973262a78d9b90ad3e4b0
     - name: frontend
-      image: quay.io/axera/microsegmentation-frontend:v19.16.0@sha256:175f16196ef91e5a92a55c6d4cb42e9eac742776bf8946a48d782329d2c184c9
+      image: quay.io/axera/microsegmentation-frontend:v19.17.0@sha256:4af0ee5b866f7d35e7bae2f00f1fdb2146aa7ff9f5cd66ffc234a68645b1ba8b
     - name: postgres-rhel
       image: registry.redhat.io/rhel9/postgresql-16:9.8-1787043427@sha256:8fd1bbd8d006ae5bb892c6d633c9d92fb980caed470199effaf2343099fcdb89
     - name: postgres-alpine

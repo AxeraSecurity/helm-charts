@@ -279,7 +279,8 @@ Two PostgreSQL 16 StatefulSets (`postgres-app`, `postgres-radar`) and a single-n
 `images.postgres.flavor: auto` picks the Red Hat image on OpenShift (data in `/var/lib/pgsql/data`,
 uid 26) and the community alpine image elsewhere (data in a `pgdata` subdirectory, uid 70). The two
 keep their data in different layouts, so the flavour cannot change on an existing install. Size the
-server with `postgres.tuning` together with `resources.postgres`. The Kafka cluster ID is kept in
+server with `postgres.tuning` together with `resources.postgres`; `postgres.tuning.devShmSize` sizes
+its `/dev/shm`. The Kafka cluster ID is kept in
 ConfigMap `kafka-cluster-id`; a new install takes the fixed ID the earlier charts used, so an
 upgrade finds its formatted volume. `kafka.clusterId` overrides both.
 
@@ -304,12 +305,25 @@ ScramSha512 on that broker.
 
 ### Kafka topics
 
-List the agent clusters by their registered names in `kafka.clusters`: Radar then consumes
-`<cluster>` (flows), `<cluster>-process` and `<cluster>-dns` for each, plus the shared
-`external-flows`, `ingress-flows` and `intercluster-flows`. `kafka.topicProvisioning.mode`: `Create`
-(the default with the in-cluster Kafka) creates missing topics and never alters existing ones;
-`Verify` (the default with an external Kafka) only checks and reports; `Strimzi` renders one
-KafkaTopic per derived topic. The legacy explicit lists (`kafka.topics`, `processTopics`, ...)
+Radar follows the clusters registered in Axera (the console's cluster connections). For each one it
+consumes `<cluster>` (flows), `<cluster>-process` and `<cluster>-dns`, plus the shared
+`external-flows`, `ingress-flows` and `intercluster-flows`. A cluster registered later needs no values
+change and no Radar restart: Radar provisions its topics as the mode below says and starts reading them.
+
+`kafka.topicProvisioning.mode`:
+- `Create` (the default with the in-cluster Kafka) creates missing topics and never alters existing ones.
+- `Verify` (the default with an external Kafka) only checks and reports. Create a new cluster's topics
+  before its agents start; Settings › Integrations › Kafka topics has the command.
+- `Strimzi` renders one KafkaTopic per topic of the clusters in `kafka.clusters`. List each cluster
+  there by its registered name.
+
+Each `kafka.clusters` name is part of topic names (`<cluster>`, `<cluster>-process`, `<cluster>-dns`), so the
+schema takes letters, digits, `.`, `_` and `-`, at most 240 characters.
+
+`kafka.clusters` also sets which clusters the log-forwarding option **Forward every connection
+(evidence)** covers. Radar reads that list when it starts.
+
+The legacy explicit lists (`kafka.topics`, `processTopics`, ...)
 still work and are merged with the derived ones. A topic named in an explicit list never gets a
 KafkaTopic in `Strimzi` mode; the default `kafka.topics` names `external-flows`, so create that
 one yourself (or set `kafka.topics: []` to have it rendered).
@@ -387,9 +401,12 @@ Secrets carry `helm.sh/resource-policy: keep`. With `secrets.create=false` or
 `tls.secretName`) yourself. GitOps installs (`helm template`) do the same: without `lookup`, every
 render would issue a new CA and new passwords.
 
-**On the platform,** for each remote cluster: add its registered name to `kafka.clusters`, so its
-topics are created and Radar reads them (a write to a missing topic fails), and to
-`kafka.remoteAccess.users`. NetworkPolicy `allow-remote-agents-to-kafka` admits 9094 to the Kafka
+**On the platform,** for each remote cluster:
+- Register it in the console, so Radar creates its topics and reads them. A write to a missing topic
+  fails. In `Strimzi` mode, list the cluster in `kafka.clusters` too ([Kafka topics](#kafka-topics)).
+- Add its name to `kafka.remoteAccess.users`.
+
+NetworkPolicy `allow-remote-agents-to-kafka` admits 9094 to the Kafka
 pod from any source, because NodePort traffic usually arrives NATed by the node; with `Route`,
 `allow-router-to-kafka-remote` admits 9094 from the router alone. With remote access
 on, the Kafka pod gets no service-account token.
@@ -581,6 +598,7 @@ because an offline render would otherwise resolve to vanilla.
 | `app.collectionExclude` | `[]` | per registered cluster (`cluster` `""` = every cluster): `namespaces` (exact or `prefix*`) and `cidrs` whose records Radar drops before storage; `crossTraffic` `Keep` (default) or `Drop`. Keep CIDRs in an entry of their own: one invalid value voids its whole entry |
 | `app.flowWindows` | `{}` | install defaults of the flow windows: `idleMinutes` (1–1440, built-in 15) and `liveWindowDays` (1–14, built-in 7); each cluster can override both in the console |
 | `app.egressConnections.enabled` | `true` | per-connection egress NAT (needs axera-force 2.1.1+ agents) |
+| `app.reachability.loadedCodeConsoleApply` | `false` | Process Activity may apply and remove the shipped loaded-code process policy on a registered cluster (`RadarFlow` Write); Radar removes only a copy it applied itself |
 | `auth.accessTokenLifetimeMinutes` | `30` | minutes a sign-in access token lasts (5–1440); `auth.refreshPermitPerMinute` caps token refreshes per client (null: the API's default) |
 | `auth.localSignInBreakGlass` | `false` | break-glass: local Admin sign-in stays possible although a directory or OpenShift admin exists; emergency only, clear it afterwards |
 | `auth.browserRefreshTokenInBody` | `false` | legacy: the sign-in and refresh answers carry the refresh token in the body, for automation that cannot keep the cookie |
@@ -592,6 +610,58 @@ because an offline render would otherwise resolve to vanilla.
 ## Upgrading
 
 Within 3.x: `helm upgrade` with the same `-f` files as the install.
+
+### 3.6.0 to 3.7.0
+
+- Axera 19.17.0 brings the application schema from 166 to 180 migrations. The 14 additions are
+  `MeshAccessApprovalPolicy`, eleven for virtual patches (from `VirtualPatches` through
+  `VirtualPatchAdvisoryMatchIndexes`), `ApprovalExecutionWarning` and `ContainmentOperations`.
+  The analytics schema moves from 80 to 85 migrations with `AuthzBundlePreviews`,
+  `MeshVerdictSrcIdentityIndex`, `MeshIdentityRollup`, `ExternalFlowFirstSeen` and `AuthzPendingCleanup`.
+  These migrations add tables, columns and indexes without dropping or rewriting existing data.
+  Both migration Jobs have new names and run once on upgrade. Each block checks the migration
+  history so a rerun changes nothing. With the built-in PostgreSQL, the pods wait for
+  `ContainmentOperations` and Radar also waits for `AuthzPendingCleanup`. With external PostgreSQL,
+  the pods start without waiting. Check that both Jobs completed (`kubectl -n <ns> get jobs`).
+- Mesh access requests are now approval requests, decided in Approvals. The upgrade adds an enabled
+  approval policy, "Mesh access requests", unless one with that name exists: one approval from the
+  Admin role or a role holding `MeshPolicy` Write or Manage. A request that no enabled policy covers
+  is refused, so keep one; change its deciders under Roles, Approval policies. At its first start the
+  API moves the open requests filed before the upgrade into Approvals as pending requests; one whose
+  requester is no longer an Axera user is closed as withdrawn.
+- Custom roles get the new `VirtualPatch` permissions from the ones they hold: Incident Read gives
+  VirtualPatch Read, and Incident Manage gives VirtualPatch Read, Write and Manage.
+- Traffic rules (VirtualService and DestinationRule writes from Mesh Traffic) now follow a namespace's
+  change-control mandate, as AuthorizationPolicy writes do: where the mandate asks for a ticket or a
+  Git reference, a write without one is refused. The console sends it with the change.
+  `app.mesh.trafficPolicies.enforceChangeControl: false` turns only this gate off.
+- Radar now also records when it first sees each external destination, from the upgrade on; an external
+  destination it already knew reads as first seen at an unknown time, never as new. In-cluster connections
+  keep the first-seen times they already had.
+- At the default log level (Warning), and at Error or Fatal, Radar's request diagnostics (`Radar.Diagnostics`)
+  now stay at Information: one line per heavy read with its time, the only server-side read time a log carries.
+  At Information or Debug nothing changes. `logging.overrides` with `Radar.Diagnostics: Warning` keeps the 3.6.0
+  output.
+- `kafka.clusters` names are checked on install and upgrade: letters, digits, `.`, `_` and `-`, at most 240
+  characters, because each name is part of Kafka topic names. A name outside these never gave a usable topic;
+  a values file that has one now stops `helm upgrade` with a schema error.
+- The Axera pods restart: their images change, and their migration wait names the new migrations.
+  Both PostgreSQL pods restart once too, for the volume below. Kafka and the other pods keep running.
+- PostgreSQL mounts `/dev/shm` from a memory-backed volume of up to `postgres.tuning.devShmSize`
+  (1Gi). The container runtime's own is 64 MB, and a parallel query or a parallel VACUUM on a large
+  table outgrew it with SQLSTATE 53100. Only what is in use is held, and it counts against
+  `resources.postgres`'s memory limit.
+- New, off by default:
+  - `integration.routeWrite.enabled` lets a virtual patch write an OpenShift Route's source
+    allowlist: ClusterRole and ClusterRoleBinding `axera-integration-route-write-<namespace>`, `patch`
+    on routes for the integration account. Off, the integration RBAC renders as in 3.6.0.
+  - `kafka.remoteAccess.serviceType: Route` (OpenShift) lets remote agents reach Kafka through the
+    router on 443 with TLS passthrough (`Ssl` or `SaslSsl`); see "Agents on other clusters". With
+    remote access off, or on with `NodePort` or `LoadBalancer`, the Kafka pod is the same as in 3.6.0.
+  - `app.reachability.loadedCodeConsoleApply` lets a user with `RadarFlow` Write apply and remove the shipped
+    loaded-code process policy on a registered cluster from Process Activity, through that cluster's
+    integration account; Radar removes only a copy it applied itself. Process Activity's refusal already
+    named this value; the chart now has it.
 
 ### 3.5.0 to 3.6.0
 

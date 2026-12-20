@@ -11022,3 +11022,859 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212060000_MeshAccessApprovalPolicy') THEN
+    WITH deciders AS (
+        SELECT COALESCE(array_agg(r."Name" ORDER BY r."Name"), ARRAY[]::text[]) AS roles
+        FROM "CustomRoles" r
+        WHERE r."Name" = 'Admin'
+           OR EXISTS (
+               SELECT 1 FROM "CustomRolePermissions" p
+               WHERE p."CustomRoleId" = r."Id"
+                 AND p."Resource" = 'MeshPolicy'
+                 AND p."Scope" IN ('Write', 'Manage'))
+    ), made AS (
+        INSERT INTO "ApprovalPolicies" (
+            "Id", "Name", "Enabled", "Priority", "ActionIds", "Clusters", "Namespaces", "CollectionIds",
+            "RequesterMode", "RequesterRoles", "RunWithinHours", "AllowBreakGlass", "ReviewWithinHours",
+            "Stages", "CreatedAt", "CreatedBy", "UpdatedAt", "UpdatedBy")
+        SELECT
+            gen_random_uuid(), 'Mesh access requests', TRUE, 100, ARRAY['mesh-access.request'],
+            ARRAY[]::text[], ARRAY[]::text[], ARRAY[]::uuid[],
+            'all', ARRAY[]::text[], 168, FALSE, 24,
+            jsonb_build_array(jsonb_build_object(
+                'name', 'Approve the access',
+                'required', 1,
+                'roles', to_jsonb(d.roles),
+                'users', '[]'::jsonb,
+                'decideWithinHours', 720,
+                'escalationRoles', '[]'::jsonb,
+                'escalationUsers', '[]'::jsonb)),
+            now(), 'Axera upgrade', now(), 'Axera upgrade'
+        FROM deciders d
+        WHERE NOT EXISTS (SELECT 1 FROM "ApprovalPolicies" WHERE "Name" = 'Mesh access requests')
+        RETURNING "Id"
+    )
+    INSERT INTO "AuditEntries" ("Id", "At", "Actor", "Category", "Action", "Summary", "Details", "ForwardSkipped")
+    SELECT
+        gen_random_uuid(), now(), 'Axera upgrade', 'Approvals', 'approval.policy.create',
+        'Approval policy “Mesh access requests” added by the upgrade: an access request needs 1 approval from '
+            || CASE WHEN cardinality(d.roles) = 0 THEN 'no role yet' ELSE array_to_string(d.roles, ', ') END
+            || '. Roles made later are not in it until an admin adds them.',
+        jsonb_build_object('policy', 'Mesh access requests', 'actionIds', 'mesh-access.request',
+            'roles', array_to_string(d.roles, ', '), 'madeBy', 'Axera upgrade')::text,
+        FALSE
+    FROM made CROSS JOIN deciders d;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212060000_MeshAccessApprovalPolicy') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261212060000_MeshAccessApprovalPolicy', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    ALTER TABLE "VulnerabilityOverrides" ADD "SourceId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    ALTER TABLE "VulnerabilityOverrides" ADD "SourceKind" character varying(32);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE TABLE "ImageScanRecords" (
+        "Id" uuid NOT NULL,
+        "ClusterName" character varying(256) NOT NULL,
+        "ImageDigest" character varying(80) NOT NULL,
+        "Source" character varying(32) NOT NULL,
+        "ScannedAt" timestamp with time zone NOT NULL,
+        "FindingCount" integer NOT NULL,
+        CONSTRAINT "PK_ImageScanRecords" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE TABLE "VirtualPatches" (
+        "Id" uuid NOT NULL,
+        "ClusterName" character varying(256) NOT NULL,
+        "Namespace" character varying(256) NOT NULL,
+        "WorkloadKind" character varying(64) NOT NULL,
+        "WorkloadName" character varying(256) NOT NULL,
+        "Trigger" character varying(16) NOT NULL,
+        "IncidentId" uuid,
+        "CampaignId" uuid,
+        "PlaybookId" uuid,
+        "Class" character varying(32) NOT NULL,
+        "Rung" character varying(16) NOT NULL,
+        "Layers" text[] NOT NULL,
+        "State" character varying(16) NOT NULL,
+        "Verification" character varying(16),
+        "VerificationDetail" character varying(500),
+        "VerifiedAt" timestamp with time zone,
+        "NeedsReview" boolean NOT NULL,
+        "NewImageSeenAt" timestamp with time zone,
+        "OwnerUserId" character varying(450) NOT NULL,
+        "OwnerName" character varying(256) NOT NULL,
+        "ExpiresAt" timestamp with time zone NOT NULL,
+        "Reason" character varying(500) NOT NULL,
+        "TicketKey" character varying(128),
+        "GitRef" character varying(256),
+        "PlanVersion" integer NOT NULL,
+        "PlanHash" character varying(64) NOT NULL,
+        "ShadowStartedAt" timestamp with time zone,
+        "EnforcedAt" timestamp with time zone,
+        "FirstHoldingAt" timestamp with time zone,
+        "LiftedAt" timestamp with time zone,
+        "LiftedBy" character varying(256),
+        "LiftReason" character varying(32),
+        "ReArmUntil" timestamp with time zone,
+        "LiftNote" character varying(500),
+        "WorkloadMissingSince" timestamp with time zone,
+        "GitRemoval" character varying(512),
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        "UpdatedBy" character varying(256),
+        "LastError" character varying(500),
+        CONSTRAINT "PK_VirtualPatches" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE TABLE "VirtualPatchPreviews" (
+        "Id" uuid NOT NULL,
+        "PlanHash" character varying(64) NOT NULL,
+        "CreatedByUserId" character varying(450) NOT NULL,
+        "CreatedBy" character varying(256),
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "ExpiresAt" timestamp with time zone NOT NULL,
+        "ClusterName" character varying(256) NOT NULL,
+        "Namespace" character varying(256) NOT NULL,
+        "WorkloadKind" character varying(64) NOT NULL,
+        "WorkloadName" character varying(256) NOT NULL,
+        "Findings" jsonb NOT NULL,
+        "Class" character varying(32) NOT NULL,
+        "Rung" character varying(16) NOT NULL,
+        "Layers" text[] NOT NULL,
+        "Plan" jsonb NOT NULL,
+        "AsOf" timestamp with time zone NOT NULL,
+        "WindowFrom" timestamp with time zone NOT NULL,
+        "AllowedSet" jsonb NOT NULL,
+        "WhatIf" jsonb NOT NULL,
+        "Risk" character varying(16) NOT NULL,
+        "Coverage" jsonb NOT NULL,
+        CONSTRAINT "PK_VirtualPatchPreviews" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE TABLE "VirtualPatchExceptions" (
+        "Id" uuid NOT NULL,
+        "PatchId" uuid NOT NULL,
+        "Direction" character varying(16) NOT NULL,
+        "Peer" jsonb NOT NULL,
+        "Port" integer,
+        "Protocol" character varying(16),
+        "Reason" character varying(500) NOT NULL,
+        "Status" character varying(16) NOT NULL,
+        "RequestedBy" character varying(256) NOT NULL,
+        "RequestedAt" timestamp with time zone NOT NULL,
+        "DecidedBy" character varying(256),
+        "DecidedAt" timestamp with time zone,
+        "DecisionNote" character varying(500),
+        "AppliedInVersion" integer,
+        CONSTRAINT "PK_VirtualPatchExceptions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_VirtualPatchExceptions_VirtualPatches_PatchId" FOREIGN KEY ("PatchId") REFERENCES "VirtualPatches" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE TABLE "VirtualPatchFindings" (
+        "Id" uuid NOT NULL,
+        "PatchId" uuid NOT NULL,
+        "VulnId" character varying(128) NOT NULL,
+        "Package" character varying(512) NOT NULL,
+        "ImageDigest" character varying(80) NOT NULL,
+        "FindingFirstSeenAt" timestamp with time zone,
+        "AddedAt" timestamp with time zone NOT NULL,
+        "AddedBy" character varying(256),
+        "Covered" boolean NOT NULL,
+        "CoverNote" character varying(300),
+        CONSTRAINT "PK_VirtualPatchFindings" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_VirtualPatchFindings_VirtualPatches_PatchId" FOREIGN KEY ("PatchId") REFERENCES "VirtualPatches" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE TABLE "VirtualPatchHits" (
+        "Id" uuid NOT NULL,
+        "PatchId" uuid NOT NULL,
+        "PlanVersion" integer NOT NULL,
+        "Mode" character varying(16) NOT NULL,
+        "Layer" character varying(16) NOT NULL,
+        "Direction" character varying(16) NOT NULL,
+        "PeerKey" character varying(512) NOT NULL,
+        "Port" integer NOT NULL,
+        "Protocol" character varying(16) NOT NULL,
+        "Evidence" character varying(16) NOT NULL,
+        "Count" bigint NOT NULL,
+        "FirstSeen" timestamp with time zone NOT NULL,
+        "LastSeen" timestamp with time zone NOT NULL,
+        "Name" character varying(253),
+        CONSTRAINT "PK_VirtualPatchHits" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_VirtualPatchHits_VirtualPatches_PatchId" FOREIGN KEY ("PatchId") REFERENCES "VirtualPatches" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE TABLE "VirtualPatchObjects" (
+        "Id" uuid NOT NULL,
+        "PatchId" uuid NOT NULL,
+        "PlanVersion" integer NOT NULL,
+        "Layer" character varying(16) NOT NULL,
+        "Kind" character varying(16) NOT NULL,
+        "ClusterName" character varying(256) NOT NULL,
+        "ObjectNamespace" character varying(256),
+        "ObjectName" character varying(256) NOT NULL,
+        "Body" jsonb NOT NULL,
+        "BodyHash" character varying(64) NOT NULL,
+        "PreviousValue" jsonb,
+        "Status" character varying(16) NOT NULL,
+        "AppliedAt" timestamp with time zone,
+        "RemovedAt" timestamp with time zone,
+        "LastError" character varying(500),
+        CONSTRAINT "PK_VirtualPatchObjects" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_VirtualPatchObjects_VirtualPatches_PatchId" FOREIGN KEY ("PatchId") REFERENCES "VirtualPatches" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE TABLE "VirtualPatchPlans" (
+        "Id" uuid NOT NULL,
+        "PatchId" uuid NOT NULL,
+        "Version" integer NOT NULL,
+        "Hash" character varying(64) NOT NULL,
+        "Plan" jsonb NOT NULL,
+        "AsOf" timestamp with time zone NOT NULL,
+        "WindowFrom" timestamp with time zone NOT NULL,
+        "AllowedSet" jsonb NOT NULL,
+        "WhatIf" jsonb NOT NULL,
+        "Risk" character varying(16) NOT NULL,
+        "AcknowledgedCuts" jsonb NOT NULL DEFAULT ('[]'::jsonb),
+        "Reason" character varying(16) NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "CreatedBy" character varying(256),
+        CONSTRAINT "PK_VirtualPatchPlans" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_VirtualPatchPlans_VirtualPatches_PatchId" FOREIGN KEY ("PatchId") REFERENCES "VirtualPatches" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE UNIQUE INDEX "IX_ImageScanRecords_ClusterName_ImageDigest_Source" ON "ImageScanRecords" ("ClusterName", "ImageDigest", "Source");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE INDEX "IX_ImageScanRecords_ScannedAt" ON "ImageScanRecords" ("ScannedAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE INDEX "IX_VirtualPatches_IncidentId" ON "VirtualPatches" ("IncidentId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE UNIQUE INDEX "IX_VirtualPatches_OneActivePerWorkload" ON "VirtualPatches" ("ClusterName", "Namespace", "WorkloadKind", "WorkloadName") WHERE "State" IN ('shadow', 'enforcing', 'lifting');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE INDEX "IX_VirtualPatches_State_ExpiresAt" ON "VirtualPatches" ("State", "ExpiresAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE INDEX "IX_VirtualPatchExceptions_PatchId_Status" ON "VirtualPatchExceptions" ("PatchId", "Status");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE UNIQUE INDEX "IX_VirtualPatchFindings_PatchId_VulnId_Package" ON "VirtualPatchFindings" ("PatchId", "VulnId", "Package");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE INDEX "IX_VirtualPatchFindings_VulnId" ON "VirtualPatchFindings" ("VulnId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE UNIQUE INDEX "IX_VirtualPatchHits_Key" ON "VirtualPatchHits" ("PatchId", "PlanVersion", "Mode", "Layer", "Direction", "PeerKey", "Port", "Protocol", "Evidence");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE INDEX "IX_VirtualPatchObjects_ClusterName_Kind_ObjectName" ON "VirtualPatchObjects" ("ClusterName", "Kind", "ObjectName");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE INDEX "IX_VirtualPatchObjects_PatchId_PlanVersion" ON "VirtualPatchObjects" ("PatchId", "PlanVersion");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE UNIQUE INDEX "IX_VirtualPatchPlans_PatchId_Version" ON "VirtualPatchPlans" ("PatchId", "Version");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE INDEX "IX_VirtualPatchPreviews_ExpiresAt" ON "VirtualPatchPreviews" ("ExpiresAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    CREATE UNIQUE INDEX "IX_VirtualPatchPreviews_PlanHash_CreatedByUserId" ON "VirtualPatchPreviews" ("PlanHash", "CreatedByUserId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
+    SELECT gen_random_uuid(), g.role_id, 'VirtualPatch', g.patch_scope
+    FROM (
+        SELECT DISTINCT i."CustomRoleId" AS role_id, m.patch_scope
+        FROM "CustomRolePermissions" i
+        JOIN (VALUES
+            ('Read', 'Read'),
+            ('Manage', 'Read'),
+            ('Manage', 'Write'),
+            ('Manage', 'Manage')
+        ) AS m(incident_scope, patch_scope) ON m.incident_scope = i."Scope"
+        WHERE i."Resource" = 'Incident'
+    ) AS g
+    WHERE NOT EXISTS (
+        SELECT 1 FROM "CustomRolePermissions" p
+        WHERE p."CustomRoleId" = g.role_id
+          AND p."Resource"     = 'VirtualPatch'
+          AND p."Scope"        = g.patch_scope
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212160705_VirtualPatches') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261212160705_VirtualPatches', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212215243_VirtualPatchRuntimeNotes') THEN
+    ALTER TABLE "VirtualPatchObjects" ADD "CountNote" character varying(500);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212215243_VirtualPatchRuntimeNotes') THEN
+    ALTER TABLE "VirtualPatchObjects" ADD "ShadowOnlyReason" character varying(500);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212215243_VirtualPatchRuntimeNotes') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261212215243_VirtualPatchRuntimeNotes', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212225010_VirtualPatchVerdictReads') THEN
+    CREATE TABLE "VirtualPatchVerdictReads" (
+        "PatchId" uuid NOT NULL,
+        "VerdictRowId" bigint NOT NULL,
+        "LastHitCount" bigint NOT NULL,
+        "Ours" boolean NOT NULL,
+        "ReadAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_VirtualPatchVerdictReads" PRIMARY KEY ("PatchId", "VerdictRowId"),
+        CONSTRAINT "FK_VirtualPatchVerdictReads_VirtualPatches_PatchId" FOREIGN KEY ("PatchId") REFERENCES "VirtualPatches" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212225010_VirtualPatchVerdictReads') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261212225010_VirtualPatchVerdictReads', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212233607_VirtualPatchL7Refusals') THEN
+    CREATE TABLE "VirtualPatchL7Refusals" (
+        "PatchId" uuid NOT NULL,
+        "ClusterName" character varying(256) NOT NULL,
+        "Form" character varying(16) NOT NULL,
+        "At" timestamp with time zone NOT NULL,
+        "ControlPlane" character varying(4096),
+        CONSTRAINT "PK_VirtualPatchL7Refusals" PRIMARY KEY ("PatchId"),
+        CONSTRAINT "FK_VirtualPatchL7Refusals_VirtualPatches_PatchId" FOREIGN KEY ("PatchId") REFERENCES "VirtualPatches" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212233607_VirtualPatchL7Refusals') THEN
+    CREATE INDEX "IX_VirtualPatchL7Refusals_ClusterName_Form" ON "VirtualPatchL7Refusals" ("ClusterName", "Form");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212233607_VirtualPatchL7Refusals') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261212233607_VirtualPatchL7Refusals', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213073103_VirtualPatchGuardPods') THEN
+    ALTER TABLE "VirtualPatchObjects" ADD "GuardSince" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213073103_VirtualPatchGuardPods') THEN
+    ALTER TABLE "VirtualPatchObjects" ADD "GuardUid" character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213073103_VirtualPatchGuardPods') THEN
+    ALTER TABLE "VirtualPatchObjects" ADD "PodsBeforeGuard" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213073103_VirtualPatchGuardPods') THEN
+    ALTER TABLE "VirtualPatchObjects" ADD "PodsBeforeSample" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213073103_VirtualPatchGuardPods') THEN
+    ALTER TABLE "VirtualPatchObjects" ADD "PodsReadAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213073103_VirtualPatchGuardPods') THEN
+    ALTER TABLE "VirtualPatchObjects" ADD "PodsUnread" character varying(500);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213073103_VirtualPatchGuardPods') THEN
+    ALTER TABLE "VirtualPatchObjects" ADD "PodsWithoutSensor" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213073103_VirtualPatchGuardPods') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261213073103_VirtualPatchGuardPods', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213080559_VirtualPatchPlaybookEnforce') THEN
+    ALTER TABLE "AnalyticsSettings" ADD "VirtualPatchPlaybookEnforce" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213080559_VirtualPatchPlaybookEnforce') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261213080559_VirtualPatchPlaybookEnforce', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213101944_VirtualPatchGuardUnprovenRuntime') THEN
+    ALTER TABLE "VirtualPatchObjects" ADD "PodsOnUnprovenRuntime" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213101944_VirtualPatchGuardUnprovenRuntime') THEN
+    ALTER TABLE "VirtualPatchObjects" ADD "UnprovenRuntimes" character varying(200);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213101944_VirtualPatchGuardUnprovenRuntime') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261213101944_VirtualPatchGuardUnprovenRuntime', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213104730_VirtualPatchCampaigns') THEN
+    CREATE TABLE "VirtualPatchCampaigns" (
+        "Id" uuid NOT NULL,
+        "Name" character varying(200) NOT NULL,
+        "Stage" character varying(16) NOT NULL,
+        "StageChangedAt" timestamp with time zone NOT NULL,
+        "CanaryCluster" character varying(256),
+        "ShadowHours" integer NOT NULL,
+        "CanaryHours" integer NOT NULL,
+        "LeftShadowAt" timestamp with time zone,
+        "HaltReason" character varying(500),
+        "HaltedAt" timestamp with time zone,
+        "HaltCluster" character varying(256),
+        "HaltNamespace" character varying(256),
+        "HaltedFromStage" character varying(16),
+        "OwnerUserId" character varying(450) NOT NULL,
+        "OwnerName" character varying(256) NOT NULL,
+        "ExpiresAt" timestamp with time zone NOT NULL,
+        "Reason" character varying(500) NOT NULL,
+        "TicketKey" character varying(128),
+        "Runtime" boolean NOT NULL,
+        "Work" character varying(16),
+        "WorkUserId" character varying(450),
+        "WorkBy" character varying(256),
+        "WorkTicketKey" character varying(128),
+        "WorkQueuedAt" timestamp with time zone,
+        "WorkLeaseUntil" timestamp with time zone,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "CreatedByUserId" character varying(450) NOT NULL,
+        "CreatedBy" character varying(256),
+        CONSTRAINT "PK_VirtualPatchCampaigns" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213104730_VirtualPatchCampaigns') THEN
+    CREATE TABLE "VirtualPatchCampaignItems" (
+        "Id" uuid NOT NULL,
+        "CampaignId" uuid NOT NULL,
+        "ClusterName" character varying(256) NOT NULL,
+        "Namespace" character varying(256) NOT NULL,
+        "WorkloadKind" character varying(64) NOT NULL,
+        "WorkloadName" character varying(256) NOT NULL,
+        "Rung" character varying(16) NOT NULL,
+        "PlanHash" character varying(64) NOT NULL,
+        "PlannedPatchId" uuid NOT NULL,
+        "PatchId" uuid,
+        "Status" character varying(16) NOT NULL,
+        "Reason" character varying(500),
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_VirtualPatchCampaignItems" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_VirtualPatchCampaignItems_VirtualPatchCampaigns_CampaignId" FOREIGN KEY ("CampaignId") REFERENCES "VirtualPatchCampaigns" ("Id") ON DELETE CASCADE,
+        CONSTRAINT "FK_VirtualPatchCampaignItems_VirtualPatches_PatchId" FOREIGN KEY ("PatchId") REFERENCES "VirtualPatches" ("Id") ON DELETE SET NULL
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213104730_VirtualPatchCampaigns') THEN
+    CREATE INDEX "IX_VirtualPatches_CampaignId" ON "VirtualPatches" ("CampaignId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213104730_VirtualPatchCampaigns') THEN
+    CREATE UNIQUE INDEX "IX_VirtualPatchCampaignItems_CampaignId_ClusterName_Namespace_~" ON "VirtualPatchCampaignItems" ("CampaignId", "ClusterName", "Namespace", "WorkloadKind", "WorkloadName");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213104730_VirtualPatchCampaigns') THEN
+    CREATE INDEX "IX_VirtualPatchCampaignItems_PatchId" ON "VirtualPatchCampaignItems" ("PatchId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213104730_VirtualPatchCampaigns') THEN
+    CREATE INDEX "IX_VirtualPatchCampaigns_Stage" ON "VirtualPatchCampaigns" ("Stage");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213104730_VirtualPatchCampaigns') THEN
+    ALTER TABLE "VirtualPatches" ADD CONSTRAINT "FK_VirtualPatches_VirtualPatchCampaigns_CampaignId" FOREIGN KEY ("CampaignId") REFERENCES "VirtualPatchCampaigns" ("Id") ON DELETE SET NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213104730_VirtualPatchCampaigns') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261213104730_VirtualPatchCampaigns', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213130437_VirtualPatchApplyFailedAt') THEN
+    ALTER TABLE "VirtualPatches" ADD "ApplyFailedAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213130437_VirtualPatchApplyFailedAt') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261213130437_VirtualPatchApplyFailedAt', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213134827_VirtualPatchCampaignWatchFrom') THEN
+    ALTER TABLE "VirtualPatchCampaigns" RENAME COLUMN "LeftShadowAt" TO "WatchFrom";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213134827_VirtualPatchCampaignWatchFrom') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261213134827_VirtualPatchCampaignWatchFrom', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213143422_VirtualPatchAdvisoryMatchIndexes') THEN
+    CREATE INDEX "IX_WorkloadFindings_ImageDigest" ON "WorkloadFindings" ("ImageDigest");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213143422_VirtualPatchAdvisoryMatchIndexes') THEN
+    CREATE INDEX IF NOT EXISTS "IX_WorkloadFindings_PackageName_Lower" ON "WorkloadFindings" (lower("PackageName"));
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213143422_VirtualPatchAdvisoryMatchIndexes') THEN
+    CREATE INDEX IF NOT EXISTS "IX_ImageSbomPackages_Name_Lower" ON "ImageSbomPackages" (lower("Name"));
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213143422_VirtualPatchAdvisoryMatchIndexes') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261213143422_VirtualPatchAdvisoryMatchIndexes', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261214164619_ApprovalExecutionWarning') THEN
+    ALTER TABLE "ApprovalRequests" ADD "ExecutionWarning" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261214164619_ApprovalExecutionWarning') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261214164619_ApprovalExecutionWarning', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261215170040_ContainmentOperations') THEN
+    ALTER TABLE "ContainmentActions" ADD "ObjectUid" character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261215170040_ContainmentOperations') THEN
+    ALTER TABLE "ContainmentActions" ADD "RunId" character varying(64);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261215170040_ContainmentOperations') THEN
+    CREATE TABLE "ContainmentOperations" (
+        "IncidentId" uuid NOT NULL,
+        "OperationId" uuid NOT NULL,
+        "Kind" character varying(16) NOT NULL,
+        "RunId" character varying(64),
+        "State" character varying(16) NOT NULL,
+        "PlannedJson" text,
+        "StartedBy" character varying(256),
+        "StartedAt" timestamp with time zone NOT NULL,
+        "LeaseUntil" timestamp with time zone NOT NULL,
+        "FinishedAt" timestamp with time zone,
+        "Outcome" text,
+        CONSTRAINT "PK_ContainmentOperations" PRIMARY KEY ("IncidentId")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261215170040_ContainmentOperations') THEN
+    CREATE INDEX "IX_ContainmentOperations_State_LeaseUntil" ON "ContainmentOperations" ("State", "LeaseUntil");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261215170040_ContainmentOperations') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261215170040_ContainmentOperations', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+

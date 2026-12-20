@@ -169,12 +169,12 @@ logging:
 # Chart.yaml (artifacthub.io/images) and set global.imageRegistry or images.<name>.registry.
 # -----------------------------------------------------------------------------
 images:
-  api:                  { repo: microsegmentation-api,                  tag: v19.16.0, digest: "sha256:d3175941353a20fa34c68ea3428bccf36202861ecfcb77d070eacc8bc1cfb67f" }
-  allowdropmonitor:     { repo: microsegmentation-allowdropmonitor,     tag: v19.16.0, digest: "sha256:fab611c3d9e2ad017ec9b5ecf9857d598bd439442403dfc276dc73883ef3d789" }
-  radar:                { repo: microsegmentation-radar,                tag: v19.16.0, digest: "sha256:0de5fbbcc5a4a83756fdf8f285565dac828670a27d16abb680bf8fcff2bdd502" }
-  networkpolicywatcher: { repo: microsegmentation-networkpolicywatcher, tag: v19.16.0, digest: "sha256:050d24ff83e7662e1bc19f822a5041f619788e835384bf2d835936af9b722c0c" }
-  mcp:                  { repo: microsegmentation-mcp,                  tag: v19.16.0, digest: "sha256:ae2446dbd653d72abd2dfc8f434f47f2aa57dee79cbebbd08ae8bddd13f154ae" }
-  frontend:             { repo: microsegmentation-frontend,             tag: v19.16.0, digest: "sha256:175f16196ef91e5a92a55c6d4cb42e9eac742776bf8946a48d782329d2c184c9" }
+  api:                  { repo: microsegmentation-api,                  tag: v19.17.0, digest: "sha256:c8462225046d46b871c68df8392f04de9c397a919eaffca72f2460a219a1d413" }
+  allowdropmonitor:     { repo: microsegmentation-allowdropmonitor,     tag: v19.17.0, digest: "sha256:999f544f433ea55ebe83b5069c4cb00ff331475a0837eb44690350561f57ef72" }
+  radar:                { repo: microsegmentation-radar,                tag: v19.17.0, digest: "sha256:7f40a63841b18c38ae4b71a0cd388a02c8060e6c5fb07905c04d5e175fc9e2d3" }
+  networkpolicywatcher: { repo: microsegmentation-networkpolicywatcher, tag: v19.17.0, digest: "sha256:758a6f581cf589f59e6fdfb3a1d5bc2ca98734b518e4d3e85100780fb8ed8b48" }
+  mcp:                  { repo: microsegmentation-mcp,                  tag: v19.17.0, digest: "sha256:d5ada32ca35f1ab758b7d9f2e975fe6b09af535991b973262a78d9b90ad3e4b0" }
+  frontend:             { repo: microsegmentation-frontend,             tag: v19.17.0, digest: "sha256:4af0ee5b866f7d35e7bae2f00f1fdb2146aa7ff9f5cd66ffc234a68645b1ba8b" }
   # The in-cluster PostgreSQL. flavor: auto (rhel on OpenShift, alpine elsewhere) | rhel | alpine.
   #   rhel   — Red Hat-certified PostgreSQL 16 (registry.redhat.io; covered by the OpenShift pull
   #            secret). Data in /var/lib/pgsql/data, uid 26.
@@ -310,6 +310,13 @@ postgres:
     randomPageCost: "1.1"           # SSD / network block storage
     autovacuumVacuumScaleFactor: "0.05"
     autovacuumAnalyzeScaleFactor: "0.02"
+    # /dev/shm of both StatefulSets: a memory-backed emptyDir of at most this size. PostgreSQL keeps a
+    # parallel query's hash tables and a parallel VACUUM's dead-row list there. The container runtime's
+    # own /dev/shm is 64 MB: a parallel hash join at workMem above, or a parallel VACUUM of a large
+    # table at maintenanceWorkMem, outgrows it, and the statement fails with SQLSTATE 53100. Only what
+    # is in use is held, and it counts against resources.postgres's memory limit. Scale it with
+    # workMem and maintenanceWorkMem.
+    devShmSize: 1Gi
 
 # =============================================================================
 # KAFKA — internal vs external
@@ -550,11 +557,16 @@ app:
   archiverIntervalMinutes: 60
   # Mesh verdict ledger (Radar): live rows and the day buckets that answer "how many mesh denials
   # last week". siemForward* turn on the "mesh-verdict" SIEM stream.
+  # trafficPolicies.enforceChangeControl: traffic-rule writes (VirtualService, DestinationRule) follow
+  # a namespace's change-control mandate (ticket or Git reference), as AuthorizationPolicy writes do.
+  # Unset keeps Radar's default (on); false turns only this gate off.
   mesh:
     liveRetentionDays: 7
     dailyRetentionDays: 400
     siemForwardEnabled: false
     siemForwardAllows: false
+    # trafficPolicies:
+    #   enforceChangeControl: true
   # Flow verdict ledger: the Analytics allow / probable-drop figures, derived from the flow agent's
   # TCP records on every monitored cluster (CNI-independent).
   flowVerdictLedger:
@@ -568,6 +580,13 @@ app:
   # (the packet-translation keys).
   egressConnections:
     enabled: true
+  # Workload Intel reachability. loadedCodeConsoleApply: true lets a user with RadarFlow write rights apply or
+  # remove the shipped loaded-code process policy on a registered cluster from Process Activity, through that
+  # cluster's integration token; Radar removes only a copy it applied itself. Off by default (null renders nothing:
+  # Radar's own default, off). Reaches Radar as Reachability__LoadedCode__ConsoleApply; Radar reads it at start, so
+  # a change restarts Radar.
+  reachability:
+    loadedCodeConsoleApply: false
   # Flow windows' install defaults. Empty = the built-in 15 minutes and 7 days. Each cluster can
   # override both in Settings > Integrations > Flow Windows without a restart; a change here restarts
   # Radar and the API.
