@@ -169,7 +169,7 @@ logging:
 # Chart.yaml (artifacthub.io/images) and set global.imageRegistry or images.<name>.registry.
 # -----------------------------------------------------------------------------
 images:
-  api:                  { repo: microsegmentation-api,                  tag: v19.17.0, digest: "sha256:29cb5d19cedd4300bbecb3f7c8be37f65908f04e8f110fe20784397d819ad519" }
+  api:                  { repo: microsegmentation-api,                  tag: v19.17.0, digest: "sha256:32ec86bd052ef8f0a358694cb973fb7a721292a50f48bd832065ac45c9a01536" }
   allowdropmonitor:     { repo: microsegmentation-allowdropmonitor,     tag: v19.17.0, digest: "sha256:999f544f433ea55ebe83b5069c4cb00ff331475a0837eb44690350561f57ef72" }
   radar:                { repo: microsegmentation-radar,                tag: v19.17.0, digest: "sha256:041bf1cbfeb3c2b8e714d0a41ed9926e718f5e0225e9a0103e8fa70f215dbe3a" }
   networkpolicywatcher: { repo: microsegmentation-networkpolicywatcher, tag: v19.17.0, digest: "sha256:758a6f581cf589f59e6fdfb3a1d5bc2ca98734b518e4d3e85100780fb8ed8b48" }
