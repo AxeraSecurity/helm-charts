@@ -209,8 +209,8 @@ per distribution.
 ## Offline / air-gapped
 
 ```bash
-helm pull axera/axera --version 3.6.0
-helm pull axera/axera-force --version 2.5.0
+helm pull axera/axera --version 3.7.0
+helm pull axera/axera-force --version 2.6.0
 helm show chart axera/axera         # the artifacthub.io/images annotation lists every image
 helm show chart axera/axera-force
 ```

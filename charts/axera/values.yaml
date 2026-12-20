@@ -169,9 +169,9 @@ logging:
 # Chart.yaml (artifacthub.io/images) and set global.imageRegistry or images.<name>.registry.
 # -----------------------------------------------------------------------------
 images:
-  api:                  { repo: microsegmentation-api,                  tag: v19.17.0, digest: "sha256:32ec86bd052ef8f0a358694cb973fb7a721292a50f48bd832065ac45c9a01536" }
+  api:                  { repo: microsegmentation-api,                  tag: v19.17.0, digest: "sha256:c8462225046d46b871c68df8392f04de9c397a919eaffca72f2460a219a1d413" }
   allowdropmonitor:     { repo: microsegmentation-allowdropmonitor,     tag: v19.17.0, digest: "sha256:999f544f433ea55ebe83b5069c4cb00ff331475a0837eb44690350561f57ef72" }
-  radar:                { repo: microsegmentation-radar,                tag: v19.17.0, digest: "sha256:041bf1cbfeb3c2b8e714d0a41ed9926e718f5e0225e9a0103e8fa70f215dbe3a" }
+  radar:                { repo: microsegmentation-radar,                tag: v19.17.0, digest: "sha256:7f40a63841b18c38ae4b71a0cd388a02c8060e6c5fb07905c04d5e175fc9e2d3" }
   networkpolicywatcher: { repo: microsegmentation-networkpolicywatcher, tag: v19.17.0, digest: "sha256:758a6f581cf589f59e6fdfb3a1d5bc2ca98734b518e4d3e85100780fb8ed8b48" }
   mcp:                  { repo: microsegmentation-mcp,                  tag: v19.17.0, digest: "sha256:d5ada32ca35f1ab758b7d9f2e975fe6b09af535991b973262a78d9b90ad3e4b0" }
   frontend:             { repo: microsegmentation-frontend,             tag: v19.17.0, digest: "sha256:4af0ee5b866f7d35e7bae2f00f1fdb2146aa7ff9f5cd66ffc234a68645b1ba8b" }
