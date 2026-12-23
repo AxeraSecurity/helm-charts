@@ -1,0 +1,25 @@
+# GKE Standard (Google Cloud) profile: only what differs from values.yaml. Use with your own values file,
+# which MUST set podCIDR:
+#   helm install axera-force <chart> -n axera -f profiles/values-gke.yaml -f my-values.yaml
+#
+# Not tested on GKE yet: what follows comes from GKE's documentation and the chart's own rules.
+#
+# Defaults that come from global.distribution gke:
+#   podCIDR required: gcloud container clusters describe <cluster> --location <location> \
+#                       --format='value(clusterIpv4Cidr)'
+#   serviceCIDR none: set it so ClusterIPs read as in-cluster (same command, servicesIpv4Cidr)
+#   process.criSocket /run/containerd/containerd.sock (a hint; checked on each node)
+#   pod network namespace access on; no OpenShift SCC; flow.ingress and auditForwarder refused
+#   flow.tcAttachMode tcx when the cluster runs Dataplane V2 (DaemonSet kube-system/anetd, an eBPF
+#     datapath chosen when the cluster is created) or the render cannot see the cluster; any otherwise.
+#     With tcx, nodes whose kernel has no TCX (older than 6.6) capture no flows, but pod networking is
+#     never touched. Check a node's kernel with: kubectl get nodes -o wide
+#
+# NetworkPolicy is enforced only with Dataplane V2 or with network policy enforcement turned on.
+# GKE Autopilot refuses the agent's privileged pods: this chart is for Standard clusters.
+# The API server address to register in Axera is the cluster endpoint (see NOTES), not the Connect gateway.
+global:
+  distribution: gke
+
+# podCIDR: 10.4.0.0/14
+# serviceCIDR: 34.118.224.0/20

@@ -1,0 +1,30 @@
+# Amazon EKS profile: only what differs from values.yaml. Use with your own values file, which MUST set
+# podCIDR:
+#   helm install axera-force <chart> -n axera -f profiles/values-eks.yaml -f my-values.yaml
+#
+# Not tested on EKS yet: what follows comes from EKS's documentation and the chart's own rules.
+#
+# EKS runs as distribution vanilla. Differences worth knowing:
+#   podCIDR required. With the Amazon VPC CNI, pods take addresses from the VPC's subnets: set podCIDR (and
+#     extraPodCIDRs) to the subnets that hold pod addresses. Hosts in those subnets that are not pods then
+#     also read as in-cluster.
+#   serviceCIDR: aws eks describe-cluster --name <cluster> \
+#                  --query cluster.kubernetesNetworkConfig.serviceIpv4Cidr (often 10.100.0.0/16 or 172.20.0.0/16)
+#   process.criSocket: containerd (set below; a hint, checked on each node)
+#   Fargate and virtual-kubelet nodes get no agent pod (the chart excludes them), so pods there are not seen.
+#   NetworkPolicy is enforced only by the VPC CNI's network policy agent (off by default), Calico or Cilium.
+#     With the network policy agent on, the chart refuses flow.tcAttachMode tc and any at helm install /
+#     upgrade, because legacy TC mode would remove its programs and NetworkPolicy would stop being enforced:
+#     set flow.tcAttachMode: tcx (nodes then need a kernel with TCX, 6.6 or later, to capture flows).
+# The API server address to register in Axera is the cluster endpoint (aws eks describe-cluster, endpoint),
+# reachable from the central platform (public access CIDRs or the private endpoint).
+global:
+  distribution: vanilla
+
+process:
+  criSocket: /run/containerd/containerd.sock
+
+# podCIDR: 10.0.0.0/16
+# serviceCIDR: 10.100.0.0/16
+# flow:
+#   tcAttachMode: tcx

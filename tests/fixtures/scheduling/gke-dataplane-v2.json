@@ -1,0 +1,34 @@
+{
+  "_about": "GKE Standard with Dataplane V2: Compute Engine nodes and DaemonSet kube-system/anetd",
+  "objects": {
+    "/api/v1/nodes": {
+      "items": [
+        {
+          "metadata": {
+            "name": "gke-pool-1",
+            "labels": {
+              "kubernetes.io/os": "linux",
+              "kubernetes.io/arch": "amd64"
+            }
+          },
+          "status": {
+            "nodeInfo": {
+              "kubeletVersion": "v1.30.5-gke.1014001"
+            }
+          },
+          "spec": {
+            "providerID": "gce://proj/europe-west1-b/gke-pool-1"
+          }
+        }
+      ]
+    },
+    "/apis/apps/v1/namespaces/kube-system/daemonsets/anetd": {
+      "apiVersion": "apps/v1",
+      "kind": "DaemonSet",
+      "metadata": {
+        "name": "anetd",
+        "namespace": "kube-system"
+      }
+    }
+  }
+}

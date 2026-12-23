@@ -90,9 +90,9 @@ spec:
         {{- else }}
         - operator: Exists
         {{- end }}
-      {{- with .Values.affinity }}
-      affinity: {{- toYaml . | nindent 8 }}
-      {{- end }}
+      # affinity, with every required node term also excluding Fargate and virtual-kubelet nodes, which never
+      # run a DaemonSet pod (they would hold a Pending agent pod for ever).
+      affinity: {{- include "axeraforce.affinity" . | nindent 8 }}
       {{- with .Values.priorityClassName }}
       priorityClassName: {{ . | quote }}
       {{- end }}
@@ -164,7 +164,7 @@ spec:
             - { name: ENABLE_RTT, value: {{ .Values.flow.enableRtt | quote }} }
             # flow.tcAttachMode: how the flow agent hooks each interface. tcx (kernel 6.6+) attaches beside any
             # other TC program; tc is the legacy clsact qdisc; any tries tcx and falls back to tc. Empty: tcx on
-            # anthos, any elsewhere.
+            # anthos, tcx on gke unless helm install / upgrade finds no Dataplane V2, any elsewhere.
             - { name: TC_ATTACH_MODE, value: {{ include "axeraforce.tcAttachMode" . | quote }} }
             {{- if include "axeraforce.connectionNames" . }}
             # Opt-in (flow.connectionNames): the names program and its parser.

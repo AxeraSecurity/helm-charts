@@ -1,0 +1,26 @@
+{
+  "_about": "GKE Standard on the legacy dataplane: Compute Engine nodes, no anetd",
+  "objects": {
+    "/api/v1/nodes": {
+      "items": [
+        {
+          "metadata": {
+            "name": "gke-pool-1",
+            "labels": {
+              "kubernetes.io/os": "linux",
+              "kubernetes.io/arch": "amd64"
+            }
+          },
+          "status": {
+            "nodeInfo": {
+              "kubeletVersion": "v1.30.5-gke.1014001"
+            }
+          },
+          "spec": {
+            "providerID": "gce://proj/europe-west1-b/gke-pool-1"
+          }
+        }
+      ]
+    }
+  }
+}

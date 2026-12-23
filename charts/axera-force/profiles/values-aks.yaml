@@ -1,0 +1,29 @@
+# Azure AKS profile: only what differs from values.yaml. Use with your own values file, which MUST set
+# podCIDR:
+#   helm install axera-force <chart> -n axera -f profiles/values-aks.yaml -f my-values.yaml
+#
+# Not tested on AKS yet: what follows comes from AKS's documentation and the chart's own rules.
+#
+# AKS runs as distribution vanilla. Differences worth knowing:
+#   podCIDR required: az aks show -g <group> -n <cluster> --query networkProfile.podCidr (Azure CNI Overlay
+#     and kubenet; usually 10.244.0.0/16). With Azure CNI on the VNet, pods take the node subnet's
+#     addresses: set podCIDR to that subnet.
+#   serviceCIDR: the same command, networkProfile.serviceCidr (usually 10.0.0.0/16)
+#   process.criSocket: containerd (set below; a hint, checked on each node)
+#   Windows node pools and virtual nodes get no agent pod (the chart excludes them), so pods there are not
+#     seen. The agent runs on Linux amd64 node pools only.
+#   Azure CNI powered by Cilium attaches its own TC programs: the chart refuses flow.tcAttachMode tc and
+#     any there at helm install / upgrade (it finds DaemonSet kube-system/cilium). Set flow.tcAttachMode:
+#     tcx for offline renders of such a cluster (nodes then need a kernel with TCX, 6.6 or later).
+# The API server address to register in Axera is the cluster's FQDN (az aks show, fqdn), reachable from the
+# central platform (authorized IP ranges or the private cluster's address).
+global:
+  distribution: vanilla
+
+process:
+  criSocket: /run/containerd/containerd.sock
+
+# podCIDR: 10.244.0.0/16
+# serviceCIDR: 10.0.0.0/16
+# flow:
+#   tcAttachMode: tcx
