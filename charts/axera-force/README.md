@@ -53,6 +53,12 @@ Fargate and virtual nodes are therefore not seen.
 
 ## Prerequisites
 
+Check the cluster first with the OneBox bundle's preflight, which needs only bash and kubectl:
+`./preflight.sh --cluster --context <name>` (in `deploy/Axera-OneBox/` of the Axera release). It
+reports which nodes the agent can run on (Windows, arm64, Fargate, virtual-kubelet and GKE Autopilot nodes
+cannot) and what enforces NetworkPolicy on the cluster, and warns when a managed cluster has no engine, where
+policies are accepted and block nothing.
+
 - Kubernetes 1.25 or later; Linux **amd64** nodes (the shipper and capture images are amd64-only,
   and `requireAmd64: true` keeps the agent off other nodes). Kernel 5.8 or later with BTF
   (`/sys/kernel/btf/vmlinux`).
