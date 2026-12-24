@@ -23,11 +23,12 @@
 #
 # REQUIRED: clusterName and kafka.bootstrapServers everywhere; podCIDR on Anthos and vanilla
 # Kubernetes, and on every render that cannot read the cluster (see podCIDR). Start from the profile of
-# your distribution: profiles/values-<openshift|k3s|rke2|anthos|vanilla>.yaml.
+# your distribution: profiles/values-<openshift|k3s|rke2|anthos|gke|eks|aks|vanilla>.yaml.
 # =============================================================================
 
 global:
-  # The Kubernetes distribution this cluster runs: auto | openshift | k3s | rke2 | anthos | vanilla.
+  # The Kubernetes distribution this cluster runs: auto | openshift | k3s | rke2 | anthos | gke | vanilla.
+  # gke is GKE Standard on Google Cloud; EKS and AKS are vanilla (profiles/values-eks.yaml, values-aks.yaml).
   # It picks the defaults in the table below; every one of them can still be set explicitly.
   #
   #                     openshift       k3s / rke2                            anthos                           vanilla
@@ -36,6 +37,7 @@ global:
   #   serviceCIDR       read (live) /   10.43.0.0/16                          none                             none
   #                     172.30.0.0/16
   #   flow.tcAttachMode any             any                                   tcx                              any
+  #                     (gke: as anthos, but tcx only with Dataplane V2 or offline; auditForwarder refused)
   #   CRI socket hint   none            /run/k3s/containerd/containerd.sock   /run/containerd/containerd.sock  none
   #   AppArmor          n/a (SELinux)   unconfined for the eBPF containers and the capture sidecar
   #   pod netns access  off on OVN      on                                    on                               on
@@ -43,8 +45,8 @@ global:
   #   (live): at helm install / upgrade only; an offline render must set podCIDR on every distribution.
   #
   # auto: OpenShift when the API server serves security.openshift.io/v1 or route.openshift.io/v1;
-  # otherwise the Nodes' kubelet version decides ("+k3s" k3s, "+rke2" RKE2, "-gke." Anthos), else
-  # vanilla. helm install / upgrade can look; `helm template` and GitOps renders cannot, and fall back
+  # otherwise the Nodes decide: a providerID starting "gce://" is GKE, else the kubelet version ("+k3s"
+  # k3s, "+rke2" RKE2, "-gke." Anthos), else vanilla. helm install / upgrade can look; `helm template` and GitOps renders cannot, and fall back
   # to vanilla silently (helm template shows no NOTES). Set it explicitly for any render that does not
   # talk to the cluster.
   distribution: auto
@@ -183,14 +185,17 @@ flow:
   #        no flows.
   #   tc   the legacy clsact qdisc.
   #   any  tcx where the kernel has it, else tc (default).
-  #   empty  tcx on anthos, any elsewhere (default).
+  #   empty  tcx on anthos; on gke tcx, or any when helm install / upgrade finds no Dataplane V2
+  #          (DaemonSet kube-system/anetd); any elsewhere (default).
   # WARNING: in tc mode (and in any on a kernel without TCX) the flow agent replaces an interface's
   # existing clsact qdisc, which removes the TC programs a CNI attached there (eBPF CNIs such as Anthos
-  # Dataplane V2, or Calico in eBPF mode) and breaks pod networking on that node. With such a CNI use tcx.
+  # and GKE Dataplane V2, or Calico in eBPF mode) and breaks pod networking on that node, or (the Amazon
+  # VPC CNI network policy agent) stops NetworkPolicy being enforced. With such a CNI use tcx.
   # The chart refuses tc / any on distribution anthos and when the API server serves cilium.io/v2 (both
   # also in offline renders), and, at helm install / upgrade only, when it finds DaemonSet anetd or
-  # cilium in kube-system (or cilium in namespace cilium), an OpenShift networkType of that eBPF CNI, or
-  # Calico's eBPF dataplane (Installation default or FelixConfiguration default). Nothing else is
+  # cilium in kube-system (or cilium in namespace cilium), an OpenShift networkType of that eBPF CNI, the
+  # Amazon VPC CNI network policy agent with --enable-network-policy=true (DaemonSet kube-system/aws-node),
+  # or Calico's eBPF dataplane (Installation default or FelixConfiguration default). Nothing else is
   # detected: with another eBPF CNI set tcx yourself.
   # Flannel (k3s, RKE2 default Canal), plain Calico, OVN-Kubernetes and OpenShiftSDN attach no TC
   # programs to these interfaces.
@@ -408,7 +413,11 @@ createSCC: auto
 # Scheduling. tolerations empty: a single {operator: Exists} (every node, control plane included).
 tolerations: []
 #   - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+# Merged with kubernetes.io/os: linux and, with requireAmd64, kubernetes.io/arch: amd64.
 nodeSelector: {}
+# The chart adds to every required node term (one when this sets none) the exclusion of Fargate
+# (eks.amazonaws.com/compute-type: fargate) and virtual-kubelet (type: virtual-kubelet) nodes, which never
+# run a DaemonSet pod.
 affinity: {}
 # e.g. system-node-critical, so the agent is not the first pod evicted under node pressure.
 priorityClassName: ""

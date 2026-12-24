@@ -1,0 +1,7 @@
+global:
+  distribution: gke
+clusterName: ci-gke
+podCIDR: 10.4.0.0/14
+serviceCIDR: 34.118.224.0/20
+kafka:
+  bootstrapServers: kafka.example.com:9093

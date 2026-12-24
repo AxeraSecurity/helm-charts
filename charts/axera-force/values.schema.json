@@ -19,9 +19,10 @@
             "k3s",
             "rke2",
             "anthos",
+            "gke",
             "vanilla"
           ],
-          "description": "auto | openshift | k3s | rke2 | anthos | vanilla. auto detects it at helm install / upgrade; renders that cannot see the cluster fall back to vanilla."
+          "description": "auto | openshift | k3s | rke2 | anthos | gke | vanilla. auto detects it at helm install / upgrade; renders that cannot see the cluster fall back to vanilla."
         }
       }
     },
@@ -309,7 +310,7 @@
             "tcx",
             "tc"
           ],
-          "description": "Empty (tcx on anthos, any elsewhere) | any | tcx | tc. tc (and any on a kernel without TCX) replaces an interface's clsact qdisc; use tcx with an eBPF CNI."
+          "description": "Empty (tcx on anthos; on gke tcx, or any when helm install / upgrade finds no Dataplane V2; any elsewhere) | any | tcx | tc. tc (and any on a kernel without TCX) replaces an interface's clsact qdisc; use tcx with an eBPF CNI."
         },
         "podNetnsAttach": {
           "type": [

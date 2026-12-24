@@ -27,6 +27,9 @@ keywords:
   - rke2
   - rancher
   - anthos
+  - gke
+  - eks
+  - aks
 maintainers:
   - name: Axera Security
     email: support@axerasecurity.com
