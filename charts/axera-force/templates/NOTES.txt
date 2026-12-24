@@ -13,7 +13,7 @@ Distribution: {{ $d.name }} ({{ if eq $d.how "set" }}set by global.distribution{
 
 WARNING: global.distribution is auto, but this render could not see the cluster (helm template, a
 GitOps render, or no permission to list Nodes), so it rendered for "vanilla". Set global.distribution
-(openshift, k3s, rke2, anthos or vanilla) explicitly, or use the matching profiles/values-<distribution>.yaml.
+(openshift, k3s, rke2, anthos, gke or vanilla) explicitly, or use the matching profiles/values-<distribution>.yaml.
 {{- end }}
 
 1. Watch the agent start on every node:
@@ -163,6 +163,11 @@ GitOps render, or no permission to list Nodes), so it rendered for "vanilla". Se
                 Rancher server URL: exec through its proxy closes at once and acts as a Rancher user.
 {{- else if eq $d.name "anthos" }}
      Anthos:    the user cluster's control-plane VIP (the kubeconfig "server:" field), not the Connect
+                gateway (Google identities, not ServiceAccount tokens).
+{{- else if eq $d.name "gke" }}
+     GKE:       https://<the cluster endpoint> (gcloud container clusters describe <cluster> --format
+                'value(endpoint)'), reachable from the central platform: a public endpoint with the
+                platform's address in the authorized networks, or the private endpoint. Not the Connect
                 gateway (Google identities, not ServiceAccount tokens).
 {{- else if eq $d.name "openshift" }}
      OpenShift: https://api.<cluster domain>:6443

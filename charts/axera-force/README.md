@@ -26,19 +26,30 @@ Container names are kept for compatibility with the Axera platform: `ebpf-agent`
 silently fall back to `vanilla`: they show no release notes, so nothing warns.
 **Always set `global.distribution` (and `podCIDR`) for offline renders.**
 
-| Setting | `openshift` | `k3s` / `rke2` | `anthos` | `vanilla` |
-|---|---|---|---|---|
-| OpenShift SCC (`createSCC: auto`) | yes | no | no | no |
-| `podCIDR` default | read from the Network object (live install); **required** offline | 10.42.0.0/16, refused when a node's pod range lies outside it (live install); **required** offline | **required** | **required** |
-| `serviceCIDR` default | read from the Network object (live install), else 172.30.0.0/16 | 10.43.0.0/16 | none (set it) | none (set it) |
-| `flow.tcAttachMode` default | `any` | `any` | `tcx` (tc / any refused) | `any` |
-| CRI socket hint | none | /run/k3s/containerd/containerd.sock | /run/containerd/containerd.sock | none |
-| AppArmor | n/a (SELinux) | unconfined for the eBPF containers and the capture sidecar (`appArmorProfile` on 1.30+, annotations before) | same | same |
-| Pod network namespace access | off on OVN-Kubernetes / OpenShiftSDN | on | on | on |
-| North-south ingress lane (`flow.ingress`) | allowed | refused | refused | refused |
-| Audit forwarder | `/var/log/kube-apiserver` | `auditForwarder.logDir` (profile sets it) | refused | `auditForwarder.logDir` required |
+| Setting | `openshift` | `k3s` / `rke2` | `anthos` | `gke` | `vanilla` |
+|---|---|---|---|---|---|
+| OpenShift SCC (`createSCC: auto`) | yes | no | no | no | no |
+| `podCIDR` default | read from the Network object (live install); **required** offline | 10.42.0.0/16, refused when a node's pod range lies outside it (live install); **required** offline | **required** | **required** | **required** |
+| `serviceCIDR` default | read from the Network object (live install), else 172.30.0.0/16 | 10.43.0.0/16 | none (set it) | none (set it) | none (set it) |
+| `flow.tcAttachMode` default | `any` | `any` | `tcx` (tc / any refused) | `tcx` with Dataplane V2 or offline, else `any` | `any` |
+| CRI socket hint | none | /run/k3s/containerd/containerd.sock | /run/containerd/containerd.sock | /run/containerd/containerd.sock | none |
+| AppArmor | n/a (SELinux) | unconfined for the eBPF containers and the capture sidecar (`appArmorProfile` on 1.30+, annotations before) | same | same | same |
+| Pod network namespace access | off on OVN-Kubernetes / OpenShiftSDN | on | on | on | on |
+| North-south ingress lane (`flow.ingress`) | allowed | refused | refused | refused | refused |
+| Audit forwarder | `/var/log/kube-apiserver` | `auditForwarder.logDir` (profile sets it) | refused | refused | `auditForwarder.logDir` required |
+
+`gke` is GKE Standard on Google Cloud: `auto` detects it from the nodes' providerID (`gce://`), so GKE on
+VMware and bare metal stay `anthos`. Amazon EKS and Azure AKS run as `vanilla`; their profiles
+(`values-eks.yaml`, `values-aks.yaml`) set what differs. None of the three has been tested on a cloud
+account yet.
 
 `profiles/values-<distribution>.yaml` holds only what differs for each distribution.
+
+**Where the agent runs.** On Linux nodes only and, with `requireAmd64` (the default), amd64 nodes only:
+the chart merges both into `nodeSelector`. It also adds to every required node term of `affinity` (one when
+`affinity` sets none) the exclusion of Fargate (`eks.amazonaws.com/compute-type: fargate`) and
+virtual-kubelet (`type: virtual-kubelet`) nodes, which never run a DaemonSet pod. Pods on Windows, arm64,
+Fargate and virtual nodes are therefore not seen.
 
 ## Prerequisites
 
@@ -249,7 +260,8 @@ helm repo update
 ```
 
 Every install needs the namespace and the Kafka Secrets above, plus `clusterName` and
-`kafka.bootstrapServers` (and `podCIDR` on Anthos, vanilla Kubernetes and every offline render). The profiles ship inside the chart; `helm pull axera/axera-force --untar`
+`kafka.bootstrapServers` (and `podCIDR` on Anthos, GKE, EKS, AKS, vanilla Kubernetes and every offline
+render). The profiles ship inside the chart; `helm pull axera/axera-force --untar`
 gives you `axera-force/profiles/` and `axera-force/examples/`. For a platform whose in-cluster Kafka
 takes agents from other clusters (the axera chart's `kafka.remoteAccess`), start from
 `axera-force/examples/values-remote-bundled-kafka.yaml`: it lists each step on both clusters.
@@ -297,6 +309,51 @@ range. `flow.tcAttachMode` defaults to `tcx` on Anthos (the profile sets it too)
 never touches Dataplane V2's TC programs, and `tc` / `any` are refused there, offline renders included;
 nodes whose kernel has no TCX (older than 6.6) then capture no flows. The audit forwarder is not
 supported on Anthos.
+
+### GKE Standard
+
+```bash
+helm install axera-force axera/axera-force -n axera \
+  -f axera-force/profiles/values-gke.yaml \
+  --set clusterName=my-gke --set kafka.bootstrapServers=kafka.example.com:9093 \
+  --set podCIDR=<clusterIpv4Cidr> --set serviceCIDR=<servicesIpv4Cidr>
+```
+
+Read both ranges with `gcloud container clusters describe <cluster> --location <location>`. With
+Dataplane V2 (DaemonSet `kube-system/anetd`) `flow.tcAttachMode` is `tcx`, so the flow agent never
+touches its TC programs, and `tc` / `any` are refused at install; nodes whose kernel has no TCX (older
+than 6.6) then capture no flows. An offline render cannot see the cluster and also takes `tcx`; for a
+cluster on the legacy dataplane set `flow.tcAttachMode: any`. NetworkPolicy is enforced only with
+Dataplane V2 or network policy enforcement on. GKE Autopilot refuses the agent's privileged pods. The
+audit forwarder is not supported on GKE.
+
+### Amazon EKS
+
+```bash
+helm install axera-force axera/axera-force -n axera \
+  -f axera-force/profiles/values-eks.yaml \
+  --set clusterName=my-eks --set kafka.bootstrapServers=kafka.example.com:9093 \
+  --set podCIDR=<pod subnets> --set serviceCIDR=<serviceIpv4Cidr>
+```
+
+With the Amazon VPC CNI pods take VPC addresses: set `podCIDR` (and `extraPodCIDRs`) to the subnets that
+hold them. When the VPC CNI's network policy agent is on (`--enable-network-policy=true` in DaemonSet
+`kube-system/aws-node`), the chart refuses `flow.tcAttachMode` `tc` and `any` at install, because legacy
+TC mode would remove the agent's programs and NetworkPolicy would stop being enforced: set
+`flow.tcAttachMode: tcx`. Fargate pods are not seen.
+
+### Azure AKS
+
+```bash
+helm install axera-force axera/axera-force -n axera \
+  -f axera-force/profiles/values-aks.yaml \
+  --set clusterName=my-aks --set kafka.bootstrapServers=kafka.example.com:9093 \
+  --set podCIDR=<podCidr> --set serviceCIDR=<serviceCidr>
+```
+
+Read both with `az aks show -g <group> -n <cluster> --query networkProfile`. With Azure CNI powered by
+Cilium the chart refuses `tc` / `any` at install (it finds DaemonSet `kube-system/cilium`): set
+`flow.tcAttachMode: tcx`. Windows node pools and virtual nodes get no agent pod.
 
 ### Vanilla Kubernetes (kubeadm)
 
@@ -575,6 +632,18 @@ kubectl apply --server-side --force-conflicts -f axera-force/crds/
 
 Renders without cluster access (GitOps) must carry `global.distribution` and `podCIDR`, and
 `--include-crds` for the CRDs.
+
+### 2.6.0 to the next release
+
+- The agent DaemonSet gains a required node affinity that keeps it off Fargate and virtual-kubelet nodes,
+  so every agent pod restarts once. On every other node nothing else changes: each distribution's render
+  is the same as 2.6.0's apart from that affinity (`tests/scheduling.sh --against axera-force-2.6.0.tgz`).
+  Agent pods that stood Pending on Fargate or virtual nodes go away.
+- New distribution `gke` (GKE Standard), detected from the nodes' providerID. A GKE cluster that 2.6.0
+  detected as `anthos` is now `gke`: its `flow.tcAttachMode` stays `tcx` under Dataplane V2 and becomes
+  `any` on the legacy dataplane; an explicit `global.distribution: anthos` keeps the old behaviour.
+- New profiles for GKE, EKS and AKS. At install, `tc` / `any` are now also refused where the Amazon VPC
+  CNI network policy agent is on.
 
 ### 2.5.0 to 2.6.0
 

@@ -1,0 +1,54 @@
+{
+  "_about": "EKS with the VPC CNI network policy agent on",
+  "objects": {
+    "/api/v1/nodes": {
+      "items": [
+        {
+          "metadata": {
+            "name": "ip-10-0-1-5",
+            "labels": {
+              "kubernetes.io/os": "linux",
+              "kubernetes.io/arch": "amd64"
+            }
+          },
+          "status": {
+            "nodeInfo": {
+              "kubeletVersion": "v1.30.4-eks-a737599"
+            }
+          },
+          "spec": {
+            "providerID": "aws:///eu-west-1a/i-0abc"
+          }
+        }
+      ]
+    },
+    "/apis/apps/v1/namespaces/kube-system/daemonsets/aws-node": {
+      "apiVersion": "apps/v1",
+      "kind": "DaemonSet",
+      "metadata": {
+        "name": "aws-node",
+        "namespace": "kube-system"
+      },
+      "spec": {
+        "template": {
+          "spec": {
+            "containers": [
+              {
+                "name": "aws-node",
+                "image": "aws-node"
+              },
+              {
+                "name": "aws-eks-nodeagent",
+                "image": "agent",
+                "args": [
+                  "--enable-network-policy=true",
+                  "--enable-cloudwatch-logs=false"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

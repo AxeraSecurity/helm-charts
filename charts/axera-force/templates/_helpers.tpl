@@ -327,7 +327,7 @@ is version {{ $ver }}, older than v1.11.4
 
 {{/* The CRI socket hint in effect: process.criSocket when set ("none" switches the distribution's hint off),
      else the distribution's usual containerd socket (k3s and RKE2: /run/k3s/containerd/containerd.sock;
-     Anthos: /run/containerd/containerd.sock; OpenShift and vanilla: none). Only a hint: the sensor checks
+     Anthos and GKE: /run/containerd/containerd.sock; OpenShift and vanilla: none). Only a hint: the sensor checks
      it on each node at start, and a missing socket never blocks the agent. */}}
 {{- define "axeraforce.criSocket" -}}
 {{- $s := trim (toString ((.Values.process).criSocket | default "")) -}}
@@ -335,7 +335,7 @@ is version {{ $ver }}, older than v1.11.4
 {{- else if $s -}}{{ $s }}
 {{- else -}}
 {{- $d := (include "axeraforce.distribution" . | fromJson).name -}}
-{{- if has $d (list "k3s" "rke2") }}/run/k3s/containerd/containerd.sock{{ else if eq $d "anthos" }}/run/containerd/containerd.sock{{ end -}}
+{{- if has $d (list "k3s" "rke2") }}/run/k3s/containerd/containerd.sock{{ else if has $d (list "anthos" "gke") }}/run/containerd/containerd.sock{{ end -}}
 {{- end -}}
 {{- end }}
 
@@ -525,16 +525,18 @@ is version {{ $ver }}, older than v1.11.4
 
 {{/* The distribution, as JSON {"name", "how", "requested"}. global.distribution names it (how "set"), or
      auto detects it (how "detected"): OpenShift when the API server serves security.openshift.io/v1 or
-     route.openshift.io/v1; else a lookup of the Nodes, where a kubelet version containing "+k3s" means k3s,
-     "+rke2" RKE2 and "-gke." Anthos (GKE on-prem); else vanilla. When auto cannot see the cluster at all
+     route.openshift.io/v1; else a lookup of the Nodes, where a providerID starting "gce://" means GKE on
+     Google Cloud, a kubelet version containing "+k3s" k3s, "+rke2" RKE2 and "-gke." Anthos (GKE on VMware,
+     bare metal: their kubelets carry "-gke." as GKE's do, but their nodes are not Compute Engine instances);
+     else vanilla. When auto cannot see the cluster at all
      (helm template, a GitOps render) it falls back to vanilla with how "fallback", and NOTES says to set
      global.distribution. Read once per render: the answer is kept in .Values._axeraforceDistribution, which
      every template of this render shares, so no two objects are rendered from two different answers. */}}
 {{- define "axeraforce.distribution" -}}
 {{- if not (hasKey .Values "_axeraforceDistribution") -}}
 {{- $want := toString ((.Values.global).distribution | default "auto") -}}
-{{- if not (has $want (list "auto" "openshift" "k3s" "rke2" "anthos" "vanilla")) -}}
-{{- fail (printf "global.distribution must be one of auto, openshift, k3s, rke2, anthos, vanilla, not %q" $want) -}}
+{{- if not (has $want (list "auto" "openshift" "k3s" "rke2" "anthos" "gke" "vanilla")) -}}
+{{- fail (printf "global.distribution must be one of auto, openshift, k3s, rke2, anthos, gke, vanilla, not %q" $want) -}}
 {{- end -}}
 {{- $name := $want -}}
 {{- $how := "set" -}}
@@ -547,8 +549,9 @@ is version {{ $ver }}, older than v1.11.4
 {{- $nodes := (lookup "v1" "Node" "" "").items | default list -}}
 {{- range $nodes -}}
 {{- $kv := toString (dig "status" "nodeInfo" "kubeletVersion" "" .) -}}
+{{- $pid := toString (dig "spec" "providerID" "" .) -}}
 {{- if not $name -}}
-{{- if contains "+k3s" $kv }}{{ $name = "k3s" }}{{ else if contains "+rke2" $kv }}{{ $name = "rke2" }}{{ else if contains "-gke." $kv }}{{ $name = "anthos" }}{{ end -}}
+{{- if hasPrefix "gce://" $pid }}{{ $name = "gke" }}{{ else if contains "+k3s" $kv }}{{ $name = "k3s" }}{{ else if contains "+rke2" $kv }}{{ $name = "rke2" }}{{ else if contains "-gke." $kv }}{{ $name = "anthos" }}{{ end -}}
 {{- end -}}
 {{- end -}}
 {{- if not $name -}}
@@ -651,7 +654,7 @@ is version {{ $ver }}, older than v1.11.4
      the first entry of the Network "cluster" object's clusterNetwork (an explicit podCIDR must be one of
      those entries). Else, on a live k3s / RKE2 install whose nodes carry pod ranges, the k3s / RKE2 default
      10.42.0.0/16 (the guards then check that every node's pod range lies inside the pod ranges). Anything
-     else (an offline render, Anthos, vanilla) needs podCIDR. */}}
+     else (an offline render, Anthos, GKE, vanilla) needs podCIDR. */}}
 {{- define "axeraforce.podCIDR" -}}
 {{- $v := trim (toString (.Values.podCIDR | default "")) -}}
 {{- $d := include "axeraforce.distribution" . | fromJson -}}
@@ -667,6 +670,7 @@ is version {{ $ver }}, older than v1.11.4
 {{- if not $v -}}
 {{- $hint := "kubeadm sets it with --pod-network-cidr; with Calico it is often 192.168.0.0/16, with Flannel 10.244.0.0/16" -}}
 {{- if eq $d.name "anthos" }}{{ $hint = "read it from the user cluster configuration (GKE on VMware: network.podCIDR; bare metal: clusterNetwork.pods.cidrBlocks; the usual default is 192.168.0.0/16)" }}{{ end -}}
+{{- if eq $d.name "gke" }}{{ $hint = "read it from the cluster: gcloud container clusters describe <cluster> --location <location> --format='value(clusterIpv4Cidr)'" }}{{ end -}}
 {{- if eq $d.name "openshift" }}{{ $hint = "this render cannot read the cluster's Network object (helm template, a GitOps render). The usual value is 10.128.0.0/14; check it with: oc get network.config cluster -o jsonpath='{.status.clusterNetwork}'" }}{{ end -}}
 {{- if has $d.name (list "k3s" "rke2") }}{{ $hint = printf "this render cannot see the nodes' pod ranges (helm template, a GitOps render). The usual value is 10.42.0.0/16; check cluster-cidr in /etc/rancher/%s/config.yaml (or the server's --cluster-cidr), or: kubectl get nodes -o jsonpath='{.items[*].spec.podCIDR}'" $d.name }}{{ end -}}
 {{- $why := "" -}}
@@ -719,10 +723,18 @@ is version {{ $ver }}, older than v1.11.4
 {{- end }}
 
 {{/* flow.tcAttachMode in effect: the value when set, else tcx on Anthos (its eBPF datapath attaches TC
-     programs that legacy TC mode would remove) and any everywhere else. */}}
+     programs that legacy TC mode would remove), tcx on GKE unless a render that sees the cluster finds no
+     Dataplane V2 (DaemonSet kube-system/anetd: GKE's eBPF datapath, chosen when the cluster is created), and
+     any everywhere else. An offline GKE render cannot tell, so it takes the choice that never touches pod
+     networking. */}}
 {{- define "axeraforce.tcAttachMode" -}}
 {{- $d := (include "axeraforce.distribution" . | fromJson).name -}}
-{{- with (.Values.flow).tcAttachMode }}{{ toString . }}{{ else }}{{ ternary "tcx" "any" (eq $d "anthos") }}{{ end -}}
+{{- $set := toString ((.Values.flow).tcAttachMode | default "") -}}
+{{- if $set }}{{ $set }}
+{{- else if eq $d "anthos" }}tcx
+{{- else if eq $d "gke" }}{{ ternary "tcx" "any" (or (not (lookup "v1" "Node" "" "").items) (not (empty (lookup "apps/v1" "DaemonSet" "kube-system" "anetd")))) }}
+{{- else }}any
+{{- end -}}
 {{- end }}
 
 {{/* The agent's nodeSelector: nodeSelector merged with kubernetes.io/os: linux (eBPF programs run on Linux
@@ -732,6 +744,30 @@ is version {{ $ver }}, older than v1.11.4
 {{- $base := dict "kubernetes.io/os" "linux" -}}
 {{- if .Values.requireAmd64 }}{{ $_ := set $base "kubernetes.io/arch" "amd64" }}{{ end -}}
 {{- toYaml (merge (deepCopy (.Values.nodeSelector | default dict)) $base) -}}
+{{- end }}
+
+{{/* The agent's affinity: affinity, with every required nodeSelectorTerm (one when it sets none) also
+     excluding the nodes that never run a DaemonSet pod: Fargate (eks.amazonaws.com/compute-type: fargate)
+     and virtual-kubelet (type: virtual-kubelet). The agent tolerates every taint, so without this each such
+     node holds an agent pod that stays Pending. NotIn admits a node without the label, so every other node
+     is unchanged; the terms are ORed, so each one carries the exclusion. */}}
+{{- define "axeraforce.affinity" -}}
+{{- $a := deepCopy (.Values.affinity | default dict) -}}
+{{- $exclude := list (dict "key" "eks.amazonaws.com/compute-type" "operator" "NotIn" "values" (list "fargate")) (dict "key" "type" "operator" "NotIn" "values" (list "virtual-kubelet")) -}}
+{{- $na := get $a "nodeAffinity" | default dict -}}
+{{- $req := get $na "requiredDuringSchedulingIgnoredDuringExecution" | default dict -}}
+{{- $terms := get $req "nodeSelectorTerms" | default list -}}
+{{- if not $terms }}{{ $terms = list (dict) }}{{ end -}}
+{{- $out := list -}}
+{{- range $terms -}}
+{{- $t := deepCopy . -}}
+{{- $_ := set $t "matchExpressions" (concat (get $t "matchExpressions" | default list) $exclude) -}}
+{{- $out = append $out $t -}}
+{{- end -}}
+{{- $_ := set $req "nodeSelectorTerms" $out -}}
+{{- $_ := set $na "requiredDuringSchedulingIgnoredDuringExecution" $req -}}
+{{- $_ := set $a "nodeAffinity" $na -}}
+{{- toYaml $a -}}
 {{- end }}
 
 {{/* imagePullSecrets accepts names ("x") or objects ({name: x}). */}}
@@ -959,7 +995,7 @@ is version {{ $ver }}, older than v1.11.4
 {{- /* 8. Flow agent and the ingress lane. */ -}}
 {{- $tc := include "axeraforce.tcAttachMode" . -}}
 {{- if not (has $tc (list "any" "tcx" "tc")) -}}
-{{- fail (printf "flow.tcAttachMode must be any, tcx or tc (or empty: tcx on anthos, any elsewhere), not %q" $tc) -}}
+{{- fail (printf "flow.tcAttachMode must be any, tcx or tc (or empty: tcx on anthos, tcx on gke with Dataplane V2, any elsewhere), not %q" $tc) -}}
 {{- end -}}
 {{- if ne $tc "tcx" -}}
 {{- /* Why tc / any would break pod networking here, or "". The first two need no cluster access (an offline
@@ -976,6 +1012,17 @@ is version {{ $ver }}, older than v1.11.4
 {{- range $dsNs := list (list "kube-system" "cilium") (list "kube-system" "anetd") (list "cilium" "cilium") -}}
 {{- if and (not $why) (lookup "apps/v1" "DaemonSet" (index $dsNs 0) (index $dsNs 1)) -}}
 {{- $why = printf "namespace %s runs DaemonSet %s, a CNI that attaches its own TC programs" (index $dsNs 0) (index $dsNs 1) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if not $why -}}
+{{- /* Amazon VPC CNI's network policy agent: container aws-eks-nodeagent of DaemonSet kube-system/aws-node.
+       With --enable-network-policy=true it enforces NetworkPolicy with eBPF programs on each pod's host veth,
+       attached at the clsact qdisc; legacy TC mode would remove them and NetworkPolicy would stop being
+       enforced. Off (the add-on's default), it attaches nothing. */ -}}
+{{- range (dig "spec" "template" "spec" "containers" list (lookup "apps/v1" "DaemonSet" "kube-system" "aws-node" | default dict)) -}}
+{{- if and (not $why) (eq (toString (dig "name" "" .)) "aws-eks-nodeagent") (has "--enable-network-policy=true" (dig "args" list . | default list)) -}}
+{{- $why = "the Amazon VPC CNI network policy agent (DaemonSet kube-system/aws-node, container aws-eks-nodeagent, --enable-network-policy=true) enforces NetworkPolicy with TC programs on every pod's interface" -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -1001,6 +1048,9 @@ is version {{ $ver }}, older than v1.11.4
 {{- if (.Values.auditForwarder).enabled -}}
 {{- if eq $d.name "anthos" -}}
 {{- fail "auditForwarder.enabled is not supported on Anthos: the API server's audit log is not a file on user-cluster nodes (it goes to a volume or to Cloud Audit Logs). Set auditForwarder.enabled: false." -}}
+{{- end -}}
+{{- if eq $d.name "gke" -}}
+{{- fail "auditForwarder.enabled is not supported on GKE: Google runs the control plane, so no node holds the API server's audit log (it goes to Cloud Audit Logs). Set auditForwarder.enabled: false." -}}
 {{- end -}}
 {{- if not (.Values.auditForwarder).targetUri -}}
 {{- fail "auditForwarder.enabled needs auditForwarder.targetUri: https://<central host>/api/ingest/audit (with auditForwarder.ingestToken) for a central Axera on another cluster, or http://api.<platform namespace>.svc:8080/api/Internal/Audit (with auditForwarder.internalToken) for one on this cluster" -}}
