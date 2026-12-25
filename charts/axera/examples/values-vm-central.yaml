@@ -1,0 +1,80 @@
+# CENTRAL shape on ONE VM: the platform on a single-node k3s, with the in-cluster PostgreSQL and Kafka,
+# and the axera-force agents of other clusters (on-premises or in a cloud) writing to that Kafka through
+# its second listener (kafka.remoteAccess, SaslSsl). No Kafka or PostgreSQL of your own.
+# Derived from values-full-k3s.yaml (the k3s platform) and values-central-external.yaml (remote agents);
+# backend docs/central-on-vm.md has the data paths, the firewall openings and how each cloud's cluster API
+# is reached. Not tested on a cloud yet.
+#
+# 0. The VM: a Linux amd64 VM (8 vCPU, 32 GiB and 200 GiB of disk is a start), a DNS name the users and
+#    every remote cluster's nodes resolve to it (axera.example.com below), and k3s:
+#      curl -sfL https://get.k3s.io | sh -s - --tls-san axera.example.com
+#    Then the chart and the namespace (README, "Prepare the namespace"):
+#      helm repo add axera https://axerasecurity.github.io/helm-charts && helm repo update
+#      helm pull axera/axera --untar
+#      kubectl create namespace axera-central
+#      kubectl label namespace axera-central pod-security.kubernetes.io/enforce=baseline \
+#        pod-security.kubernetes.io/audit=baseline pod-security.kubernetes.io/warn=baseline
+#
+# 1. The front door's certificate, for expose.frontend.host (README, "Exposure"): a Secret of type
+#    kubernetes.io/tls from your CA or a public one,
+#      kubectl -n axera-central create secret tls axera-ui-tls --cert=ui.crt --key=ui.key
+#    or cert-manager through expose.ingress.annotations. Without one Traefik serves its self-signed
+#    certificate, which browsers and the remote audit forwarders refuse.
+#
+# 2. The broker's certificate: nothing to do. The chart issues it from a CA of its own (Secrets
+#    kafka-remote-ca and kafka-remote-tls) for advertisedHost, which is then its CN and SAN, as an IP
+#    address or a DNS name. Every remote agent must dial that exact name. To bring your own instead,
+#    a certificate naming advertisedHost: kafka.remoteAccess.tls.secretName.
+#
+# 3. Platform (from a copy of this file, edited: cp axera/examples/values-vm-central.yaml my-vm.yaml):
+#      helm upgrade --install axera axera/axera -n axera-central --wait --timeout 15m \
+#        -f axera/profiles/values-k3s.yaml -f my-vm.yaml
+#    Then raise Traefik's read timeout (README, "Traefik read timeout").
+#
+# 4. Each remote cluster (cluster-a below), in this order:
+#    a. Add it to kafka.clusters AND kafka.remoteAccess.users here, then helm upgrade with the same -f files.
+#    b. Its agent: charts/axera-force/examples/values-remote-bundled-kafka.yaml, with
+#       kafka.bootstrapServers axera.example.com:30094. Take the user's password and kafka-remote-tls's
+#       ca.crt from axera-central (never kafka-remote-ca: it holds the CA key).
+#    c. Register it in the console under the same name, with its API server's address, the token of
+#       axera/axera-sa-token and its cluster CA (Settings > Integrations > Connections: "CA certificate",
+#       the kubeconfig's certificate-authority-data, base64-decoded). backend docs/central-on-vm.md says
+#       how each cloud's API server is reached from this VM.
+#
+# Firewall: open 443/TCP to the users and to the remote clusters' nodes (audit stream), and 30094/TCP to
+# the remote clusters' nodes alone. Nothing else needs to reach the VM from outside.
+global:
+  distribution: k3s
+
+expose:
+  frontend:
+    # The DNS name users browse to; it resolves to the VM.
+    host: axera.example.com
+  ingress:
+    tlsSecretName: axera-ui-tls
+  # Remote audit forwarders post to https://axera.example.com/api/ingest/audit, each with its own
+  # cluster's audit-ingest token (axera-force auditForwarder). Leave it false without them.
+  auditIngest:
+    enabled: true
+
+kafka:
+  # Every remote cluster by its registered name.
+  clusters:
+    - cluster-a
+  remoteAccess:
+    enabled: true
+    # The VM's own address: on a single-node k3s a NodePort is the VM's port.
+    serviceType: NodePort
+    nodePort: 30094
+    # What every remote agent dials; also the broker certificate's name. A DNS name keeps working
+    # if the VM's address changes; an IP address works too.
+    advertisedHost: axera.example.com
+    securityProtocol: SaslSsl
+    # One login per remote cluster; the passwords are generated into Secret kafka-remote-users.
+    users:
+      - cluster-a
+
+app:
+  # The keys that protect saved connection secrets, in PostgreSQL: they move with a database restore,
+  # which a rebuilt VM needs.
+  dpKeysStore: Database
