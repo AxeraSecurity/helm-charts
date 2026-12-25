@@ -123,6 +123,12 @@ As (a), plus `kafka.remoteAccess` ([Agents on other clusters](#agents-on-other-c
 the remote agents write to the platform's own Kafka through a second listener, with no Kafka of
 your own.
 
+On a single VM with k3s, for agents on other networks and clouds: layer a copy of
+`examples/values-vm-central.yaml` over `profiles/values-k3s.yaml`. It sets the listener (SaslSsl on
+NodePort 30094), the front door's certificate and the audit path, and its comments give the order of
+the steps. The data paths, the firewall openings and how each cloud's cluster API is reached from the
+VM are in the platform's `docs/central-on-vm.md`. This shape has not run on a cloud yet.
+
 ## Prerequisites
 
 | | OpenShift | k3s | RKE2 / Rancher | Anthos | Vanilla |
