@@ -77,6 +77,9 @@ Audit stream (optional): the agent's `auditForwarder.targetUri` is
 `Internal__Token` of `axera-central/axera-app-secret`, and the platform needs
 `networkPolicies.apiClients.namespaces: [axera]` (the example sets it).
 
+GPUs on this cluster: with `gpu.enabled: true` the agent chart installs a GPU reader, which does not use the host
+network. Set `networkPolicies.kafkaClients.gpuReaderNamespaces: [axera]`, so the in-cluster Kafka admits that pod.
+
 ### (b) Central platform, remote agents
 
 Layer `profiles/values-external-data.yaml` and a copy of `examples/values-central-external.yaml`
@@ -93,6 +96,7 @@ Then, for each monitored cluster, in this order:
 
 1. Create its topics on your Kafka, `<cluster>` (3 partitions) and `<cluster>-process` (1), plus
    `<cluster>-dns` with DNS visibility and `external-flows` once, all with `retention.ms=7200000`,
+   and on a cluster with a GPU reader `<cluster>-gpu` (axera-force README, "GPU reader"),
    and grant the agent's and the platform's users their ACLs ([Kafka topics](#kafka-topics) and the
    axera-force README, "Kafka topics and ACLs"). With an external Kafka the platform only verifies
    topics; records sent to a missing topic are dropped.
@@ -167,8 +171,12 @@ helm upgrade --install axera axera/axera -n default \
 ```
 
 On OpenShift the chart creates SecurityContextConstraints `axera-scc-<namespace>` instead of the
-labels (`global.createSCC`). That SCC lists only `runtime/default` as a seccomp profile; no pod asks for one
-itself, so with `global.createSCC=false` the SCC your administrator grants decides, as before.
+labels (`global.createSCC`). It lets a pod choose its user and group (the API, PostgreSQL and Kafka need theirs)
+and nothing else: no privileged container, no host access, no privilege escalation, every capability dropped. Only
+with the in-cluster AI model server it allows the four file capabilities that server asks for (`CHOWN`,
+`DAC_OVERRIDE`, `FOWNER`, `FSETID`), because its image runs as root and writes the model files. The SCC lists only
+`runtime/default` as a seccomp profile; no pod asks for one itself, so with `global.createSCC=false` the SCC your
+administrator grants decides, as before.
 
 ## Install per distribution
 
@@ -312,9 +320,12 @@ ScramSha512 on that broker.
 ### Kafka topics
 
 Radar follows the clusters registered in Axera (the console's cluster connections). For each one it
-consumes `<cluster>` (flows), `<cluster>-process` and `<cluster>-dns`, plus the shared
-`external-flows`, `ingress-flows` and `intercluster-flows`. A cluster registered later needs no values
+consumes `<cluster>` (flows), `<cluster>-process`, `<cluster>-dns` and `<cluster>-gpu` (written only where a
+GPU reader runs), plus the shared `external-flows`, `ingress-flows` and `intercluster-flows`. A cluster registered later needs no values
 change and no Radar restart: Radar provisions its topics as the mode below says and starts reading them.
+
+Without a GPU reader nothing is lost when `<cluster>-gpu` is missing or closed to the platform: Settings ›
+Integrations › Kafka topics lists it as needed only with a GPU reader, and System Health does not count it.
 
 `kafka.topicProvisioning.mode`:
 - `Create` (the default with the in-cluster Kafka) creates missing topics and never alters existing ones.
@@ -323,8 +334,8 @@ change and no Radar restart: Radar provisions its topics as the mode below says 
 - `Strimzi` renders one KafkaTopic per topic of the clusters in `kafka.clusters`. List each cluster
   there by its registered name.
 
-Each `kafka.clusters` name is part of topic names (`<cluster>`, `<cluster>-process`, `<cluster>-dns`), so the
-schema takes letters, digits, `.`, `_` and `-`, at most 240 characters.
+Each `kafka.clusters` name is part of topic names (`<cluster>`, `<cluster>-process`, `<cluster>-dns`,
+`<cluster>-gpu`), so the schema takes letters, digits, `.`, `_` and `-`, at most 240 characters.
 
 `kafka.clusters` also sets which clusters the log-forwarding option **Forward every connection
 (evidence)** covers. Radar reads that list when it starts.
@@ -335,26 +346,27 @@ KafkaTopic in `Strimzi` mode; the default `kafka.topics` names `external-flows`,
 one yourself (or set `kafka.topics: []` to have it rendered).
 
 ACLs for the platform's Kafka user, per cluster `$C` (`admin.properties` holds your admin client's
-settings): Read and Describe on the topics and Read on the three consumer groups; DescribeConfigs
-for `Verify`, and Create as well for `Create`:
+settings): Read and Describe on the topics and Read on the consumer groups; DescribeConfigs
+for `Verify`, and Create as well for `Create`. A cluster without a GPU reader needs neither `$C-gpu` nor the
+group `axera-gpu`; give both before you switch its reader on:
 
 ```bash
 kafka-acls.sh --bootstrap-server $B --command-config admin.properties --add \
   --allow-principal User:<platform user> \
   --operation Read --operation Describe --operation DescribeConfigs \
-  --topic $C --topic $C-process --topic $C-dns \
+  --topic $C --topic $C-process --topic $C-dns --topic $C-gpu \
   --topic external-flows --topic ingress-flows --topic intercluster-flows
 kafka-acls.sh --bootstrap-server $B --command-config admin.properties --add \
   --allow-principal User:<platform user> --operation Read \
-  --group axera-radar --group axera-process --group axera-dns
+  --group axera-radar --group axera-process --group axera-dns --group axera-gpu
 ```
 
 (Two commands: older `kafka-acls.sh` accept only Read, Describe and Delete on a group and reject a
 command that also asks DescribeConfigs for it.)
 
 Groups: `axera-radar` reads the flow, `external-flows`, `ingress-flows` and `intercluster-flows`
-topics, `axera-process` the process topics, `axera-dns` the DNS topics. The agent's ACLs are in the
-axera-force README.
+topics, `axera-process` the process topics, `axera-dns` the DNS topics, `axera-gpu` the GPU topics. The
+agent's ACLs are in the axera-force README.
 
 ### Agents on other clusters (`kafka.remoteAccess`)
 
@@ -524,6 +536,8 @@ local AI model. Egress is not restricted.
   the release notes say so. On dataplanes where cross-node host traffic matches no ipBlock (GKE
   Dataplane V2) set `networkPolicies.kafkaClients.unrestricted=true`.
   The anthos profiles set it.
+- The agent's GPU reader does not use the host network. When it runs on this cluster, list its namespace in
+  `networkPolicies.kafkaClients.gpuReaderNamespaces` (`[axera]`): that one pod is admitted, nothing else there.
 - In-cluster API callers from other namespaces: `networkPolicies.apiClients.namespaces` (default
   none). List `axera` when the agent's audit forwarder runs on the same cluster.
 - Metrics scrapers: `monitoring.scrapeNamespaces`, by default `openshift-user-workload-monitoring`,
@@ -605,6 +619,8 @@ because an offline render would otherwise resolve to vanilla.
 | `app.flowWindows` | `{}` | install defaults of the flow windows: `idleMinutes` (1–1440, built-in 15) and `liveWindowDays` (1–14, built-in 7); each cluster can override both in the console |
 | `app.egressConnections.enabled` | `true` | per-connection egress NAT (needs axera-force 2.1.1+ agents) |
 | `app.reachability.loadedCodeConsoleApply` | `false` | Process Activity may apply and remove the shipped loaded-code process policy on a registered cluster (`RadarFlow` Write); Radar removes only a copy it applied itself |
+| `app.threatIntel.offline` | `null` | `true` = offline profile: the API downloads no threat-intel feed on its own (start or schedule), the bundled lists serve, and Refresh now downloads the enabled feeds only; `null` keeps the API's default (online) |
+| `app.aiTraces.enabled` | `null` | `true` = Radar accepts request traces of AI model servers (experimental) from an OpenTelemetry Collector on a registered cluster, with that cluster's ingest token; it keeps the hashed request id, model, pool, endpoint, times, token counts and status for 24 hours, never prompts or answers. `app.aiTraces.samplePercent` (1–100, built-in 10) and `app.aiTraces.maxPerPoolPerMinute` (1–6000, built-in 60) limit what is kept; `null` = off |
 | `auth.accessTokenLifetimeMinutes` | `30` | minutes a sign-in access token lasts (5–1440); `auth.refreshPermitPerMinute` caps token refreshes per client (null: the API's default) |
 | `auth.localSignInBreakGlass` | `false` | break-glass: local Admin sign-in stays possible although a directory or OpenShift admin exists; emergency only, clear it afterwards |
 | `auth.browserRefreshTokenInBody` | `false` | legacy: the sign-in and refresh answers carry the refresh token in the body, for automation that cannot keep the cookie |
@@ -616,6 +632,77 @@ because an offline render would otherwise resolve to vanilla.
 ## Upgrading
 
 Within 3.x: `helm upgrade` with the same `-f` files as the install.
+
+### 3.7.0 to 3.8.0
+
+- Axera 19.18.0 brings the application schema from 180 to 190 migrations and the analytics schema from 85 to 100.
+  Application: `ClusterConnectionTls`, `VirtualPatchRuntimeCountBaseline`, `WatcherRulesAndAdoption`,
+  `PolicyAppliedMetadata`, `WatcherContention`, `WatcherIncidentTrigger`, `AiTriageEvidenceAndEvaluation`,
+  `AiPolicyStatements`, `NetworkOperatorSchedules` and `OpenShiftSignInTls`. Analytics: `AiInventoryCountingDefinition2`, `AiFirstConnectionBounds`,
+  `AiInventoryServiceIdLength`, `AiInventoryDeniedWorkloads`, `GpuHistory`, `GpuSourceSettings`, `GpuRollupMarks`,
+  `MeshVerdictDeniedBy`, `AiFirstConnectionWorkloadName`, `AiInventoryElsewhere`, `AiApprovalPeriod`,
+  `GpuMemoryAlerts`, `AiRequestTraces`, `AiBomSchedules` and `FlowVolumeHours`. They add tables, columns and one small
+  index on the policy records, and give the built-in role NetworkOperator the rights to see and cancel the scheduled pushes
+  it could already create; no table, column or row of 19.17.0 is dropped. Both migration Jobs have new names and run
+  once on upgrade; each block checks the migration history, so a rerun changes nothing. A migration waits at most 5
+  seconds for a lock and fails otherwise; the Job then tries again, so on a busy database it can need more than one run.
+  Check that both Jobs completed (`kubectl -n <ns> get jobs`): a started pod doesn't prove it. With
+  `postgres.runMigrations: false` no Job is made: back up both databases, see both backups completed, then apply both
+  files of `sql/` before you upgrade.
+- Four large indexes are no longer built by the migrations but by the API and Radar after they start, with
+  `CREATE INDEX CONCURRENTLY`. An install that comes from 3.7.0 with its standard schema has them already.
+- **Clusters registered before the upgrade keep working and are marked "TLS not verified".** 3.7.0 did not check the
+  certificate of a cluster's API server. A cluster added from now on is checked: add its CA certificate, or choose to
+  skip the check. Turn it on for the existing ones under Settings, Integrations, Connections; one with an `http://`
+  address needs its `https://` address and its token first. Scripts that call
+  `POST api/SetupThirdParty` may send `caCertPem` and `allowInsecureTls`; without either the certificate is checked.
+- OpenShift sign-in: 3.7.0 did not check the certificates of the API server and of the sign-in page. An existing sign-in
+  keeps working and is marked "TLS not verified"; add the CA certificate under Settings, Identity & Access, OpenShift SSO.
+  Redirects are no longer followed: enter the final addresses.
+- A binary-block process policy goes into Enforce only after it ran in Observe with the same list: at least two minutes,
+  and until the programs that connected during the learning time before it (24 hours by default) connected again, at most
+  for that time once more. A policy that is in Enforce already stays as it is. Scripts that went to Enforce at once get a
+  refusal with the reason.
+- The Policy Watcher takes its settings without a restart, leaves protected namespaces alone
+  (`app.protectedNamespaces`) and gets ordered rules; none exists after the upgrade, so the general actions apply as
+  before. `PUT api/WatcherFeature` now needs `isEnabled`.
+- Approval policies cover more ways to make the same change; the release notes list them. Schedules that write
+  straight to a cluster leave out a target such a policy covers.
+- Large installations: Radar keeps the traffic volume of every closed hour in a table of its own and sums the kept hours
+  once after the upgrade, in the background. Going back to 3.7.0 for a while and forward again: empty `FlowVolumeHours`
+  with Radar stopped.
+- The Kafka topics page and the topic check no longer count a missing or refused `<cluster>-gpu` topic: only a cluster
+  that runs the GPU reader needs it.
+- The integration role gets `get` on `ingresses.config.openshift.io`, and on OpenShift the read-only
+  `cluster-monitoring-view` is bound to the integration account (`integration.monitoringView.enabled: false` leaves
+  the binding out). Radar reads GPU metrics with them.
+- The integration role gets `get`, `list` and `watch` on `inferencepools` and `inferencemodels` (Gateway API
+  Inference Extension) and on `rayclusters` (`ray.io`), read only.
+- The integration role gets `get` and `list` on seven kinds a virtual patch reads: `replicationcontrollers`,
+  `endpointslices`, `runtimeclasses`, `mutatingwebhookconfigurations`, `validatingwebhookconfigurations`, `apiservices` and
+  OpenShift's `deploymentconfigs`. No earlier chart granted them: without a wider role of its own the account could not see them.
+- New, off by default: `app.threatIntel.offline: true` stops the API from downloading threat-intel feeds on its own.
+- New, off by default: `app.aiTraces.enabled` lets Radar take request traces of model servers from an OpenTelemetry
+  Collector.
+- The Axera pods restart: their images change, and their migration wait names the new migrations. The API, Radar,
+  AllowDropMonitor and the Policy Watcher stop before their new pod starts: a console page stays open meanwhile, but its
+  reads and writes can fail; reload open tabs afterwards. Kafka and the in-cluster PostgreSQL keep running. Keep Radar at
+  one replica, as the chart sets it.
+- Don't upgrade with `--reuse-values`: it keeps the image digests of 3.7.0. With Helm 3.14 or later use
+  `--reset-then-reuse-values`, or give your values files again.
+- **With an external PostgreSQL the pods now wait** for the database update, as they do with the in-cluster
+  one: an init container asks your PostgreSQL for the newest migration of each schema before the pod starts. It
+  waits at most 5 minutes for the migration Jobs, or 60 seconds for a PostgreSQL it cannot reach, prints why and
+  lets the pod start. A failed migration Job is still yours to look at (`kubectl -n <ns> get jobs`): its last log
+  lines are now in the pod's termination message, so `kubectl describe pod` shows them. With
+  `postgres.runMigrations: false` nothing waits: back up both databases, see both backups completed, then apply the SQL
+  before you upgrade.
+- OpenShift: the chart's SCC `axera-scc-<namespace>` no longer allows privilege escalation and drops every
+  capability; no Axera pod used either. The in-cluster AI model server, where enabled, now asks for the four file
+  capabilities it needs and restarts once. An SCC of your own (`global.createSCC: false`) needs no change.
+- New: `networkPolicies.kafkaClients.gpuReaderNamespaces` admits the agent's new GPU reader to the in-cluster
+  Kafka (see [NetworkPolicies](#networkpolicies)). The reader is off by default. With an external Kafka, create
+  `<cluster>-gpu` and its ACLs for a cluster before you switch its reader on ([Kafka topics](#kafka-topics)).
 
 ### 3.6.0 to 3.7.0
 

@@ -1,0 +1,26 @@
+{
+  "_about": "kubeadm on Google Compute Engine with the cloud provider: the providerID is Compute Engine's, the distribution is vanilla",
+  "objects": {
+    "/api/v1/nodes": {
+      "items": [
+        {
+          "metadata": {
+            "name": "kubeadm-1",
+            "labels": {
+              "kubernetes.io/os": "linux",
+              "kubernetes.io/arch": "amd64"
+            }
+          },
+          "status": {
+            "nodeInfo": {
+              "kubeletVersion": "v1.30.6"
+            }
+          },
+          "spec": {
+            "providerID": "gce://proj/europe-west1-b/kubeadm-1"
+          }
+        }
+      ]
+    }
+  }
+}

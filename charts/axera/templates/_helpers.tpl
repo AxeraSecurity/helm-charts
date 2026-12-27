@@ -366,6 +366,28 @@ readOnlyRootFilesystem: true
 {{- end -}}
 {{- end }}
 
+{{/* What the in-cluster model server keeps of root's rights under the chart's SCC, as a JSON list: reading and
+     taking over model files that another user wrote (a preloaded volume, a model image with an owner of its own). */}}
+{{- define "axera.modelServerCapabilities" -}}
+["CHOWN","DAC_OVERRIDE","FOWNER","FSETID"]
+{{- end }}
+
+{{/* The securityContext of the model server's containers. An SCC of your own (global.createSCC false) may not list
+     these capabilities and would refuse a pod that asks for them, so the pod asks only where the chart's SCC is.
+     Usage: {{- with include "axera.modelServerContext" . }}{{ . | nindent 10 }}{{- end }} */}}
+{{- define "axera.modelServerContext" -}}
+{{- if include "axera.createSCC" . -}}
+securityContext:
+  capabilities:
+    drop: ["ALL"]
+    add: {{ include "axera.modelServerCapabilities" . }}
+  {{- with include "axera.readOnlyRootLine" . }}{{ . | nindent 2 }}{{- end }}
+{{- else if include "axera.readOnlyRoot" . -}}
+securityContext:
+  readOnlyRootFilesystem: true
+{{- end -}}
+{{- end }}
+
 {{/* The emptyDir mounts of a read-only root: (dict "ctx" . "paths" (list "tmp=/tmp" ...)), each
      "<volume name>=<path>". Nothing when podSecurity.readOnlyRootFilesystem is false. */}}
 {{- define "axera.writableMounts" -}}
@@ -790,9 +812,103 @@ http://ollama:11434
 {{- regexFindAll "'[0-9]{14}_[A-Za-z0-9_]+'" (.Files.Get "sql/radar-init.sql") -1 | sortAlpha | last | trimAll "'" -}}
 {{- end }}
 
+{{/* Shell lines before a migrate Job's psql: /sql/init.sql must be this chart's (argument: its newest
+     migration). A kubelet can mount the ConfigMap it still holds from before the upgrade; psql then
+     applied nothing, the Job succeeded and the pods waited for a migration nobody would apply. The
+     mounted file follows the ConfigMap, so waiting is enough. */}}
+{{- define "axera.awaitShippedSql" -}}
+tries=0
+until grep -q "'{{ . }}'" /sql/init.sql; do
+  tries=$((tries + 1))
+  if [ "$tries" -gt 18 ]; then
+    echo "ERROR: /sql/init.sql does not hold migration {{ . }}: the ConfigMap is not this version's."; exit 1
+  fi
+  echo "[migrate] /sql/init.sql is an earlier version's (migration {{ . }} is missing), waiting 10s..."; sleep 10
+done
+{{- end }}
+
 {{/* =========================================================================
-     wait-for-db initContainer (in-cluster PostgreSQL only). Waits until the NEWEST migration of
-     this chart is in __EFMigrationsHistory, so a new pod never runs ahead of the migrate Job.
+     The wait for an external PostgreSQL (postgres.external with postgres.runMigrations): the newest
+     migrations, applied by the same Jobs as inside the cluster. Without it a new pod ran against the
+     old schema until the Job was done, and failed every write to a column that was not there yet.
+     This database is not Axera's own, so the wait never holds a pod back for good: 5 minutes for the
+     migrations, 1 minute when the database can't be reached, then the pod starts and the log of this
+     container says so. One question takes 20 seconds at most: a server that took the connection and never
+     answers (a lock on the table, a dead path) held the pod back for good.
+     dict "ctx" $ "targets" (list (dict "connstr" <Secret key> "database" <Secret key> "migration" <id> "job" <Job>) ...)
+========================================================================= */}}
+{{- define "axera.waitForExternalDb" -}}
+{{- $ctx := .ctx }}
+{{- $keys := list "PGPASSWORD=POSTGRES_PASSWORD" "PGUSER=POSTGRES_USER" }}
+{{- range .targets }}
+{{- $keys = concat $keys (list (printf "%s=%s" .connstr .connstr) (printf "%s=%s" .database .database)) }}
+{{- end }}
+- name: wait-for-db-migrations
+  image: {{ include "axera.postgresImage" $ctx }}
+  {{- with include "axera.pgClientSecurityContext" $ctx }}
+  {{- . | nindent 2 }}
+  {{- end }}
+  {{- with ($ctx.Values.resources).initContainers }}
+  resources: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with (list (include "axera.secretFilesMounts" (dict "ctx" $ctx "vault" false) | trim) (include "axera.pgCaAppMount" $ctx | trim) (include "axera.writableMounts" (dict "ctx" $ctx "paths" (list "tmp=/tmp")) | trim) | compact | join "\n") }}
+  volumeMounts: {{- . | nindent 4 }}
+  {{- end }}
+  {{- with (list (include "axera.pgSecretEnv" (dict "ctx" $ctx "env" $keys) | trim) (include "axera.pgCaAppEnv" $ctx | trim) | compact | join "\n") }}
+  env: {{- . | nindent 4 }}
+  {{- end }}
+  command:
+    - sh
+    - -c
+    - |
+      {{- if include "axera.secretsFromFiles" $ctx }}
+      {{- include "axera.secretFileExports" (dict "ctx" $ctx "env" $keys) | nindent 6 }}
+      {{- end }}
+      export PGCONNECT_TIMEOUT=5
+      started=$(date +%s)
+      # One question: the server ends it after 10 seconds, timeout ends a psql that hears nothing any more.
+      ask() { # <migration>
+        set -- psql -qtA -v ON_ERROR_STOP=1 -c BEGIN -c "SET LOCAL statement_timeout = 10000" \
+          -c "SELECT 1 FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = '$1'" -c COMMIT
+        if command -v timeout > /dev/null 2>&1; then set -- timeout 20 "$@"; fi
+        "$@" 2>&1
+      }
+      wait_for() { # <migration> <Job>, with PG_CONNSTR and PGDATABASE set
+        {{- include "axera.pgConnStrEnv" $ctx | nindent 8 }}
+        while :; do
+          answer=$(ask "$1"); rc=$?
+          if [ "$rc" = 0 ] && [ "$answer" = 1 ]; then
+            echo "[wait] DB schema ready ($1)."; return 0
+          fi
+          waited=$(( $(date +%s) - started ))
+          # psql ends with 2 when it can't connect.
+          if [ "$rc" = 2 ] && [ "$waited" -ge 60 ]; then
+            echo "[wait] the database can't be reached, starting without the check for migration $1: $answer"; return 0
+          fi
+          if [ "$waited" -ge 300 ]; then
+            echo "[wait] migration $1 was not seen within 5 minutes, starting anyway. The log of the Job $2-* says why. Last answer: ${answer:-none}"; return 0
+          fi
+          echo "[wait] migration $1 not applied yet ($2 Job), sleeping 5s..."; sleep 5
+        done
+      }
+      {{- range .targets }}
+      ( PG_CONNSTR="${{ .connstr }}"; export PGDATABASE="${{ .database }}"; wait_for '{{ .migration }}' {{ .job }} ) || true
+      {{- end }}
+{{- end }}
+
+{{/* What a pod waits for in each external database: the Secret's keys, the newest migration, its Job. */}}
+{{- define "axera.appDbTarget" -}}
+{ connstr: APP_DB_CONNSTR, database: APP_DB_NAME, migration: "{{ include "axera.newestAppMigration" . }}", job: axera-db-migrate }
+{{- end }}
+{{- define "axera.radarDbTarget" -}}
+{ connstr: RADAR_DB_CONNSTR, database: RADAR_DB_NAME, migration: "{{ include "axera.newestRadarMigration" . }}", job: radar-db-migrate }
+{{- end }}
+
+{{/* =========================================================================
+     wait-for-db initContainer. Waits until the NEWEST migration of
+     this chart is in __EFMigrationsHistory, so a new pod never runs ahead of the migrate Job. The one
+     below is for the in-cluster PostgreSQL; an external one gets axera.waitForExternalDb, or no wait
+     when nothing here applies its migrations (postgres.runMigrations false).
      Usage:
        initContainers:
          {{- include "axera.waitForDb" . | nindent 8 }}
@@ -846,6 +962,8 @@ http://ollama:11434
         echo "[wait] migration {{ $migration }} not applied yet (db-migrate Job), sleeping 5s..."; sleep 5
       done
       echo "[wait] DB schema ready ({{ $migration }})."
+{{- else if .Values.postgres.runMigrations }}
+{{- include "axera.waitForExternalDb" (dict "ctx" . "targets" (list (include "axera.appDbTarget" . | fromYaml))) }}
 {{- end }}
 {{- end }}
 
@@ -907,13 +1025,16 @@ http://ollama:11434
         echo "[wait] radar migration {{ $radarMigration }} not applied yet (radar-db-migrate Job), sleeping 5s..."; sleep 5
       done
       echo "[wait] Both DB schemas ready ({{ $appMigration }}, {{ $radarMigration }})."
+{{- else if .Values.postgres.runMigrations }}
+{{- include "axera.waitForExternalDb" (dict "ctx" . "targets" (list (include "axera.appDbTarget" . | fromYaml) (include "axera.radarDbTarget" . | fromYaml))) }}
 {{- end }}
 {{- end }}
 
 {{/* =========================================================================
      External PostgreSQL: turn the Npgsql connection string in $PG_CONNSTR into the libpq
      environment psql reads (shell snippet for the migrate and trial-bootstrap Jobs). Keys match
-     the way Npgsql matches them (case-insensitive, spaces ignored, with its synonyms). Values are
+     the way Npgsql matches them (case-insensitive, spaces ignored, with its synonyms), quotes around
+     a value are dropped, and without a Database the user's name is it, as in Npgsql. Values are
      split on ';' (no ';' in the password). SslMode becomes PGSSLMODE; the verify modes check the
      server certificate against postgres.caSecret when set (PGSSLROOTCERT on the container),
      else the image's system CA bundle: PGSSLROOTCERT=system for VerifyFull (libpq 16 or newer);
@@ -922,14 +1043,16 @@ http://ollama:11434
 ========================================================================= */}}
 {{- define "axera.pgConnStrEnv" -}}
 # Npgsql connection string -> PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD, PGSSLMODE.
+db=
 IFS=';'
 for kv in $PG_CONNSTR; do
   k=$(printf '%s' "${kv%%=*}" | tr -d ' \t' | tr 'A-Z' 'a-z')
-  v="${kv#*=}"
+  v=$(printf '%s' "${kv#*=}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  case "$v" in \"?*\"|\'?*\') v="${v#?}"; v="${v%?}" ;; esac
   case "$k" in
     host|server)              export PGHOST="$v" ;;
     port)                     export PGPORT="$v" ;;
-    database|db)              export PGDATABASE="$v" ;;
+    database|db)              db="$v" ;;
     username|userid|uid)      export PGUSER="$v" ;;
     password|pwd|psw)         export PGPASSWORD="$v" ;;
     sslmode)
@@ -943,6 +1066,7 @@ for kv in $PG_CONNSTR; do
   esac
 done
 unset IFS
+export PGDATABASE="${db:-$PGUSER}"
 case "${PGSSLMODE:-}" in
   verify-full) export PGSSLROOTCERT="${PGSSLROOTCERT:-system}" ;;
   verify-ca)
@@ -952,6 +1076,26 @@ case "${PGSSLMODE:-}" in
       done
     fi ;;
 esac
+{{- end }}
+
+{{/* Pod template annotation of a migrate Job on an external database: a short hash of the host, the port and the database
+     its connection string names, or of the user when it names no database: that name is then the database's. Never of the
+     password. A Job is named by its content and one that is done never runs again, so without it Axera pointed at another
+     database found the Job of the old one "done", and the new one kept the schema it came with. A rotated password is the
+     same database, and the same Job.
+     dict "ctx" $ "value" <the values' connection string> "key" <Secret key, read when the values have none> */}}
+{{- define "axera.dbTargetAnnotation" -}}
+{{- $conn := "" -}}
+{{- if .ctx.Values.postgres.external -}}
+{{-   $conn = .value | default (index ((lookup "v1" "Secret" .ctx.Values.global.namespace (include "axera.dbSecretName" .ctx)).data | default dict) .key | default "" | b64dec) -}}
+{{- end -}}
+{{- $database := "database|db" -}}
+{{- if not (regexMatch "(?i);[ \\t]*(?:database|db)[ \\t]*=[ \\t]*[^; \\t]" (printf ";%s" $conn)) -}}
+{{-   $database = "user[ \\t]*name|user[ \\t]*id|uid" -}}
+{{- end -}}
+{{- with regexFindAll (printf "(?i);[ \\t]*(?:host|server|port|%s)[ \\t]*=[^;]*" $database) (printf ";%s" $conn) -1 -}}
+platform.axerasecurity.com/db-target: {{ . | sortAlpha | join "" | sha1sum | trunc 8 | quote }}
+{{- end -}}
 {{- end }}
 
 {{/* postgres.caSecret on a migrate / bootstrap Job: the env and mount (container level) and the
@@ -1031,13 +1175,14 @@ Create
 {{/* The effective topic catalogue as JSON: a list of {topic, lane, derived}, built the way
      Radar's own catalogue builds it:
      - per lane, the explicit list (kafka.topics, ingressTopics, interClusterTopics, processTopics,
-       dnsTopics) first; then, only with kafka.clusters, per cluster c the topics c, c-process and
-       c-dns and the shared external-flows / ingress-flows / intercluster-flows unless
+       dnsTopics) first; then, only with kafka.clusters, per cluster c the topics c, c-process,
+       c-dns and c-gpu, the GPU reader's topic, which has no explicit list, and the shared external-flows / ingress-flows / intercluster-flows unless
        kafka.sharedTopics.* is false. A derived topic its lane already lists explicitly is skipped.
      - the east-west lane never holds external-flows, a cross-cluster topic, an ingress topic or
        ingress-flows.
      - with the ingress lane switched off (kafka.ingress.enabled false) the Ingress lane is left out.
-     - each topic once, in lane order Flows, External, Ingress, InterCluster, Process, Dns. */}}
+     - each topic once, in lane order Flows, External, Ingress, InterCluster, Process, Dns, Gpu; the
+       first entry keeps its lane (a cluster named x-gpu keeps x-gpu as its east-west topic). */}}
 {{- define "axera.kafkaTopicCatalog" -}}
 {{- $k := .Values.kafka -}}
 {{- $shared := $k.sharedTopics | default dict -}}
@@ -1072,6 +1217,7 @@ Create
 {{- $process = append $process (dict "topic" (.topic | default "" | toString) "derived" false) -}}
 {{- $processNames = append $processNames (.topic | default "" | toString) -}}
 {{- end -}}
+{{- $gpu := list -}}
 {{- $dns := list -}}
 {{- $dnsNames := list -}}
 {{- range ($k.dnsTopics | default list) -}}
@@ -1094,6 +1240,7 @@ Create
 {{- $dns = append $dns (dict "topic" $dt "derived" true) -}}
 {{- $dnsNames = append $dnsNames $dt -}}
 {{- end -}}
+{{- $gpu = append $gpu (dict "topic" (printf "%s-gpu" $c) "derived" true) -}}
 {{- end -}}
 {{- if and (ne (toString (dig "external" true $shared)) "false") (not (has "external-flows" $flowNames)) -}}
 {{- $flows = append $flows (dict "topic" "external-flows" "derived" true) -}}
@@ -1126,6 +1273,7 @@ Create
 {{- $lanes = append $lanes (list "InterCluster" $inter) -}}
 {{- $lanes = append $lanes (list "Process" $process) -}}
 {{- $lanes = append $lanes (list "Dns" $dns) -}}
+{{- $lanes = append $lanes (list "Gpu" $gpu) -}}
 {{- $seen := dict -}}
 {{- $out := list -}}
 {{- range $lanes -}}
@@ -1140,22 +1288,26 @@ Create
 {{- toJson $out -}}
 {{- end }}
 
-{{/* The profile of a lane as JSON {partitions, retentionHours, retentionBytes}:
+{{/* The profile of a lane as JSON {partitions, retentionHours, retentionBytes, maxMessageBytes}:
      kafka.topicProvisioning.profiles.<lane> over the defaults (flows 3 partitions and 10 GiB per
-     partition, every other lane 1 and 2 GiB; 2 hours, Radar's own default). Call with
-     (list . "Flows"). */}}
+     partition, every other lane 1 and 2 GiB; 2 hours, Radar's own default). The GPU lane is
+     1 partition, 1 hour and 1 GiB, and carries max.message.bytes 4259840 (a node's reader message is
+     bounded at 4 MiB as a whole; not configurable). Call with (list . "Flows"). */}}
 {{- define "axera.kafkaTopicProfile" -}}
 {{- $ctx := index . 0 -}}
 {{- $lane := index . 1 -}}
-{{- $key := dict "Flows" "flows" "External" "external" "Ingress" "ingress" "InterCluster" "interCluster" "Process" "process" "Dns" "dns" | dig $lane "" -}}
+{{- $key := dict "Flows" "flows" "External" "external" "Ingress" "ingress" "InterCluster" "interCluster" "Process" "process" "Dns" "dns" "Gpu" "gpu" | dig $lane "" -}}
 {{- $p := dig "profiles" $key dict ($ctx.Values.kafka.topicProvisioning | default dict) -}}
 {{- $parts := 1 -}}
 {{- $bytes := 2147483648 -}}
+{{- $hours := 2 -}}
+{{- $maxMessage := 0 -}}
 {{- if eq $lane "Flows" }}{{ $parts = 3 }}{{ $bytes = 10737418240 }}{{ end -}}
+{{- if eq $lane "Gpu" }}{{ $hours = 1 }}{{ $bytes = 1073741824 }}{{ $maxMessage = 4259840 }}{{ end -}}
 {{- with $p.partitions }}{{ $parts = . }}{{ end -}}
-{{- $hours := $p.retentionHours | default 2 -}}
+{{- with $p.retentionHours }}{{ $hours = . }}{{ end -}}
 {{- with $p.retentionBytes }}{{ $bytes = . }}{{ end -}}
-{{- dict "partitions" ($parts | int64) "retentionHours" ($hours | int64) "retentionBytes" ($bytes | int64) | toJson -}}
+{{- dict "partitions" ($parts | int64) "retentionHours" ($hours | int64) "retentionBytes" ($bytes | int64) "maxMessageBytes" ($maxMessage | int64) | toJson -}}
 {{- end }}
 
 {{/* A KafkaTopic object name for a Kafka topic: a DNS-1123 subdomain, suffixed with a hash of

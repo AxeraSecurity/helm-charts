@@ -6,6 +6,8 @@
 {{- $ingress := include "axeraforce.ingress" . -}}
 {{- $flpAddr := include "axeraforce.flpKafkaAddress" . | trimAll "\"" -}}
 {{- $netns := include "axeraforce.podNetns" . | fromJson -}}
+{{- $gpu := include "axeraforce.gpuReader" . | fromJson -}}
+{{- $nodes := list -}}
 Axera agent "{{ .Values.clusterName }}" (chart {{ .Chart.Version }}, Axera {{ .Chart.AppVersion }}) in namespace {{ $ns }}.
 {{- $podSrc := include "axeraforce.podCIDRSource" . }}
 Distribution: {{ $d.name }} ({{ if eq $d.how "set" }}set by global.distribution{{ else if eq $d.how "detected" }}detected{{ else }}NOT detected{{ end }}). Pod CIDR {{ include "axeraforce.podCIDR" . }}{{ if eq $podSrc "cluster" }} (read from the cluster's Network object){{ else if eq $podSrc "default" }} (the {{ $d.name }} default, checked against every node's pod range){{ end }}{{ with include "axeraforce.serviceCIDR" . }}, Service CIDR {{ . }}{{ end }}.
@@ -19,9 +21,14 @@ GitOps render, or no permission to list Nodes), so it rendered for "vanilla". Se
 1. Watch the agent start on every node:
      kubectl -n {{ $ns }} rollout status daemonset/axera-agent
      kubectl -n {{ $ns }} get pods -l app=axera-agent -o wide
-{{- if .Values.requireAmd64 }}
-   requireAmd64 is true: the agent runs on amd64 nodes only (the shipper and capture images are amd64-only).
-{{- $nodes := (lookup "v1" "Node" "" "").items | default list }}
+{{- $arch := toString (index (include "axeraforce.nodeSelector" . | fromYaml) "kubernetes.io/arch" | default "") }}
+{{- if and $arch (ne $arch "amd64") }}
+
+   WARNING: nodeSelector picks {{ $arch }} nodes. The chart's own shipper and capture images are amd64-only: their
+   containers do not start there.
+{{- else if $arch }}
+   The agent runs on amd64 nodes only (the shipper and capture images are amd64-only).
+{{- if .Values.requireAmd64 }}{{ $nodes = (lookup "v1" "Node" "" "").items | default list }}{{ end }}
 {{- if $nodes }}
 {{- $amd := 0 }}
 {{- range $nodes }}{{ if eq (toString (dig "metadata" "labels" "kubernetes.io/arch" "" .)) "amd64" }}{{ $amd = add1 $amd }}{{ end }}{{ end }}
@@ -122,6 +129,9 @@ GitOps render, or no permission to list Nodes), so it rendered for "vanilla". Se
 {{- if .Values.submariner }}
      {{ (.Values.submariner).topic | default "intercluster-flows" }}  (cross-cluster flows)
 {{- end }}
+{{- if $gpu.namespace }}
+     {{ include "axeraforce.gpuTopic" . }}  (GPU readings; needs max.message.bytes=4259840)
+{{- end }}
 {{- if $platformBroker }}
    This is the platform's in-cluster broker (plaintext, no users or ACLs): do not create topics or ACLs.
    The platform creates and consumes the topics of the clusters in its kafka.clusters, and the broker
@@ -129,7 +139,7 @@ GitOps render, or no permission to list Nodes), so it rendered for "vanilla". Se
 {{- else }}
    The agent's Kafka user needs Write + Describe on them; the central platform's user needs Read,
    Describe and DescribeConfigs on them and Read on consumer groups axera-radar (flows), axera-process
-   (process events){{ if .Values.flow.dnsVisibility }} and axera-dns (DNS records){{ end }}. Add the cluster to the central platform's Kafka
+   (process events){{ if .Values.flow.dnsVisibility }}, axera-dns (DNS records){{ end }}{{ if $gpu.namespace }}, axera-gpu (GPU readings){{ end }}. Add the cluster to the central platform's Kafka
    topic configuration (kafka.clusters, or spec.kafka.clusters of an operator-managed platform:
    {{ .Values.clusterName }}) so it consumes them.
 {{- end }}
@@ -194,6 +204,28 @@ GitOps render, or no permission to list Nodes), so it rendered for "vanilla". Se
 5. Process sensor CRDs (tracingpolicies, tracingpoliciesnamespaced, podinfo in cilium.io, v1.7.1) come
    from this chart's crds/ folder: installed if absent, never upgraded or deleted by Helm. For an
    offline render (helm template | kubectl apply, GitOps) add --include-crds.
+{{- $g := .Values.gpu | default dict }}
+{{- if $gpu.namespace }}
+
+6. GPU reader: Deployment axera-gpu-reader reads the DCGM exporters in namespace {{ $gpu.namespace }} every {{ $g.intervalSeconds | default 30 }} seconds.
+     kubectl -n {{ $ns }} rollout status deployment/axera-gpu-reader
+   It is ready once its messages reach Kafka; until then its log says why. When the central platform runs on
+   this same cluster, list {{ $ns }} in the platform's networkPolicies.kafkaClients.gpuReaderNamespaces: this pod
+   does not use the host network, so the platform's Kafka admits it only by that list.
+{{- else if $g.namespace }}
+
+WARNING: gpu.namespace is set, but there is no GPU reader: {{ $gpu.why }}.
+{{- else if (.Values.images).gpuReader }}
+{{- /* From the Nodes read above for requireAmd64, never a lookup for this hint alone: an installer who may not list Nodes
+  would be refused by it. */}}
+{{- $cards := 0 }}
+{{- range $nodes }}{{ if gt (int (dig "status" "capacity" "nvidia.com/gpu" "0" .)) 0 }}{{ $cards = add1 $cards }}{{ end }}{{ end }}
+{{- if gt (int $cards) 0 }}
+
+{{ $cards }} node(s) of this cluster have NVIDIA GPUs. The GPU reader sends their readings to Axera. It is off by
+default: create its topic, then set gpu.enabled=true (README, "GPU reader").
+{{- end }}
+{{- end }}
 {{- if not $p.openshift }}
 {{- $nsObj := lookup "v1" "Namespace" "" $ns }}
 {{- if and $nsObj (not (index (($nsObj.metadata).labels | default dict) "pod-security.kubernetes.io/enforce")) }}
@@ -212,6 +244,12 @@ PodSecurity"), run:
    {{ include "axeraforce.auditLogDir" . }}/audit.log on each of them. The API server must write that file, with an
    audit policy that logs the forwarded resources at level RequestResponse (see the chart README).
      kubectl -n {{ $ns }} get pods -l app=axera-audit-forwarder -o wide
+{{- if and .Release.IsUpgrade $p.openshift (include "axeraforce.createSCC" .) }}
+   It has an SCC of its own since chart 2.7.0. An upgrade from an earlier chart removes the forwarder's binding to the
+   built-in privileged SCC; Helm does not report a removal that failed. This must answer NotFound:
+     kubectl get clusterrolebinding {{ $ns }}-audit-forwarder-scc
+   If the binding is still there: kubectl delete clusterrolebinding {{ $ns }}-audit-forwarder-scc
+{{- end }}
 {{- if eq $afMode "ingest" }}
    It posts to {{ (.Values.auditForwarder).targetUri }} with this cluster's own audit-ingest token
    (Secret {{ .Values.auditForwarder.ingestToken.secretName }}, key {{ .Values.auditForwarder.ingestToken.key | default "token" }}); the central Axera must be 19.10.0 or newer.

@@ -50,6 +50,9 @@ spec:
     segment.ms: 3600000
     retention.ms: {{ mul ($p.retentionHours | int64) 3600000 }}
     retention.bytes: {{ $p.retentionBytes | int64 }}
+    {{- if gt ($p.maxMessageBytes | int64) 0 }}
+    max.message.bytes: {{ $p.maxMessageBytes | int64 }}
+    {{- end }}
     {{- if ge $rf 3 }}
     min.insync.replicas: 2
     {{- end }}

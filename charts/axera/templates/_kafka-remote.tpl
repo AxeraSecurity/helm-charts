@@ -1,5 +1,5 @@
 {{- /*
-  PR 11 part 4: remote access to the bundled Kafka for agents on other clusters.
+  Remote access to the bundled Kafka for agents on other clusters.
 
   Define-only, and byte-identical in the operator's chart and the public chart: a test in each repository pins its
   sha256. It calls no helper of either chart; whatever differs between them is passed in as an argument.
@@ -163,7 +163,7 @@ automountServiceAccountToken: false
   kafkaRemote.service: Service kafka-remote, a document of its own starting with ---; off, nothing.
   Arguments: ctx (the chart's root context) and labels (the chart's rendered labels).
   externalTrafficPolicy Cluster: any node forwards, so the broker can move between nodes.
-  Route (PR 15 V42): a ClusterIP Service (the API server refuses externalTrafficPolicy on one), then Route
+  Route: a ClusterIP Service (the API server refuses externalTrafficPolicy on one), then Route
   kafka-remote as a document of its own: host advertisedHost, TLS passthrough, so the router picks it by the server
   name and the broker's own certificate reaches the client.
 */}}
@@ -226,7 +226,7 @@ spec:
   labels, and unrestricted (the public chart's networkPolicies.kafkaClients.unrestricted: there no policy selects
   Kafka, so all its ports are open, and one that selected it for 9094 would close 9092 to every client).
   From anywhere: NodePort traffic usually arrives NATed by the node, so a source rule would cut real agents.
-  Route (PR 15 V42): allow-router-to-kafka-remote in its place: only the router (the namespaces labelled
+  Route: allow-router-to-kafka-remote in its place: only the router (the namespaces labelled
   network.openshift.io/policy-group: ingress, as allow-from-openshift-ingress selects them) reaches 9094.
 */}}
 {{- define "kafkaRemote.networkPolicy" -}}

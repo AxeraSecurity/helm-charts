@@ -77,6 +77,33 @@ rules:
   - apiGroups: ["batch"]
     resources: ["jobs", "cronjobs"]
     verbs: ["get", "list", "watch"]
+  # Virtual patches: the RayClusters of Ray's operator, to tell a long-lived one from a job's. Reads only; nothing on a
+  # cluster without the CRD.
+  - apiGroups: ["ray.io"]
+    resources: ["rayclusters"]
+    verbs: ["get", "list", "watch"]
+  # What a virtual patch also reads of its target: DeploymentConfigs and their pods' owners, the runtime class of a
+  # sandboxed pod, and the webhooks and aggregated APIs the API server calls there. Reads only.
+  - apiGroups: ["apps.openshift.io"]
+    resources: ["deploymentconfigs"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["replicationcontrollers"]
+    verbs: ["get", "list"]
+  - apiGroups: ["node.k8s.io"]
+    resources: ["runtimeclasses"]
+    verbs: ["get", "list"]
+  - apiGroups: ["admissionregistration.k8s.io"]
+    resources: ["mutatingwebhookconfigurations", "validatingwebhookconfigurations"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apiregistration.k8s.io"]
+    resources: ["apiservices"]
+    verbs: ["get", "list"]
+  # The API server's own addresses (the EndpointSlice of default/kubernetes): a virtual patch or an egress rule that closes
+  # the rest keeps them open. Reads only.
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["get", "list"]
   # The waypoint single-point-of-failure report.
   - apiGroups: ["policy"]
     resources: ["poddisruptionbudgets"]
@@ -153,6 +180,11 @@ rules:
   - apiGroups: ["gateway.networking.k8s.io"]
     resources: ["gateways", "gatewayclasses", "httproutes", "grpcroutes", "tcproutes", "tlsroutes"]
     verbs: ["get", "list", "watch"]
+  # Observe > Inventory > Model services: the InferencePools (and the models they declare) of the Gateway API Inference
+  # Extension. Reads only; nothing on a cluster without these CRDs.
+  - apiGroups: ["inference.networking.k8s.io", "inference.networking.x-k8s.io"]
+    resources: ["inferencepools", "inferencemodels"]
+    verbs: ["get", "list", "watch"]
   - apiGroups: ["route.openshift.io"]
     resources: ["routes"]
     verbs: ["get", "list", "watch"]
@@ -168,6 +200,11 @@ rules:
   # in-cluster address is refused honestly instead of being "blocked" by a rule that never sees it.
   - apiGroups: ["config.openshift.io"]
     resources: ["networks"]
+    verbs: ["get"]
+  # GPU data source: the cluster Ingress config "cluster" names the apps domain, so Axera takes the
+  # thanos-querier Route's host only when it lies under that domain. Reads one object.
+  - apiGroups: ["config.openshift.io"]
+    resources: ["ingresses"]
     verbs: ["get"]
   # Ingress & Load Balancers setup: reads an operator-managed agent's ingress lane settings. Reads only.
   - apiGroups: ["platform.axerasecurity.com"]
@@ -200,6 +237,28 @@ subjects:
   - kind: ServiceAccount
     name: axera-integration-sa
     namespace: {{ $ns }}
+{{- /*
+GPU metrics through OpenShift's thanos-querier: OpenShift's own read-only ClusterRole, bound on OpenShift and on a
+cluster that has a ClusterRole of that name. Elsewhere left out: a binding to a role that is not there would count for
+whatever defines that name later. Independent of leastPrivilege (a read).
+*/ -}}
+{{- $monitoringView := ne (toString (dig "monitoringView" "enabled" true (.Values.integration | default dict))) "false" }}
+{{- if and $monitoringView (or $platform.openshift (lookup "rbac.authorization.k8s.io/v1" "ClusterRole" "" "cluster-monitoring-view")) }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: axera-integration-monitoring-view-{{ $ns }}
+  labels: {{- $labels | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-monitoring-view
+subjects:
+  - kind: ServiceAccount
+    name: axera-integration-sa
+    namespace: {{ $ns }}
+{{- end }}
 {{- if not (.Values.integration).leastPrivilege }}
 ---
 # axera-integration-extended: three grants on objects Axera does not own, none of them watched by

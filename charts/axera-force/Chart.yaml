@@ -7,8 +7,8 @@ description: >-
   Axera platform through Kafka, with an optional packet-capture sidecar, an optional API audit
   forwarder, and the integration ServiceAccount used to register the cluster in Axera.
 type: application
-version: 2.6.0
-appVersion: "19.17.0"
+version: 2.7.0
+appVersion: "19.18.0"
 # Pod Security Admission (namespace "axera" must be privileged) is GA from 1.25.
 kubeVersion: ">=1.25.0-0"
 home: https://axerasecurity.com
@@ -59,6 +59,8 @@ annotations:
         - linux/amd64
     - name: capture
       image: quay.io/openshift/origin-network-tools:4.19.0@sha256:052dd26abfe4e7de9649ddb5b7b8514865d5b76551dd2dd126463a7e0e2fc28c
+    - name: gpu-reader
+      image: quay.io/axera/axera-gpu-reader:1.0.0@sha256:9eee3b86bf141e246182179d301a39eb842494e6906f83cbafe0a456ada143d3
     - name: audit-forwarder
       image: docker.io/timberio/vector:0.40.1-debian@sha256:881a3728091fab7a39dade6ca70f1e76e14e0a308bdb57a00009dc3d0b54e74d
   artifacthub.io/crds: |

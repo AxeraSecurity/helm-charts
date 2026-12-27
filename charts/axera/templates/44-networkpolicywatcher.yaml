@@ -52,6 +52,8 @@ spec:
           env:
             - { name: ASPNETCORE_ENVIRONMENT, value: Production }
             - { name: ASPNETCORE_URLS, value: "http://+:8080" }
+            # The watcher skips protected namespaces in every write path; it resolves the list the API shows.
+            - { name: AXERA_PROTECTED_NAMESPACES, value: "{{ .Values.app.protectedNamespaces | default "axera,axera-flow,axera-process,axera-force" }}" }
             {{- with (include "axera.secretFilesEnv" (dict "ctx" $ "vault" true) | trim) }}{{ . | nindent 12 }}{{- end }}
             {{- with (include "axera.dotnetSecretEnv" (dict "ctx" $ "name" "ConnectionStrings__DefaultConnection" "secret" (include "axera.dbSecretName" $) "key" "APP_DB_CONNSTR") | trim) }}{{ . | nindent 12 }}{{- end }}
             # Collections live in Radar's database; the watcher reads them to snapshot policy sets

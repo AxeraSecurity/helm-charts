@@ -43,18 +43,21 @@ allowHostIPC: false
 allowHostNetwork: false
 allowHostPID: false
 allowHostPorts: false
-allowPrivilegeEscalation: true
+allowPrivilegeEscalation: false
+defaultAllowPrivilegeEscalation: false
 allowPrivilegedContainer: false
-allowedCapabilities: []
+# No pod keeps a capability but the in-cluster model server, whose image runs as root and writes the model files.
+allowedCapabilities:
+  {{- if and .Values.ai.enabled (not .Values.ai.external) }}
+  {{- include "axera.modelServerCapabilities" . | fromJsonArray | toYaml | nindent 2 }}
+  {{- else }} []
+  {{- end }}
 defaultAddCapabilities: []
 fsGroup:
   type: RunAsAny
 readOnlyRootFilesystem: false
 requiredDropCapabilities:
-  - KILL
-  - MKNOD
-  - SETUID
-  - SETGID
+  - ALL
 runAsUser:
   type: RunAsAny
 {{- if include "axera.seccompAuto" . }}

@@ -26,7 +26,7 @@ for tool in helm yq python3 shasum; do
 done
 
 # The operator's internal/chart/kafka_remote_access_render_test.go pins the same bytes: change both copies together.
-PARTIAL_SHA256=c24b252c34294030682d70e4b927a5c4558543be2d36e0aaf50e36fcd871c205
+PARTIAL_SHA256=19ab65939454b65eb82911403709d9cfcaff538c8e399173b245025daee59757
 
 export KUBECONFIG=/dev/null
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/axera-kafka-remote.XXXXXX")

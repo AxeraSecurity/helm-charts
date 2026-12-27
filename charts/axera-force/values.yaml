@@ -45,8 +45,8 @@ global:
   #   (live): at helm install / upgrade only; an offline render must set podCIDR on every distribution.
   #
   # auto: OpenShift when the API server serves security.openshift.io/v1 or route.openshift.io/v1;
-  # otherwise the Nodes decide: a providerID starting "gce://" is GKE, else the kubelet version ("+k3s"
-  # k3s, "+rke2" RKE2, "-gke." Anthos), else vanilla. helm install / upgrade can look; `helm template` and GitOps renders cannot, and fall back
+  # otherwise the Nodes' kubelet version decides ("+k3s" k3s, "+rke2" RKE2, "-gke." GKE on Compute Engine nodes,
+  # else Anthos), else vanilla. helm install / upgrade can look; `helm template` and GitOps renders cannot, and fall back
   # to vanilla silently (helm template shows no NOTES). Set it explicitly for any render that does not
   # talk to the cluster.
   distribution: auto
@@ -178,6 +178,11 @@ flow:
   enableDnsTracking: true
   enablePktTranslation: true
   enableRtt: true
+  # How many flows the agent's kernel table holds on a node. It is emptied every 5 s, so 50000 is about 10 000 flow
+  # records a second per node; one TCP connection is normally two, one per direction. A full table leaves new flows out
+  # of that interval and counts them (ebpf_agent_dropped_flows_total, reason CannotCreateFlowsHashMap); traffic is never
+  # held up. Nothing is reserved for empty entries. Up to chart 2.6.0 it was the agent's own default, 5000.
+  cacheMaxFlows: 50000
   # Packet-drop tracking (the skb:kfree_skb tracepoint). Off by default: needs kernel 5.14+ on every node.
   enablePktDrops: false
   # How the flow agent hooks each network interface:
@@ -289,6 +294,8 @@ images:
   shipper: "quay.io/axera/fluent-bit:4.2.8@sha256:f8c65280140252318fb5a20450face7e6af505245546d62f4a3cc7166489f764"
   # The capture sidecar (needs sh, grep, readlink, timeout, nsenter and tcpdump). amd64 only.
   capture: "quay.io/openshift/origin-network-tools:4.19.0@sha256:052dd26abfe4e7de9649ddb5b7b8514865d5b76551dd2dd126463a7e0e2fc28c"
+  # The GPU reader (see gpu below). Empty: no reader is rendered.
+  gpuReader: "quay.io/axera/axera-gpu-reader:1.0.0@sha256:9eee3b86bf141e246182179d301a39eb842494e6906f83cbafe0a456ada143d3"
   # The audit forwarder (auditForwarder.enabled only).
   auditForwarder: "docker.io/timberio/vector:0.40.1-debian@sha256:881a3728091fab7a39dade6ca70f1e76e14e0a308bdb57a00009dc3d0b54e74d"
 
@@ -405,9 +412,18 @@ integration:
   #   ServiceAccount, nothing else.
   routeWrite:
     enabled: false
+  # monitoringView: bind OpenShift's read-only cluster-monitoring-view ClusterRole to the integration
+  #   ServiceAccount (ClusterRoleBinding axera-integration-monitoring-view-<namespace>), so Axera reads this
+  #   cluster's GPU metrics through thanos-querier. On by default; bound on OpenShift, and on a cluster that
+  #   has a ClusterRole of that name. false leaves it out: the GPU section then reads from the reader agent,
+  #   where one runs, or from a Prometheus set in Axera.
+  monitoringView:
+    enabled: true
 
-# OpenShift SecurityContextConstraints axera-ebpf-axera and its use-Role. auto: on OpenShift only;
-# true: always (fails on a cluster without the SCC API); false: never (an admin pre-creates it).
+# OpenShift SecurityContextConstraints axera-ebpf-axera and its use-Role, and the same for the audit forwarder
+# (axera-audit-forwarder-axera) where it is enabled. auto: on OpenShift only; true: always (fails on a cluster
+# without the SCC API); false: never (an admin pre-creates the agent's; the audit forwarder is then bound to the
+# built-in privileged SCC).
 createSCC: auto
 
 # Scheduling. tolerations empty: a single {operator: Exists} (every node, control plane included).
@@ -415,9 +431,7 @@ tolerations: []
 #   - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
 # Merged with kubernetes.io/os: linux and, with requireAmd64, kubernetes.io/arch: amd64.
 nodeSelector: {}
-# The chart adds to every required node term (one when this sets none) the exclusion of Fargate
-# (eks.amazonaws.com/compute-type: fargate) and virtual-kubelet (type: virtual-kubelet) nodes, which never
-# run a DaemonSet pod.
+# Yours, joined with a rule that keeps the agent off nodes that run no DaemonSet pod (AWS Fargate, virtual-kubelet).
 affinity: {}
 # e.g. system-node-critical, so the agent is not the first pod evicted under node pressure.
 priorityClassName: ""
@@ -464,6 +478,28 @@ resourceDefaults:
   capture:
     requests: { cpu: 10m, memory: 32Mi }
     limits: { cpu: 500m, memory: 256Mi }
+
+# GPU reader, off by default: one replica in this namespace reads every node's NVIDIA DCGM exporter in the GPU
+# Operator's namespace and writes the cards' counters, and which pod holds each card, to topic "<clusterName>-gpu" with
+# the kafka settings above. Create that topic (and its ACLs) first, as the other topics (see the README). It may read
+# the pods of that one namespace, nothing cluster-wide.
+gpu:
+  # true: install the reader. It needs a GPU Operator at helm install or helm upgrade, or gpu.namespace; with neither
+  # Helm refuses the install or upgrade and says why.
+  enabled: false
+  # The GPU Operator's namespace. Empty: the one its ClusterPolicy (nvidia.com/v1) names, looked up at helm install
+  # and helm upgrade. Set it for helm template and GitOps, which cannot look, and for a DCGM exporter installed without
+  # the GPU Operator.
+  namespace: ""
+  intervalSeconds: 30                 # seconds between two reads of every exporter, 10 to 3600
+  exporter:
+    scheme: http                      # http (the GPU Operator's default) | https
+    port: 9400
+    path: /metrics
+    selector: app=nvidia-dcgm-exporter
+    caConfigMap: ""                   # https: a ConfigMap in this namespace with the CA under key ca.crt
+    skipTLS: false                    # https: accept any certificate, without checking it. Not with caConfigMap
+  resources: {}                       # empty: requests 20m CPU / 64Mi, limit 256Mi memory
 
 # Kubernetes API audit forwarder (opt-in): a DaemonSet on the control-plane nodes that tails the API
 # server's audit.log, keeps only the policy-change and control-plane-abuse events Axera uses and posts

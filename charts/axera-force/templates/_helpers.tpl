@@ -525,9 +525,10 @@ is version {{ $ver }}, older than v1.11.4
 
 {{/* The distribution, as JSON {"name", "how", "requested"}. global.distribution names it (how "set"), or
      auto detects it (how "detected"): OpenShift when the API server serves security.openshift.io/v1 or
-     route.openshift.io/v1; else a lookup of the Nodes, where a providerID starting "gce://" means GKE on
-     Google Cloud, a kubelet version containing "+k3s" k3s, "+rke2" RKE2 and "-gke." Anthos (GKE on VMware,
-     bare metal: their kubelets carry "-gke." as GKE's do, but their nodes are not Compute Engine instances);
+     route.openshift.io/v1; else a lookup of the Nodes, where a kubelet version containing "+k3s" means k3s,
+     "+rke2" RKE2 and "-gke." GKE on Google Cloud when the node is a Compute Engine instance (providerID gce://),
+     else Anthos (GKE on VMware, bare metal). The providerID alone says nothing: RKE2, k3s or kubeadm on Compute
+     Engine carry it too;
      else vanilla. When auto cannot see the cluster at all
      (helm template, a GitOps render) it falls back to vanilla with how "fallback", and NOTES says to set
      global.distribution. Read once per render: the answer is kept in .Values._axeraforceDistribution, which
@@ -551,7 +552,7 @@ is version {{ $ver }}, older than v1.11.4
 {{- $kv := toString (dig "status" "nodeInfo" "kubeletVersion" "" .) -}}
 {{- $pid := toString (dig "spec" "providerID" "" .) -}}
 {{- if not $name -}}
-{{- if hasPrefix "gce://" $pid }}{{ $name = "gke" }}{{ else if contains "+k3s" $kv }}{{ $name = "k3s" }}{{ else if contains "+rke2" $kv }}{{ $name = "rke2" }}{{ else if contains "-gke." $kv }}{{ $name = "anthos" }}{{ end -}}
+{{- if contains "+k3s" $kv }}{{ $name = "k3s" }}{{ else if contains "+rke2" $kv }}{{ $name = "rke2" }}{{ else if contains "-gke." $kv }}{{ $name = ternary "gke" "anthos" (hasPrefix "gce://" $pid) }}{{ end -}}
 {{- end -}}
 {{- end -}}
 {{- if not $name -}}
@@ -613,6 +614,101 @@ is version {{ $ver }}, older than v1.11.4
 {{- $f := (.Values.flow).podNetnsAttach -}}
 {{- $c := (.Values.capture).podNetns -}}
 {{- toJson (dict "flow" (ternary $f (not $offByDefault) (kindIs "bool" $f)) "capture" (ternary $c (not $offByDefault) (kindIs "bool" $c))) -}}
+{{- end }}
+
+{{/* . is a name: prints it when that namespace exists and is not being deleted (it refuses new objects then, and
+     what lives there goes with it), else nothing. */}}
+{{- define "axeraforce.presentNamespace" -}}
+{{- $n := lookup "v1" "Namespace" "" . | default dict -}}
+{{- if and $n (ne (dig "status" "phase" "" $n) "Terminating") (not (dig "metadata" "deletionTimestamp" "" $n)) }}{{ . }}{{ end -}}
+{{- end }}
+
+{{/* The GPU reader (templates/70-gpu-reader.yaml), as JSON {"namespace", "why"}: the namespace of the DCGM exporters
+     it reads, or "" and the reason why there is none. Only with gpu.enabled true, off by default: nothing is looked up
+     before that, and asked for without a namespace or an image the render is refused with that reason
+     (axeraforce.validate). gpu.namespace when set: on a live install it must exist; helm template and a GitOps render,
+     which cannot look, take it as it is. Empty: the namespace that the GPU Operator's own cluster-wide object, its
+     ClusterPolicy (nvidia.com/v1), names in its status (it works with one and marks every other one "ignored"). Never a
+     namespace picked by its name: whoever may create one could call it gpu-operator, and the reader would take that
+     namespace's pods for the exporters. Memoised in .Values._axeraforceGpuReader. */}}
+{{- define "axeraforce.gpuReader" -}}
+{{- if not (hasKey .Values "_axeraforceGpuReader") -}}
+{{- $g := .Values.gpu | default dict -}}
+{{- $ns := "" -}}
+{{- $why := "" -}}
+{{- if ne (toString (dig "enabled" false $g)) "true" -}}
+{{- $why = "gpu.enabled is not true" -}}
+{{- else if not (.Values.images | default dict).gpuReader -}}
+{{- $why = "no GPU reader image (images.gpuReader) is set or pinned by this chart. Set images.gpuReader" -}}
+{{- else if $g.namespace -}}
+{{- $ns = include "axeraforce.presentNamespace" (toString $g.namespace) -}}
+{{- if and (not $ns) (not (lookup "v1" "Namespace" "" "kube-system")) }}{{ $ns = toString $g.namespace }}{{ end -}}
+{{- $why = printf "namespace %v (gpu.namespace) is not on this cluster, or is being deleted. Set gpu.namespace to the namespace of your DCGM exporter" $g.namespace -}}
+{{- else if .Capabilities.APIVersions.Has "nvidia.com/v1/ClusterPolicy" -}}
+{{- range (dig "items" (list) (lookup "nvidia.com/v1" "ClusterPolicy" "" "" | default dict)) -}}
+{{- $named := dig "status" "namespace" "" . | toString -}}
+{{- if and (not $ns) $named (ne (dig "status" "state" "" . | toString) "ignored") }}{{ $ns = include "axeraforce.presentNamespace" $named }}{{ end -}}
+{{- end -}}
+{{- $why = "gpu.namespace is empty, and no ClusterPolicy (nvidia.com/v1) was found whose status names a namespace of this cluster. Set gpu.namespace to the namespace of your DCGM exporter; helm template and GitOps, which cannot look for it, always need it" -}}
+{{- else -}}
+{{- $why = "gpu.namespace is empty, and no NVIDIA GPU Operator was found. Install it first, or set gpu.namespace to the namespace of your DCGM exporter; helm template and GitOps, which cannot look for it, always need it" -}}
+{{- end -}}
+{{- if $ns }}{{ $why = "" }}{{ end -}}
+{{- $_ := set .Values "_axeraforceGpuReader" (dict "namespace" $ns "why" $why) -}}
+{{- end -}}
+{{- toJson .Values._axeraforceGpuReader -}}
+{{- end }}
+
+{{/* The GPU reader's topic: Axera derives <c>-gpu from the registered name, as it derives <c>-process. */}}
+{{- define "axeraforce.gpuTopic" -}}
+{{- printf "%s-gpu" .Values.clusterName -}}
+{{- end }}
+
+{{/* The 127.0.0.1 port in the GPU reader's own pod on which its shipper takes the messages (Kafka over Kerberos). */}}
+{{- define "axeraforce.gpuRelayPort" -}}
+{{- add ((.Values.kafka.kerberos | default dict).relayBasePort | default 28110) 5 -}}
+{{- end }}
+
+{{/* The configuration of the shipper beside the GPU reader (Kafka over Kerberos): the reader posts each message over
+     OTLP/HTTP; its log body is the message's JSON, and Format raw writes exactly those bytes as the record. ONE
+     definition for the ConfigMap and the pod's checksum. */}}
+{{- define "axeraforce.gpuRelayConfig" -}}
+[SERVICE]
+    Flush         1
+    Log_Level     warn
+    HTTP_Server   Off
+[INPUT]
+    Name          opentelemetry
+    Tag           gpu
+    Listen        127.0.0.1
+    Port          {{ include "axeraforce.gpuRelayPort" . }}
+    Tag_From_Uri  false
+    Successful_Response_Code 200
+    # One message (at most 4 MiB as a whole) per request.
+    Buffer_Max_Size 5M
+    Buffer_Chunk_Size 512K
+    Mem_Buf_Limit 16MB
+[OUTPUT]
+    Name          kafka
+    Match         gpu
+    Brokers       {{ .Values.kafka.bootstrapServers }}
+    Topics        {{ include "axeraforce.gpuTopic" . }}
+    Format        raw
+    Raw_Log_Key   log
+    Retry_Limit   false
+    rdkafka.log.connection.close false
+    rdkafka.compression.codec {{ include "axeraforce.kafkaCompression" . }}
+    rdkafka.message.max.bytes 4259840
+    rdkafka.queue.buffering.max.kbytes 16384
+    rdkafka.message.timeout.ms 300000
+    rdkafka.security.protocol {{ include "axeraforce.fbSecurityProtocol" . }}
+    {{- include "axeraforce.fbKerberos" . | nindent 4 }}
+    {{- if include "axeraforce.useCA" . }}
+    rdkafka.ssl.ca.location   /etc/kafka-certs/ca.crt
+    {{- end }}
+    {{- if and (include "axeraforce.tls" .) .Values.kafka.insecureSkipVerify }}
+    rdkafka.enable.ssl.certificate.verification false
+    {{- end }}
 {{- end }}
 
 {{/* "true" when the OpenShift SCC and its use-Role render: createSCC true, or auto on OpenShift. */}}
@@ -746,28 +842,27 @@ is version {{ $ver }}, older than v1.11.4
 {{- toYaml (merge (deepCopy (.Values.nodeSelector | default dict)) $base) -}}
 {{- end }}
 
-{{/* The agent's affinity: affinity, with every required nodeSelectorTerm (one when it sets none) also
-     excluding the nodes that never run a DaemonSet pod: Fargate (eks.amazonaws.com/compute-type: fargate)
-     and virtual-kubelet (type: virtual-kubelet). The agent tolerates every taint, so without this each such
-     node holds an agent pod that stays Pending. NotIn admits a node without the label, so every other node
-     is unchanged; the terms are ORed, so each one carries the exclusion. */}}
+{{/* The agent's affinity: affinity, and never a node that runs no DaemonSet pod. AWS Fargate and virtual-kubelet
+     machines are in the node list too; an agent pod placed on one stays Pending for ever. Required node terms are
+     alternatives, so the two conditions join every one of them; where nothing is required they are the only term. An
+     empty term selects no node, and an empty list of terms is refused by Kubernetes: both stay as they are. */}}
 {{- define "axeraforce.affinity" -}}
-{{- $a := deepCopy (.Values.affinity | default dict) -}}
-{{- $exclude := list (dict "key" "eks.amazonaws.com/compute-type" "operator" "NotIn" "values" (list "fargate")) (dict "key" "type" "operator" "NotIn" "values" (list "virtual-kubelet")) -}}
-{{- $na := get $a "nodeAffinity" | default dict -}}
-{{- $req := get $na "requiredDuringSchedulingIgnoredDuringExecution" | default dict -}}
-{{- $terms := get $req "nodeSelectorTerms" | default list -}}
-{{- if not $terms }}{{ $terms = list (dict) }}{{ end -}}
-{{- $out := list -}}
-{{- range $terms -}}
-{{- $t := deepCopy . -}}
-{{- $_ := set $t "matchExpressions" (concat (get $t "matchExpressions" | default list) $exclude) -}}
-{{- $out = append $out $t -}}
+{{- $never := list (dict "key" "eks.amazonaws.com/compute-type" "operator" "NotIn" "values" (list "fargate")) (dict "key" "type" "operator" "NotIn" "values" (list "virtual-kubelet")) -}}
+{{- $out := deepCopy (.Values.affinity | default dict) -}}
+{{- $node := $out.nodeAffinity | default dict -}}
+{{- $required := $node.requiredDuringSchedulingIgnoredDuringExecution -}}
+{{- if kindIs "invalid" $required -}}
+{{- $required = dict "nodeSelectorTerms" (list (dict "matchExpressions" $never)) -}}
+{{- else -}}
+{{- range $required.nodeSelectorTerms -}}
+{{- if or .matchExpressions .matchFields -}}
+{{- $_ := set . "matchExpressions" (concat (.matchExpressions | default list) $never) -}}
 {{- end -}}
-{{- $_ := set $req "nodeSelectorTerms" $out -}}
-{{- $_ := set $na "requiredDuringSchedulingIgnoredDuringExecution" $req -}}
-{{- $_ := set $a "nodeAffinity" $na -}}
-{{- toYaml $a -}}
+{{- end -}}
+{{- end -}}
+{{- $_ := set $node "requiredDuringSchedulingIgnoredDuringExecution" $required -}}
+{{- $_ := set $out "nodeAffinity" $node -}}
+{{- toYaml $out -}}
 {{- end }}
 
 {{/* imagePullSecrets accepts names ("x") or objects ({name: x}). */}}
@@ -968,6 +1063,7 @@ is version {{ $ver }}, older than v1.11.4
 {{- if (.Values.flow).dnsVisibility }}{{ $lanes = append $lanes (list "DNS (flow.dnsTopic)" (include "axeraforce.dnsTopic" .)) }}{{ end -}}
 {{- if .Values.submariner }}{{ $lanes = append $lanes (list "intercluster (submariner.topic)" (toString ((.Values.submariner).topic | default "intercluster-flows"))) }}{{ end -}}
 {{- if include "axeraforce.ingress" . }}{{ $lanes = append $lanes (list "ingress (flow.ingress.topic)" (include "axeraforce.ingressTopic" .)) }}{{ end -}}
+{{- if (include "axeraforce.gpuReader" . | fromJson).namespace }}{{ $lanes = append $lanes (list "GPU (clusterName-gpu)" (include "axeraforce.gpuTopic" .)) }}{{ end -}}
 {{- $seen := dict -}}
 {{- range $lanes -}}
 {{- $t := index . 1 -}}
@@ -1042,6 +1138,18 @@ is version {{ $ver }}, older than v1.11.4
 {{- end -}}
 {{- if and (include "axeraforce.ingress" .) (not $p.openshift) -}}
 {{- fail (printf "flow.ingress.enabled is OpenShift-only: the north-south ingress lane relies on OVN-Kubernetes node annotations, which distribution %q does not have. Set flow.ingress.enabled: false." $d.name) -}}
+{{- end -}}
+
+{{- /* 8b. GPU reader. Asked for and not possible: refused before anything changes. Only the install notes said so before,
+       and helm template (GitOps) prints none, so the rest went out without the reader and without a word. */ -}}
+{{- $gx := (.Values.gpu | default dict).exporter | default dict -}}
+{{- if and $gx.skipTLS $gx.caConfigMap -}}
+{{- fail "gpu.exporter: set caConfigMap or skipTLS, not both" -}}
+{{- end -}}
+{{- if eq (toString (dig "enabled" false (.Values.gpu | default dict))) "true" -}}
+{{- with (include "axeraforce.gpuReader" . | fromJson).why -}}
+{{- fail (printf "gpu.enabled is true, but the GPU reader cannot be installed: %s. Without the reader: gpu.enabled: false." .) -}}
+{{- end -}}
 {{- end -}}
 
 {{- /* 9. Audit forwarder. */ -}}

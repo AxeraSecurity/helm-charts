@@ -90,10 +90,15 @@ WARNING: the Ingress names no IngressClass and this cluster marks none as defaul
 {{- $integration := .Values.integration | default dict }}
 {{- $namespacedRoles := dig "namespacedRoles" "auto" $integration | default "auto" | toString }}
 {{- if (dig "leastPrivilege" false $integration) }}
-   integration.leastPrivilege=true: only ClusterRole axera-integration-role-{{ $ns }} is bound.
+   integration.leastPrivilege=true: ClusterRoles axera-integration-extended-{{ $ns }} and
+   axera-integration-agent-deploy-{{ $ns }} are left out.
 {{- else }}
    Bound: ClusterRoles axera-integration-role-{{ $ns }}, axera-integration-extended-{{ $ns }} and
    axera-integration-agent-deploy-{{ $ns }} (integration.leastPrivilege=true drops the last two).
+{{- end }}
+{{- if ne (toString (dig "monitoringView" "enabled" true $integration)) "false" }}
+   On OpenShift the read-only cluster-monitoring-view (GPU metrics) is bound as well, with its own
+   switch: integration.monitoringView.enabled=false leaves it out.
 {{- end }}
 {{- if eq $namespacedRoles "never" }}
    integration.namespacedRoles=never: no Role in the agent namespace "axera", so packet capture

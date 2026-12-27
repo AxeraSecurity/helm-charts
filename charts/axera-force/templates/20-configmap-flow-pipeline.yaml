@@ -386,9 +386,9 @@ data:
               # long-lived connection's data records. UDP is kept to a server port except DNS, which
               # has its own lane.
               - type: keep_entry_query
-                keepEntryQuery: '(src_ownerType="Deployment" or src_ownerType="StatefulSet" or src_ownerType="DaemonSet")
+                keepEntryQuery: '(src_ownerType="Deployment" or src_ownerType="StatefulSet" or src_ownerType="DaemonSet" or src_ownerType="DeploymentConfig" or src_ownerType="ReplicationController" or src_ownerType="Job" or src_ownerType="CronJob" or src_ownerType="Pod")
                                 and
-                                (dst_ownerType="Deployment" or dst_ownerType="StatefulSet" or dst_ownerType="DaemonSet" or dst_ownerType="Service")
+                                (dst_ownerType="Deployment" or dst_ownerType="StatefulSet" or dst_ownerType="DaemonSet" or dst_ownerType="DeploymentConfig" or dst_ownerType="ReplicationController" or dst_ownerType="Job" or dst_ownerType="CronJob" or dst_ownerType="Pod" or dst_ownerType="Service")
                                 and
                                 (dst_port<32768 and dst_port>0) and {{ if $udp }}((proto=6 and tcp_flags>0) or (proto=17 and dst_port!=53 and dst_port!=5353)){{ else }}(proto=6 and tcp_flags>0){{ end }}'
 

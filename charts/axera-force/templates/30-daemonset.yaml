@@ -90,8 +90,7 @@ spec:
         {{- else }}
         - operator: Exists
         {{- end }}
-      # affinity, with every required node term also excluding Fargate and virtual-kubelet nodes, which never
-      # run a DaemonSet pod (they would hold a Pending agent pod for ever).
+      # The affinity you set, and never a node that runs no DaemonSet pod (AWS Fargate, virtual-kubelet).
       affinity: {{- include "axeraforce.affinity" . | nindent 8 }}
       {{- with .Values.priorityClassName }}
       priorityClassName: {{ . | quote }}
@@ -162,6 +161,9 @@ spec:
             - { name: ENABLE_DNS_TRACKING, value: {{ .Values.flow.enableDnsTracking | quote }} }
             - { name: ENABLE_PKT_TRANSLATION, value: {{ .Values.flow.enablePktTranslation | quote }} }
             - { name: ENABLE_RTT, value: {{ .Values.flow.enableRtt | quote }} }
+            # Entries of the kernel table that holds a node's flows between two reads, one every 5 s (flow.cacheMaxFlows).
+            # Full, it leaves a NEW flow out of that interval and counts it; it never touches the traffic itself.
+            - { name: CACHE_MAX_FLOWS, value: {{ int .Values.flow.cacheMaxFlows | quote }} }
             # flow.tcAttachMode: how the flow agent hooks each interface. tcx (kernel 6.6+) attaches beside any
             # other TC program; tc is the legacy clsact qdisc; any tries tcx and falls back to tc. Empty: tcx on
             # anthos, tcx on gke unless helm install / upgrade finds no Dataplane V2, any elsewhere.

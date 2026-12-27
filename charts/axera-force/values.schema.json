@@ -298,6 +298,12 @@
         "enableRtt": {
           "type": "boolean"
         },
+        "cacheMaxFlows": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 1000000,
+          "description": "Flows the agent's kernel table holds on a node between two reads, one every 5 s. Raise it where ebpf_agent_dropped_flows_total (CannotCreateFlowsHashMap) grows."
+        },
         "enablePktDrops": {
           "type": "boolean",
           "description": "Packet-drop tracking; kernel 5.14+ on every node."
@@ -493,6 +499,10 @@
           "minLength": 1,
           "description": "Capture sidecar image."
         },
+        "gpuReader": {
+          "type": "string",
+          "description": "GPU reader image (amd64 only). Empty: no reader is rendered."
+        },
         "auditForwarder": {
           "type": "string",
           "minLength": 1,
@@ -671,6 +681,16 @@
               "description": "OpenShift, opt-in: lets a virtual patch's edge layer write a Route's allowlist annotations (patch on Routes)."
             }
           }
+        },
+        "monitoringView": {
+          "type": "object",
+          "description": "Bind OpenShift's read-only cluster-monitoring-view ClusterRole to the integration ServiceAccount, so Axera reads GPU metrics through thanos-querier.",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -969,6 +989,67 @@
         }
       },
       "additionalProperties": false
+    },
+    "gpu": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "GPU reader: one replica reads the NVIDIA DCGM exporters in the GPU Operator's namespace and writes to <clusterName>-gpu.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Install the GPU reader. Default false. It needs a GPU Operator at install or upgrade, or namespace."
+        },
+        "namespace": {
+          "type": "string",
+          "maxLength": 63,
+          "pattern": "^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "description": "The GPU Operator's namespace. Empty: the one its ClusterPolicy (nvidia.com/v1) names. Required for helm template and GitOps."
+        },
+        "intervalSeconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 3600,
+          "description": "Seconds between two reads of every exporter."
+        },
+        "exporter": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scheme": {
+              "enum": [
+                "http",
+                "https"
+              ]
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^/"
+            },
+            "selector": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Label selector of the exporter pods."
+            },
+            "caConfigMap": {
+              "type": "string",
+              "description": "https: a ConfigMap in this namespace with the CA under key ca.crt."
+            },
+            "skipTLS": {
+              "type": "boolean",
+              "description": "https: accept any certificate, without checking it. Not with caConfigMap."
+            }
+          }
+        },
+        "resources": {
+          "type": "object",
+          "description": "The reader container's resources; replaces the default (requests 20m CPU / 64Mi, limit 256Mi memory) as a whole."
+        }
+      }
     },
     "auditForwarder": {
       "type": "object",

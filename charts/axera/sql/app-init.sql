@@ -11780,27 +11780,6 @@ START TRANSACTION;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213143422_VirtualPatchAdvisoryMatchIndexes') THEN
-    CREATE INDEX "IX_WorkloadFindings_ImageDigest" ON "WorkloadFindings" ("ImageDigest");
-    END IF;
-END $EF$;
-
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213143422_VirtualPatchAdvisoryMatchIndexes') THEN
-    CREATE INDEX IF NOT EXISTS "IX_WorkloadFindings_PackageName_Lower" ON "WorkloadFindings" (lower("PackageName"));
-    END IF;
-END $EF$;
-
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213143422_VirtualPatchAdvisoryMatchIndexes') THEN
-    CREATE INDEX IF NOT EXISTS "IX_ImageSbomPackages_Name_Lower" ON "ImageSbomPackages" (lower("Name"));
-    END IF;
-END $EF$;
-
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261213143422_VirtualPatchAdvisoryMatchIndexes') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
     VALUES ('20261213143422_VirtualPatchAdvisoryMatchIndexes', '10.0.12');
     END IF;
@@ -11874,6 +11853,560 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261215170040_ContainmentOperations') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
     VALUES ('20261215170040_ContainmentOperations', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261217112219_ClusterConnectionTls') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261217112219_ClusterConnectionTls') THEN
+    ALTER TABLE "SetupThirdParties" ADD "AllowInsecureTls" boolean NOT NULL DEFAULT TRUE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261217112219_ClusterConnectionTls') THEN
+    ALTER TABLE "SetupThirdParties" ALTER COLUMN "AllowInsecureTls" SET DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261217112219_ClusterConnectionTls') THEN
+    ALTER TABLE "SetupThirdParties" ADD "CaCertPem" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261217112219_ClusterConnectionTls') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261217112219_ClusterConnectionTls', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261221070000_VirtualPatchRuntimeCountBaseline') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261221070000_VirtualPatchRuntimeCountBaseline') THEN
+    ALTER TABLE "VirtualPatchObjects" ADD "RuntimeCountBaseline" jsonb;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261221070000_VirtualPatchRuntimeCountBaseline') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261221070000_VirtualPatchRuntimeCountBaseline', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "AdoptedAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "AdoptedVia" character varying(16);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "ManagedByRuleId" uuid;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "ManagedByRuleVersion" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    ALTER TABLE "McpWriteGateSettings" ADD "AllowNetworkPolicyAdoption" boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    ALTER TABLE "WatcherSettings" ADD "RulesChangedAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "WatcherRefusedAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "WatcherRefusedLiveHash" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    CREATE TABLE "WatcherDecisionCounters" (
+        "Id" bigint GENERATED ALWAYS AS IDENTITY,
+        "Hour" timestamp with time zone NOT NULL,
+        "ClusterName" character varying(256) NOT NULL,
+        "RuleId" uuid NOT NULL,
+        "EventKind" smallint NOT NULL,
+        "Count" integer NOT NULL,
+        CONSTRAINT "PK_WatcherDecisionCounters" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    CREATE TABLE "WatcherDecisions" (
+        "Id" bigint GENERATED ALWAYS AS IDENTITY,
+        "At" timestamp with time zone NOT NULL,
+        "ClusterName" character varying(256) NOT NULL,
+        "Namespace" character varying(63) NOT NULL,
+        "Name" character varying(253) NOT NULL,
+        "RuleId" uuid,
+        "RuleVersion" integer NOT NULL,
+        "RuleName" character varying(120) NOT NULL,
+        "EventKind" smallint NOT NULL,
+        "Action" smallint NOT NULL,
+        "Kind" smallint NOT NULL,
+        "Outcome" character varying(300) NOT NULL,
+        "Reasons" character varying(2000) NOT NULL,
+        CONSTRAINT "PK_WatcherDecisions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    CREATE TABLE "WatcherReleaseMarks" (
+        "Id" uuid NOT NULL,
+        "ClusterName" character varying(256) NOT NULL,
+        "Namespace" character varying(63) NOT NULL,
+        "Name" character varying(253) NOT NULL,
+        "ReleasedBy" character varying(256) NOT NULL,
+        "ReleasedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_WatcherReleaseMarks" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    CREATE TABLE "WatcherRules" (
+        "Id" uuid NOT NULL,
+        "Name" character varying(120) NOT NULL,
+        "Description" character varying(1000),
+        "Priority" integer NOT NULL,
+        "Enabled" boolean NOT NULL,
+        "Scope" jsonb NOT NULL,
+        "AddedAction" smallint NOT NULL,
+        "ModifiedManagedAction" smallint NOT NULL,
+        "ModifiedUnmanagedAction" smallint NOT NULL,
+        "DeletedAction" smallint NOT NULL,
+        "NotifyOn" smallint NOT NULL,
+        "ApplyToExisting" boolean NOT NULL,
+        "ReleaseOnLabelRemoval" boolean NOT NULL,
+        "Version" integer NOT NULL,
+        "CreatedBy" character varying(256) NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "UpdatedBy" character varying(256) NOT NULL,
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_WatcherRules" PRIMARY KEY ("Id"),
+        CONSTRAINT "CK_WatcherRules_AddedAction" CHECK ("AddedAction" IN (1, 2, 3, 4)),
+        CONSTRAINT "CK_WatcherRules_DeletedAction" CHECK ("DeletedAction" IN (1, 2, 3)),
+        CONSTRAINT "CK_WatcherRules_ModifiedManagedAction" CHECK ("ModifiedManagedAction" IN (1, 2, 3, 4)),
+        CONSTRAINT "CK_WatcherRules_ModifiedUnmanagedAction" CHECK ("ModifiedUnmanagedAction" IN (1, 3, 4)),
+        CONSTRAINT "CK_WatcherRules_NotifyOn" CHECK ("NotifyOn" BETWEEN 0 AND 15)
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    CREATE UNIQUE INDEX "IX_WatcherDecisionCounters_Hour_ClusterName_RuleId_EventKind" ON "WatcherDecisionCounters" ("Hour", "ClusterName", "RuleId", "EventKind");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    CREATE INDEX "IX_WatcherDecisions_ClusterName_At" ON "WatcherDecisions" ("ClusterName", "At");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    CREATE INDEX "IX_WatcherDecisions_RuleId_At" ON "WatcherDecisions" ("RuleId", "At");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    CREATE UNIQUE INDEX "IX_WatcherReleaseMarks_ClusterName_Namespace_Name" ON "WatcherReleaseMarks" ("ClusterName", "Namespace", "Name");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    CREATE INDEX "IX_WatcherRules_Priority" ON "WatcherRules" ("Priority");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    CREATE INDEX "IX_NetworkPolicyRecords_WatcherRefused" ON "NetworkPolicyRecords" ("ClusterName") WHERE "WatcherRefusedAt" IS NOT NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261222205152_WatcherRulesAndAdoption') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261222205152_WatcherRulesAndAdoption', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223093000_PolicyAppliedMetadata') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223093000_PolicyAppliedMetadata') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "AppliedMetadata" jsonb;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223093000_PolicyAppliedMetadata') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261223093000_PolicyAppliedMetadata', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223150000_WatcherContention') THEN
+    CREATE TABLE "WatcherContentions" (
+        "Id" uuid NOT NULL,
+        "ClusterName" character varying(256) NOT NULL,
+        "Namespace" character varying(63) NOT NULL,
+        "Name" character varying(253) NOT NULL,
+        "Reverts" jsonb NOT NULL,
+        "LastRevertAt" timestamp with time zone NOT NULL,
+        "LastWriter" character varying(128),
+        "LastDeleted" boolean NOT NULL,
+        "SlowedSince" timestamp with time zone,
+        "RhythmToldAt" timestamp with time zone,
+        "IncidentWanted" character varying(8),
+        CONSTRAINT "PK_WatcherContentions" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223150000_WatcherContention') THEN
+    CREATE UNIQUE INDEX "IX_WatcherContentions_ClusterName_Namespace_Name" ON "WatcherContentions" ("ClusterName", "Namespace", "Name");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223150000_WatcherContention') THEN
+    CREATE INDEX "IX_WatcherContentions_IncidentWanted" ON "WatcherContentions" ("IncidentWanted") WHERE "IncidentWanted" IS NOT NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223150000_WatcherContention') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261223150000_WatcherContention', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224090000_WatcherIncidentTrigger') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224090000_WatcherIncidentTrigger') THEN
+    ALTER TABLE "WatcherContentions" ADD "IncidentTrigger" jsonb;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224090000_WatcherIncidentTrigger') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224090000_WatcherIncidentTrigger', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224120000_AiTriageEvidenceAndEvaluation') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224120000_AiTriageEvidenceAndEvaluation') THEN
+    ALTER TABLE "AiRuns" ADD "EvidenceIndex" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224120000_AiTriageEvidenceAndEvaluation') THEN
+    CREATE TABLE "AiEvaluationLabels" (
+        "Id" uuid NOT NULL,
+        "SetVersion" character varying(32) NOT NULL,
+        "ExampleId" character varying(32) NOT NULL,
+        "Label" character varying(16) NOT NULL,
+        "LabelledBy" character varying(256) NOT NULL,
+        "LabelledAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_AiEvaluationLabels" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224120000_AiTriageEvidenceAndEvaluation') THEN
+    CREATE TABLE "AiEvaluationRuns" (
+        "Id" uuid NOT NULL,
+        "SetVersion" character varying(32) NOT NULL,
+        "ConfigId" uuid,
+        "ConfigName" character varying(128) NOT NULL,
+        "Provider" character varying(64) NOT NULL,
+        "Model" character varying(256) NOT NULL,
+        "Status" character varying(16) NOT NULL,
+        "StartedAt" timestamp with time zone NOT NULL,
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        "FinishedAt" timestamp with time zone,
+        "StartedBy" character varying(256) NOT NULL,
+        "Error" character varying(2048),
+        "Answers" text NOT NULL,
+        CONSTRAINT "PK_AiEvaluationRuns" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224120000_AiTriageEvidenceAndEvaluation') THEN
+    CREATE UNIQUE INDEX "IX_AiEvaluationLabels_SetVersion_ExampleId" ON "AiEvaluationLabels" ("SetVersion", "ExampleId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224120000_AiTriageEvidenceAndEvaluation') THEN
+    CREATE INDEX "IX_AiEvaluationRuns_StartedAt" ON "AiEvaluationRuns" ("StartedAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224120000_AiTriageEvidenceAndEvaluation') THEN
+    CREATE UNIQUE INDEX "IX_AiEvaluationRuns_Status" ON "AiEvaluationRuns" ("Status") WHERE "Status" = 'Running';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224120000_AiTriageEvidenceAndEvaluation') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224120000_AiTriageEvidenceAndEvaluation', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224130000_AiPolicyStatements') THEN
+    CREATE TABLE "AiPolicyStatements" (
+        "Id" uuid NOT NULL,
+        "Kind" character varying(40) NOT NULL,
+        "Source" character varying(1000) NOT NULL,
+        "Enabled" boolean NOT NULL,
+        "Definition" jsonb NOT NULL,
+        "Version" integer NOT NULL,
+        "CreatedBy" character varying(256) NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "UpdatedBy" character varying(256) NOT NULL,
+        "UpdatedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_AiPolicyStatements" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224130000_AiPolicyStatements') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224130000_AiPolicyStatements', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261226090000_NetworkOperatorSchedules') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261226090000_NetworkOperatorSchedules') THEN
+    INSERT INTO "CustomRolePermissions" ("Id", "CustomRoleId", "Resource", "Scope")
+    SELECT gen_random_uuid(), r."Id", 'NetworkPolicyFlow', s.scope
+    FROM "CustomRoles" r
+    CROSS JOIN (VALUES ('Read'), ('Delete')) AS s(scope)
+    WHERE r."IsBuiltIn" AND r."Name" = 'NetworkOperator'
+      AND EXISTS (
+        SELECT 1 FROM "CustomRolePermissions" held
+        WHERE held."CustomRoleId" = r."Id"
+          AND held."Resource"     = 'NetworkPolicyFlow'
+          AND held."Scope"        = 'Write'
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM "CustomRolePermissions" p
+        WHERE p."CustomRoleId" = r."Id"
+          AND p."Resource"     = 'NetworkPolicyFlow'
+          AND p."Scope"        = s.scope
+      );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261226090000_NetworkOperatorSchedules') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261226090000_NetworkOperatorSchedules', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261226100000_OpenShiftSignInTls') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261226100000_OpenShiftSignInTls') THEN
+    ALTER TABLE "OpenShiftIntegrations" ADD "AllowInsecureTls" boolean NOT NULL DEFAULT TRUE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261226100000_OpenShiftSignInTls') THEN
+    ALTER TABLE "OpenShiftIntegrations" ALTER COLUMN "AllowInsecureTls" SET DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261226100000_OpenShiftSignInTls') THEN
+    ALTER TABLE "OpenShiftIntegrations" ADD "CaCertPem" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261226100000_OpenShiftSignInTls') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261226100000_OpenShiftSignInTls', '10.0.16');
     END IF;
 END $EF$;
 COMMIT;
