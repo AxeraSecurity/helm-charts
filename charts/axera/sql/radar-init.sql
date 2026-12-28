@@ -1040,6 +1040,9 @@ BEGIN
     VALUES ('20260825080928_DnsVisibilityAdded', '10.0.7');
     END IF;
 END $EF$;
+COMMIT;
+
+START TRANSACTION;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20260827201323_ExternalFlowDestinationIndexAdded') THEN
@@ -1127,9 +1130,6 @@ BEGIN
 END $EF$;
 
 COMMIT;
-
-UPDATE "ProcessFlowEntries" SET "FirstSeenUtc" = now() WHERE "FirstSeenUtc" IS NULL;
-
 
 START TRANSACTION;
 
@@ -4534,13 +4534,6 @@ START TRANSACTION;
 DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212093000_MeshVerdictSrcIdentityIndex') THEN
-    CREATE INDEX "IX_MeshFlowVerdicts_Cluster_SrcIdentity" ON "MeshFlowVerdicts" ("ClusterName", "SrcIdentity");
-    END IF;
-END $EF$;
-
-DO $EF$
-BEGIN
-    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212093000_MeshVerdictSrcIdentityIndex') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
     VALUES ('20261212093000_MeshVerdictSrcIdentityIndex', '10.0.12');
     END IF;
@@ -4726,6 +4719,839 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261214164621_AuthzPendingCleanup') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
     VALUES ('20261214164621_AuthzPendingCleanup', '10.0.12');
+    END IF;
+END $EF$;
+COMMIT;
+
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    ALTER TABLE "InventoryDailyCounts" ADD "AiReasons" jsonb;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    ALTER TABLE "InventoryDailyCounts" ADD "Definition" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    ALTER TABLE "InventoryDailyCounts" ADD "McpReasons" jsonb;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    ALTER TABLE "InventoryDailyCounts" ADD "PossibleAi" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    ALTER TABLE "InventoryDailyCounts" ADD "PossibleMcp" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    ALTER TABLE "InventoryDailyCounts" ADD "ShadowAi" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    ALTER TABLE "InventoryDailyCounts" ADD "ShadowAiWorkloads" text[];
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    ALTER TABLE "InventoryDailyCounts" ADD "ShadowMcp" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    ALTER TABLE "InventoryDailyCounts" ADD "ShadowMcpWorkloads" text[];
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    ALTER TABLE "InventoryDailyCounts" ADD "ShadowWorkloads" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    ALTER TABLE "ExternalFlowEntries" ADD "FirstAckSeenAt" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    CREATE TABLE "AiFirstConnections" (
+        "ClusterName" character varying(253) NOT NULL,
+        "Namespace" character varying(253) NOT NULL,
+        "WorkloadKind" character varying(64) NOT NULL,
+        "Workload" character varying(253) NOT NULL,
+        "Family" character varying(8) NOT NULL,
+        "ServiceId" character varying(200) NOT NULL,
+        "FirstConnectedAt" timestamp with time zone,
+        "Origin" character varying(16) NOT NULL,
+        "LastConnectedAt" timestamp with time zone NOT NULL,
+        "RecordedAt" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_AiFirstConnections" PRIMARY KEY ("ClusterName", "Namespace", "WorkloadKind", "Workload", "Family", "ServiceId")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    CREATE TABLE "AiInventoryChangeEvents" (
+        "Id" bigint GENERATED BY DEFAULT AS IDENTITY,
+        "ClusterName" character varying(253),
+        "Kind" character varying(32) NOT NULL,
+        "Family" character varying(8),
+        "Namespace" character varying(253),
+        "WorkloadKind" character varying(64),
+        "Workload" character varying(253),
+        "ServiceId" character varying(200),
+        "Evidence" character varying(32),
+        "DefinitionVersion" integer,
+        "Detail" jsonb,
+        "At" timestamp with time zone NOT NULL,
+        "DedupKey" character varying(1024) NOT NULL,
+        CONSTRAINT "PK_AiInventoryChangeEvents" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    CREATE INDEX "IX_AiFirstConnections_LastConnectedAt" ON "AiFirstConnections" ("LastConnectedAt");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    CREATE INDEX "IX_AiInventoryChangeEvents_At" ON "AiInventoryChangeEvents" ("At");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    CREATE INDEX "IX_AiInventoryChangeEvents_Cluster_At" ON "AiInventoryChangeEvents" ("ClusterName", "At");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    CREATE UNIQUE INDEX "UX_AiInventoryChangeEvents_DedupKey" ON "AiInventoryChangeEvents" ("DedupKey");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218101316_AiInventoryCountingDefinition2') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261218101316_AiInventoryCountingDefinition2', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218103815_AiFirstConnectionBounds') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218103815_AiFirstConnectionBounds') THEN
+    ALTER TABLE "AiFirstConnections" ADD "FirstConnectedNotAfter" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218103815_AiFirstConnectionBounds') THEN
+    ALTER TABLE "AiFirstConnections" ADD "FirstConnectedNotBefore" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218103815_AiFirstConnectionBounds') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261218103815_AiFirstConnectionBounds', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218104845_AiInventoryServiceIdLength') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218104845_AiInventoryServiceIdLength') THEN
+    ALTER TABLE "AiInventoryChangeEvents" ALTER COLUMN "ServiceId" TYPE character varying(520);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218104845_AiInventoryServiceIdLength') THEN
+    ALTER TABLE "AiFirstConnections" ALTER COLUMN "ServiceId" TYPE character varying(520);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218104845_AiInventoryServiceIdLength') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261218104845_AiInventoryServiceIdLength', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218150000_AiInventoryDeniedWorkloads') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218150000_AiInventoryDeniedWorkloads') THEN
+    ALTER TABLE "InventoryDailyCounts" ADD "DeniedWorkloads" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261218150000_AiInventoryDeniedWorkloads') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261218150000_AiInventoryDeniedWorkloads', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE TABLE "GpuMeasurementPeriods" (
+        "Id" bigint GENERATED BY DEFAULT AS IDENTITY,
+        "ClusterName" character varying(253) NOT NULL,
+        "Node" character varying(253) NOT NULL,
+        "GpuUuid" character varying(64) NOT NULL,
+        "Model" character varying(128),
+        "Layout" character varying(512) NOT NULL DEFAULT 'whole',
+        "StartedAtUtc" timestamp with time zone NOT NULL,
+        "EndedAtUtc" timestamp with time zone,
+        CONSTRAINT "PK_GpuMeasurementPeriods" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE TABLE "GpuPodAssignments" (
+        "Id" bigint GENERATED BY DEFAULT AS IDENTITY,
+        "ClusterName" character varying(253) NOT NULL,
+        "Namespace" character varying(63) NOT NULL,
+        "Pod" character varying(253) NOT NULL,
+        "Container" character varying(63) NOT NULL DEFAULT '',
+        "Node" character varying(253) NOT NULL,
+        "GpuUuid" character varying(64) NOT NULL,
+        "GpuInstance" character varying(16) NOT NULL DEFAULT '',
+        "FirstSeenUtc" timestamp with time zone NOT NULL,
+        "LastSeenUtc" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_GpuPodAssignments" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE TABLE "GpuSampleBuckets" (
+        "Id" bigint GENERATED BY DEFAULT AS IDENTITY,
+        "ClusterName" character varying(253) NOT NULL,
+        "Node" character varying(253) NOT NULL,
+        "GpuUuid" character varying(64) NOT NULL,
+        "GpuInstance" character varying(16) NOT NULL DEFAULT '',
+        "ComputeInstance" character varying(16) NOT NULL DEFAULT '',
+        "Field" smallint NOT NULL,
+        "Grain" smallint NOT NULL,
+        "BucketStart" timestamp with time zone NOT NULL,
+        "PeriodId" bigint NOT NULL,
+        "Count" integer NOT NULL DEFAULT 0,
+        "Sum" double precision NOT NULL DEFAULT 0.0,
+        "Min" double precision NOT NULL DEFAULT 0.0,
+        "Max" double precision NOT NULL DEFAULT 0.0,
+        "Last" double precision NOT NULL DEFAULT 0.0,
+        "LastAtUtc" timestamp with time zone NOT NULL,
+        "Sources" smallint NOT NULL DEFAULT 0,
+        CONSTRAINT "PK_GpuSampleBuckets" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE TABLE "GpuSamplesRaw" (
+        "Id" bigint GENERATED BY DEFAULT AS IDENTITY,
+        "ClusterName" character varying(253) NOT NULL,
+        "Node" character varying(253) NOT NULL,
+        "GpuUuid" character varying(64) NOT NULL,
+        "GpuInstance" character varying(16) NOT NULL DEFAULT '',
+        "ComputeInstance" character varying(16) NOT NULL DEFAULT '',
+        "Field" smallint NOT NULL,
+        "Value" double precision NOT NULL DEFAULT 0.0,
+        "AtUtc" timestamp with time zone NOT NULL,
+        "Source" smallint NOT NULL DEFAULT 0,
+        "PeriodId" bigint NOT NULL DEFAULT 0,
+        CONSTRAINT "PK_GpuSamplesRaw" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE TABLE "GpuSourceEvents" (
+        "Id" bigint GENERATED BY DEFAULT AS IDENTITY,
+        "ClusterName" character varying(253) NOT NULL,
+        "Node" character varying(253) NOT NULL,
+        "GpuUuid" character varying(64) NOT NULL,
+        "AtUtc" timestamp with time zone NOT NULL,
+        "FromSource" smallint NOT NULL,
+        "ToSource" smallint NOT NULL,
+        CONSTRAINT "PK_GpuSourceEvents" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE INDEX "IX_GpuMeasurementPeriods_EndedAtUtc" ON "GpuMeasurementPeriods" ("EndedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE UNIQUE INDEX "UX_GpuMeasurementPeriods_Open" ON "GpuMeasurementPeriods" ("ClusterName", "Node", "GpuUuid") WHERE "EndedAtUtc" IS NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE INDEX "IX_GpuPodAssignments_LastSeenUtc" ON "GpuPodAssignments" ("LastSeenUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE UNIQUE INDEX "UX_GpuPodAssignments_Key" ON "GpuPodAssignments" ("ClusterName", "Namespace", "Pod", "Container", "Node", "GpuUuid", "GpuInstance");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE INDEX "IX_GpuSampleBuckets_Grain_BucketStart" ON "GpuSampleBuckets" ("Grain", "BucketStart");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE UNIQUE INDEX "UX_GpuSampleBuckets_Key" ON "GpuSampleBuckets" ("ClusterName", "Node", "GpuUuid", "GpuInstance", "ComputeInstance", "Field", "Grain", "BucketStart", "PeriodId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE INDEX "IX_GpuSamplesRaw_AtUtc" ON "GpuSamplesRaw" ("AtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE UNIQUE INDEX "UX_GpuSamplesRaw_Key" ON "GpuSamplesRaw" ("ClusterName", "Node", "GpuUuid", "GpuInstance", "ComputeInstance", "Field", "AtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE INDEX "IX_GpuSourceEvents_AtUtc" ON "GpuSourceEvents" ("AtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    CREATE UNIQUE INDEX "UX_GpuSourceEvents_Key" ON "GpuSourceEvents" ("ClusterName", "Node", "GpuUuid", "AtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219101555_GpuHistory') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261219101555_GpuHistory', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219110410_GpuSourceSettings') THEN
+    CREATE TABLE "GpuSourceSettings" (
+        "Id" bigint GENERATED BY DEFAULT AS IDENTITY,
+        "ClusterName" character varying(253) NOT NULL,
+        "Url" character varying(2048),
+        "CaPem" character varying(65536),
+        "SkipTls" boolean NOT NULL DEFAULT FALSE,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL DEFAULT (now()),
+        "UpdatedBy" character varying(256),
+        CONSTRAINT "PK_GpuSourceSettings" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219110410_GpuSourceSettings') THEN
+    CREATE UNIQUE INDEX "UX_GpuSourceSettings_Cluster" ON "GpuSourceSettings" ("ClusterName");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261219110410_GpuSourceSettings') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261219110410_GpuSourceSettings', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261220061601_GpuRollupMarks') THEN
+    CREATE TABLE "GpuRollupMarks" (
+        "Id" bigint GENERATED BY DEFAULT AS IDENTITY,
+        "ClusterName" character varying(253) NOT NULL,
+        "Node" character varying(253) NOT NULL,
+        "GpuUuid" character varying(64) NOT NULL,
+        "BucketStart" timestamp with time zone NOT NULL,
+        CONSTRAINT "PK_GpuRollupMarks" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261220061601_GpuRollupMarks') THEN
+    CREATE INDEX "IX_GpuRollupMarks_BucketStart" ON "GpuRollupMarks" ("BucketStart");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261220061601_GpuRollupMarks') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261220061601_GpuRollupMarks', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223044644_MeshVerdictDeniedBy') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223044644_MeshVerdictDeniedBy') THEN
+    ALTER TABLE "MeshFlowVerdicts" ADD "DeniedBy" jsonb;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223044644_MeshVerdictDeniedBy') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261223044644_MeshVerdictDeniedBy', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223120100_AiFirstConnectionWorkloadName') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223120100_AiFirstConnectionWorkloadName') THEN
+    ALTER TABLE "AiFirstConnections" DROP CONSTRAINT "PK_AiFirstConnections";
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223120100_AiFirstConnectionWorkloadName') THEN
+    WITH named AS (
+    SELECT f.ctid AS id, f."RecordedAt", f."LastConnectedAt", f."ClusterName", f."Namespace", f."Workload", f."Family", f."ServiceId", f."WorkloadKind",
+           CASE WHEN f."WorkloadKind" IN ('', 'Job') AND r.run BETWEEN 1577836800 AND extract(epoch FROM now()) + 86400
+                THEN regexp_replace(f."Workload", '-[0-9]{8,10}$', '') END AS cron
+    FROM "AiFirstConnections" f
+    CROSS JOIN LATERAL (SELECT substring(f."Workload" FROM '^.+-([0-9]{8,10})$') AS digits) d
+    CROSS JOIN LATERAL (SELECT d.digits::bigint * CASE WHEN length(d.digits) = 10 THEN 1 ELSE 60 END AS run) r
+), ranked AS (
+    SELECT id, COALESCE(cron, "Workload") AS name,
+           row_number() OVER (same ORDER BY "RecordedAt", "Workload", "WorkloadKind") AS n,
+           max("LastConnectedAt") OVER same AS last,
+           COALESCE(max('CronJob') FILTER (WHERE cron IS NOT NULL) OVER same, max(NULLIF("WorkloadKind", '')) OVER same, '') AS kind
+    FROM named
+    WINDOW same AS (PARTITION BY "ClusterName", "Namespace", COALESCE(cron, "Workload"), "Family", "ServiceId")
+), gone AS (
+    DELETE FROM "AiFirstConnections" f USING ranked r WHERE f.ctid = r.id AND r.n > 1
+)
+UPDATE "AiFirstConnections" f
+SET "Workload" = r.name, "WorkloadKind" = r.kind, "LastConnectedAt" = r.last
+FROM ranked r
+WHERE f.ctid = r.id AND r.n = 1 AND (f."Workload", f."WorkloadKind", f."LastConnectedAt") IS DISTINCT FROM (r.name, r.kind, r.last);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223120100_AiFirstConnectionWorkloadName') THEN
+    ALTER TABLE "AiFirstConnections" ADD CONSTRAINT "PK_AiFirstConnections" PRIMARY KEY ("ClusterName", "Namespace", "Workload", "Family", "ServiceId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223120100_AiFirstConnectionWorkloadName') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261223120100_AiFirstConnectionWorkloadName', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223150000_AiInventoryElsewhere') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223150000_AiInventoryElsewhere') THEN
+    ALTER TABLE "InventoryDailyCounts" ADD "Elsewhere" jsonb;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223150000_AiInventoryElsewhere') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261223150000_AiInventoryElsewhere', '10.0.16');
+    END IF;
+END $EF$;
+
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223170000_AiApprovalPeriod') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223170000_AiApprovalPeriod') THEN
+    ALTER TABLE "AiAccessEntries" ADD "ExpiresOn" date;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223170000_AiApprovalPeriod') THEN
+    ALTER TABLE "AiAccessEntries" ADD "Owner" character varying(120);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261223170000_AiApprovalPeriod') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261223170000_AiApprovalPeriod', '10.0.16');
+    END IF;
+END $EF$;
+
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224100000_GpuMemoryAlerts') THEN
+    CREATE TABLE "GpuMemoryAlerts" (
+        "Id" bigint GENERATED BY DEFAULT AS IDENTITY,
+        "ClusterName" character varying(253) NOT NULL,
+        "Node" character varying(253) NOT NULL,
+        "GpuUuid" character varying(64) NOT NULL,
+        "GpuInstance" character varying(16) NOT NULL,
+        "PeriodId" bigint NOT NULL,
+        "Model" character varying(128),
+        "Profile" character varying(64),
+        "Kind" character varying(24) NOT NULL,
+        "State" character varying(16) NOT NULL,
+        "ThresholdPercent" double precision NOT NULL,
+        "StartedAtUtc" timestamp with time zone NOT NULL,
+        "RaisedAtUtc" timestamp with time zone NOT NULL,
+        "LastSampleAtUtc" timestamp with time zone NOT NULL,
+        "LastPercent" double precision NOT NULL,
+        "LastFreeMiB" double precision,
+        "PeakPercent" double precision NOT NULL,
+        "Repeats" integer NOT NULL,
+        "UnknownSinceUtc" timestamp with time zone,
+        "ClosedAtUtc" timestamp with time zone,
+        "CloseReason" character varying(24),
+        CONSTRAINT "PK_GpuMemoryAlerts" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224100000_GpuMemoryAlerts') THEN
+    CREATE TABLE "GpuMemoryAlertSettings" (
+        "Id" bigint GENERATED BY DEFAULT AS IDENTITY,
+        "ClusterName" character varying(253) NOT NULL,
+        "Enabled" boolean NOT NULL,
+        "HighPercent" double precision NOT NULL,
+        "HighMinutes" integer NOT NULL,
+        "ClearPercent" double precision NOT NULL,
+        "ClearMinutes" integer NOT NULL,
+        "UpdatedAtUtc" timestamp with time zone NOT NULL,
+        "UpdatedBy" character varying(256),
+        CONSTRAINT "PK_GpuMemoryAlertSettings" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224100000_GpuMemoryAlerts') THEN
+    CREATE INDEX "IX_GpuMemoryAlerts_ClusterName_ClosedAtUtc" ON "GpuMemoryAlerts" ("ClusterName", "ClosedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224100000_GpuMemoryAlerts') THEN
+    CREATE UNIQUE INDEX "UX_GpuMemoryAlerts_Open" ON "GpuMemoryAlerts" ("ClusterName", "Node", "GpuUuid", "GpuInstance") WHERE "ClosedAtUtc" IS NULL;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224100000_GpuMemoryAlerts') THEN
+    CREATE UNIQUE INDEX "UX_GpuMemoryAlertSettings_Cluster" ON "GpuMemoryAlertSettings" ("ClusterName");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224100000_GpuMemoryAlerts') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224100000_GpuMemoryAlerts', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224110000_AiRequestTraces') THEN
+    CREATE TABLE "AiRequestTraces" (
+        "Id" bigint GENERATED BY DEFAULT AS IDENTITY,
+        "ClusterName" character varying(253) NOT NULL,
+        "Namespace" character varying(63) NOT NULL,
+        "Pool" character varying(253) NOT NULL,
+        "Endpoint" character varying(253),
+        "Model" character varying(128),
+        "RequestHash" character varying(16),
+        "StartedAtUtc" timestamp with time zone NOT NULL,
+        "DurationMs" double precision NOT NULL,
+        "TimeToFirstTokenMs" double precision,
+        "QueueMs" double precision,
+        "PromptTokens" integer,
+        "CompletionTokens" integer,
+        "Status" character varying(8) NOT NULL,
+        CONSTRAINT "PK_AiRequestTraces" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224110000_AiRequestTraces') THEN
+    CREATE INDEX "IX_AiRequestTraces_Pool_StartedAtUtc" ON "AiRequestTraces" ("ClusterName", "Namespace", "Pool", "StartedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224110000_AiRequestTraces') THEN
+    CREATE INDEX "IX_AiRequestTraces_StartedAtUtc" ON "AiRequestTraces" ("StartedAtUtc");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224110000_AiRequestTraces') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224110000_AiRequestTraces', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224130100_AiBomSchedules') THEN
+    CREATE TABLE "AiBomSchedules" (
+        "Id" uuid NOT NULL,
+        "OwnerUserId" text NOT NULL,
+        "OwnerName" text NOT NULL,
+        "Coverage" jsonb NOT NULL,
+        "Hours" integer NOT NULL,
+        "EveryDays" integer NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "NextRunAt" timestamp with time zone NOT NULL,
+        "LastRunAt" timestamp with time zone,
+        "LastStatus" text,
+        "LastMessage" text,
+        "FileAt" timestamp with time zone,
+        "FileBytes" integer,
+        "File" bytea,
+        CONSTRAINT "PK_AiBomSchedules" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224130100_AiBomSchedules') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224130100_AiBomSchedules', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224140000_FlowVolumeHours') THEN
+    CREATE TABLE "FlowVolumeHours" (
+        "HourStart" timestamp with time zone NOT NULL,
+        "ClusterName" text NOT NULL,
+        "Namespace" text NOT NULL,
+        "Workload" text NOT NULL,
+        "IsExternal" boolean NOT NULL,
+        "Bytes" bigint NOT NULL,
+        "Packets" bigint NOT NULL,
+        "FlowCount" bigint NOT NULL,
+        CONSTRAINT "PK_FlowVolumeHours" PRIMARY KEY ("HourStart", "ClusterName", "Namespace", "Workload", "IsExternal")
+    )
+    WITH (autovacuum_analyze_scale_factor='0.02', autovacuum_vacuum_insert_scale_factor='0.02', autovacuum_vacuum_scale_factor='0.02');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261224140000_FlowVolumeHours') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261224140000_FlowVolumeHours', '10.0.16');
     END IF;
 END $EF$;
 COMMIT;

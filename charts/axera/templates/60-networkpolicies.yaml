@@ -21,8 +21,9 @@
                                   routes.api, radar with a public ingest URL);
     allow-from-ingress            every other front door (ingress controller, Istio gateway, load
                                   balancer): the same pods, from networkPolicies.ingressFrom;
-    allow-agents-to-kafka         hostNetwork flow/process agents may produce to the in-namespace
-                                  Kafka (only when kafka.external=false);
+    allow-agents-to-kafka         hostNetwork flow/process agents, and the GPU reader of an agent in
+                                  another namespace, may produce to the in-namespace Kafka (only when
+                                  kafka.external=false);
     allow-mesh-collector-to-radar a mesh collector in another namespace may post to Radar (only
                                   when meshMonitoring.collectorNamespace names another namespace);
     allow-mesh-to-axera-otel-collector  Envoy sidecars and waypoints in every namespace may send
@@ -213,7 +214,7 @@ spec:
 {{- if hasKey $kc "hostNetwork" }}
 {{- $hostNet = $kc.hostNetwork }}
 {{- end }}
-{{- if or $hostNet $kc.namespaces $kc.cidrs }}
+{{- if or $hostNet $kc.namespaces $kc.gpuReaderNamespaces $kc.cidrs }}
 ---
 # The in-namespace Kafka also takes writes from the flow and process agents, which run with
 # hostNetwork (the axera-force agent) on this cluster's nodes. On OpenShift, OVN-Kubernetes
@@ -255,6 +256,15 @@ spec:
               - key: kubernetes.io/metadata.name
                 operator: In
                 values: {{ toJson . }}
+        {{- end }}
+        {{- with $kc.gpuReaderNamespaces }}
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: {{ toJson . }}
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: axera, app.kubernetes.io/component: gpu-reader }
         {{- end }}
         {{- range $kc.cidrs }}
         - ipBlock: { cidr: {{ . | quote }} }

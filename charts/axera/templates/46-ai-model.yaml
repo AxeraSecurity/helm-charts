@@ -98,9 +98,7 @@ spec:
           {{- with (.Values.resources).aiModelCopy }}
           resources: {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- with include "axera.readOnlyRootLine" . }}
-          securityContext: {{- . | nindent 12 }}
-          {{- end }}
+          {{- with include "axera.modelServerContext" . }}{{ . | nindent 10 }}{{- end }}
           command:
             - /bin/sh
             - -c
@@ -134,9 +132,7 @@ spec:
             # one request at a time (smaller KV cache). Raise both only if the box has the RAM.
             - { name: OLLAMA_MAX_LOADED_MODELS, value: "1" }
             - { name: OLLAMA_NUM_PARALLEL, value: "1" }
-          {{- with include "axera.readOnlyRootLine" . }}
-          securityContext: {{- . | nindent 12 }}
-          {{- end }}
+          {{- with include "axera.modelServerContext" . }}{{ . | nindent 10 }}{{- end }}
           volumeMounts:
             - { name: models, mountPath: /models }
             {{- /* The server's key pair and cache, in its home (it runs as root). */}}

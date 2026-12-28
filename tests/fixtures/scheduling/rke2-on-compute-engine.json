@@ -1,0 +1,26 @@
+{
+  "_about": "RKE2 on Google Compute Engine with the cloud provider: the providerID is Compute Engine's, the distribution is RKE2",
+  "objects": {
+    "/api/v1/nodes": {
+      "items": [
+        {
+          "metadata": {
+            "name": "rke2-1",
+            "labels": {
+              "kubernetes.io/os": "linux",
+              "kubernetes.io/arch": "amd64"
+            }
+          },
+          "status": {
+            "nodeInfo": {
+              "kubeletVersion": "v1.30.5+rke2r1"
+            }
+          },
+          "spec": {
+            "providerID": "gce://proj/europe-west1-b/rke2-1"
+          }
+        }
+      ]
+    }
+  }
+}

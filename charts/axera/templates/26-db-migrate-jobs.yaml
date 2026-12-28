@@ -28,7 +28,7 @@ template:
       {{- with include "axera.jobPodSidecarLabel" $ctx }}
       {{- . | nindent 6 }}
       {{- end }}
-    {{- with (list (include "axera.jobPodSidecarAnnotation" $ctx | trim) (include "axera.secretFilesAnnotations" (dict "ctx" $ctx "vault" false) | trim) | compact | join "\n") }}
+    {{- with (list (include "axera.jobPodSidecarAnnotation" $ctx | trim) (include "axera.secretFilesAnnotations" (dict "ctx" $ctx "vault" false) | trim) (include "axera.dbTargetAnnotation" (dict "ctx" $ctx "value" (ternary $ctx.Values.postgres.appDbConnString $ctx.Values.postgres.radarConnString $isApp) "key" $connKey)) | compact | join "\n") }}
     annotations:
       {{- . | nindent 6 }}
     {{- end }}
@@ -73,6 +73,8 @@ template:
     containers:
       - name: migrate
         image: {{ include "axera.postgresImage" $ctx }}
+        # A run that fails leaves the end of its log as its message: kubectl describe names the error.
+        terminationMessagePolicy: FallbackToLogsOnError
         {{- with include "axera.pgClientSecurityContext" $ctx }}
         {{- . | nindent 8 }}
         {{- end }}
@@ -98,6 +100,7 @@ template:
             {{- end }}
             {{- end }}
             set -e
+            {{- include "axera.awaitShippedSql" (include (ternary "axera.newestAppMigration" "axera.newestRadarMigration" $isApp) $ctx) | nindent 12 }}
             echo "[migrate] applying the {{ $dbLabel }} migrations..."
             {{- if $ctx.Values.postgres.external }}
             {{- include "axera.pgConnStrEnv" $ctx | nindent 12 }}

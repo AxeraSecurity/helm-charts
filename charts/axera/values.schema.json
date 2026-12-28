@@ -1590,6 +1590,53 @@
             }
           }
         },
+        "threatIntel": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Threat-intel feeds' offline profile. offline: true = the API downloads no feed on its own (start or schedule), the bundled lists serve, and Refresh now downloads the enabled feeds only; rendered only when set; null keeps the API's default (online).",
+          "properties": {
+            "offline": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "aiTraces": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Request traces of AI model servers (experimental): whether Radar accepts them, the share it keeps in percent, and the most requests it keeps for one model pool in a minute. Rendered only what is set; null keeps Radar's defaults (off, 10, 60).",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "samplePercent": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 100
+            },
+            "maxPerPoolPerMinute": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 6000
+            }
+          }
+        },
         "flowWindows": {
           "type": [
             "object",
@@ -2180,6 +2227,13 @@
               },
               "description": "Pod-network producers in other namespaces, by namespace name."
             },
+            "gpuReaderNamespaces": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Other namespaces in which an axera-force release runs its GPU reader: that one pod is admitted, nothing else of the namespace."
+            },
             "cidrs": {
               "type": "array",
               "items": {
@@ -2714,6 +2768,15 @@
         "routeWrite": {
           "type": "object",
           "description": "OpenShift only: let a virtual patch's edge layer write a Route's allowlist annotations (adds patch on routes.route.openshift.io to the integration ClusterRole).",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
+        },
+        "monitoringView": {
+          "type": "object",
+          "description": "Bind OpenShift's read-only cluster-monitoring-view ClusterRole to the integration ServiceAccount, so Radar reads GPU metrics through thanos-querier.",
           "properties": {
             "enabled": {
               "type": "boolean"

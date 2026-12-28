@@ -38,8 +38,9 @@ silently fall back to `vanilla`: they show no release notes, so nothing warns.
 | North-south ingress lane (`flow.ingress`) | allowed | refused | refused | refused | refused |
 | Audit forwarder | `/var/log/kube-apiserver` | `auditForwarder.logDir` (profile sets it) | refused | refused | `auditForwarder.logDir` required |
 
-`gke` is GKE Standard on Google Cloud: `auto` detects it from the nodes' providerID (`gce://`), so GKE on
-VMware and bare metal stay `anthos`. Amazon EKS and Azure AKS run as `vanilla`; their profiles
+`gke` is GKE Standard on Google Cloud: `auto` detects it from a kubelet version with `-gke.` on a Compute Engine
+node (providerID `gce://`), so GKE on VMware and bare metal stay `anthos`, and RKE2, k3s or kubeadm on Compute
+Engine keep their own distribution. Amazon EKS and Azure AKS run as `vanilla`; their profiles
 (`values-eks.yaml`, `values-aks.yaml`) set what differs. None of the three has been tested on a cloud
 account yet.
 
@@ -60,7 +61,8 @@ cannot) and what enforces NetworkPolicy on the cluster, and warns when a managed
 policies are accepted and block nothing.
 
 - Kubernetes 1.25 or later; Linux **amd64** nodes (the shipper and capture images are amd64-only,
-  and `requireAmd64: true` keeps the agent off other nodes). Kernel 5.8 or later with BTF
+  and `requireAmd64: true` keeps the agent off other nodes, unless `nodeSelector` names another
+  `kubernetes.io/arch`). Kernel 5.8 or later with BTF
   (`/sys/kernel/btf/vmlinux`).
 - Helm 3.12 or later.
 - A central Axera platform, and its Kafka reachable from **every node** (the agent uses the host network,
@@ -107,6 +109,7 @@ a topic, and records to a missing one are dropped.
 | `<clusterName>-dns` | DNS records | `flow.dnsVisibility: true` |
 | `ingress-flows` | north-south ingress (OpenShift only) | `flow.ingress.enabled: true` |
 | `intercluster-flows` (`submariner.topic`) | cross-cluster flows | `submariner` set |
+| `<clusterName>-gpu` | GPU readings | a GPU reader runs (see [GPU reader](#gpu-reader)) |
 
 The platform's own defaults are 3 partitions for the flow topic and 1 for the others, 2 h retention.
 Example with the Kafka CLI (`admin.properties` holds your admin client's SASL/TLS settings):
@@ -138,6 +141,13 @@ With `flow.dnsVisibility` add `--topic $C-dns` to the two topic commands and `--
 the group command; with `flow.ingress.enabled` add `--topic ingress-flows`, and with `submariner`
 `--topic intercluster-flows` (or your `submariner.topic`), to the two topic commands.
 
+A cluster with a GPU reader also needs its GPU topic, which takes larger messages (one message per node,
+at most 4 MiB), `--topic $C-gpu` in the two topic commands and `--group axera-gpu` in the group command:
+
+```bash
+kafka-topics.sh --bootstrap-server $B --command-config admin.properties --create --topic $C-gpu --partitions 1 --config retention.ms=3600000 --config max.message.bytes=4259840
+```
+
 The SASL mechanism must be **SCRAM-SHA-512**, PLAIN or **GSSAPI** (Kerberos): the flow pipeline cannot
 log in with SCRAM-SHA-256, and the chart refuses it.
 
@@ -145,7 +155,7 @@ log in with SCRAM-SHA-256, and the chart refuses it.
 
 Add the cluster to the platform's Kafka topic configuration: `kafka.clusters: [<clusterName>]` in the
 platform chart's values, or `spec.kafka.clusters` in the Axera custom resource of an operator-managed
-platform (Axera derives `<c>`, `<c>-process` and `<c>-dns` and adds the shared topics), or the explicit
+platform (Axera derives `<c>`, `<c>-process`, `<c>-dns` and `<c>-gpu` and adds the shared topics), or the explicit
 lists (`kafka.topics`, `kafka.processTopics` with `clusterName`, `kafka.dnsTopics`). With an external
 broker the platform verifies the topics and lists any missing one, with the command that creates it,
 under Settings > Integrations > Kafka Topics. In this convention mode the platform also consumes
@@ -404,21 +414,25 @@ patch to copy and apply yourself.
 | `kafka.createSecret` | `false` | `false`: you create `kafka-ca` and `kafka-sasl`. |
 | `kafka.systemTrustStore` | `false` | Trust the broker through the images' public CA bundle (no `kafka-ca`). |
 | `flow.collectorPort` | `2055` | Node port the flow pipeline receives the flow agent's records on (127.0.0.1). Move it where 2055 is taken on the nodes; not 28080 or a `metrics` port. |
+| `flow.cacheMaxFlows` | `50000` | Flows the agent's kernel table holds on a node (1000 to 1000000). It is emptied every 5 seconds, so the default is about 10,000 flow records a second per node; a TCP connection is normally two. A full table never touches the traffic: new flows are left out of that interval and counted in `ebpf_agent_dropped_flows_total` (reason `CannotCreateFlowsHashMap`). Raise it on clusters where that counter grows. It takes memory only for the flows it holds. |
 | `flow.tcAttachMode` | `""` (`tcx` on Anthos, `any` elsewhere) | `any`, `tcx`, `tc`. Use `tcx` with an eBPF CNI (see below). |
 | `flow.dnsVisibility`, `flow.udp`, `flow.enablePktDrops` | `false`, `true`, `false` | Flow lanes. |
 | `flow.connectionNames` | `false` | Name each new TCP connection from its first payload: TLS server name, a proxy's CONNECT host, the AI path class of a plain-HTTP request, JA3/JA4 (never the bytes). Needs `flowAgentFix` and `flowPipelineFix`'s images: on, the default images swap; another `images.flowAgent` or `images.flowPipeline` is refused unless it is that build from a mirror. |
 | `process.observe.*`, `process.execExport` | application namespaces, `false` | What the process sensor ships. |
 | `process.aiSignals` | `false` | Report which processes open GPU devices, model files and credential files: a second policy (`axera-force-files-<namespace>`, one file-open hook, at most one event per process and file every five minutes) and the shipper's file branch; the file's kind and name only, never its contents. Needs `process.installTracingPolicy`. Off, the chart renders exactly what 2.4.0 renders. |
-| `images.*` | pinned by digest | `flowAgent`, `flowPipeline`, `processSensor`, `shipper`, `capture`, `auditForwarder`. |
+| `gpu.enabled`, `gpu.namespace` | `false`, `""` | Install the GPU reader, and the namespace of the DCGM exporters it reads (see [GPU reader](#gpu-reader)). |
+| `gpu.intervalSeconds`, `gpu.exporter.*`, `gpu.resources` | `30`; `scheme: http`, `port: 9400`, `path: /metrics`, `selector: app=nvidia-dcgm-exporter`; small | How the exporters are read (`https` with `caConfigMap` or `skipTLS`), and the reader's resources. |
+| `images.*` | pinned by digest | `flowAgent`, `flowPipeline`, `processSensor`, `shipper`, `capture`, `gpuReader`, `auditForwarder`. |
 | `flowAgentFix.*`, `flowPipelineFix.*` | the fixed images | With `flow.enableDnsTracking` or `flow.connectionNames` on, the default `images.flowAgent` runs as this rebuild (whole DNS names), and the default `images.flowPipeline` follows it. |
 | `sensorPolicyFilterFix.*` | the fix image | With a CRI socket hint in effect, the default `images.processSensor` runs as this rebuild instead (see 2.1.1 to 2.2.0). |
 | `shipperKerberos.*` | the Kerberos shipper image | With `kafka.saslMechanism: Gssapi`, the default `images.shipper` runs as this build (fluent-bit plus the GSSAPI plugin) instead (see 2.2.0 to 2.3.0). |
 | `consoleLink.url` | `""` | OpenShift only: "Axera Console" in this cluster's console application menu (section "Axera"), opening the central console at this https address. Empty: no link. |
 | `imagePullSecrets` | `[]` | For a private mirror. |
-| `requireAmd64` | `true` | Schedule on amd64 nodes only. |
+| `requireAmd64` | `true` | Schedule on amd64 nodes only. A `kubernetes.io/arch` in `nodeSelector` wins. |
 | `capture.enabled`, `capture.integrationNamespaces` | `true`, `[]` | Packet capture and who may exec. |
 | `integration.create`, `integration.leastPrivilege` | `true`, `false` | The integration identity and its optional grants (see [Security](#security)). |
 | `integration.ingressLoggingApply.enabled` | `false` | OpenShift: let Axera patch the router access logging. |
+| `integration.monitoringView.enabled` | `true` | OpenShift: bind the read-only `cluster-monitoring-view`, for GPU metrics. |
 | `updateStrategy` | `{}` | `type: OnDelete`, or `maxUnavailable` (integer, or a percentage such as `"10%"`). |
 | `createSCC` | `auto` | OpenShift SCC. |
 | `metrics.enabled` | `true` | Prometheus endpoints (PodMonitor when the Prometheus Operator is present). |
@@ -464,6 +478,19 @@ own ServiceAccount (`axera-agent`) is read-only and has no exec grant. Keep the 
 `axera-capture-exec-<platform namespace>` in `axera`, see below), so `capture.enabled: false` here
 does not remove it: also set `integration.namespacedRoles: never` on the platform.
 
+The GPU reader has its own ServiceAccount (`axera-gpu-reader`), which may only list the pods of the GPU
+Operator's namespace.
+
+The [audit forwarder](#audit-forwarder-optional), where enabled, has its own ServiceAccount
+(`axera-audit-forwarder`). It does not call the Kubernetes API: no ServiceAccount token is mounted in its pod, and on
+OpenShift the only right of that account is the use of its SCC. What it sends with, the shared internal token or this
+cluster's audit-ingest token, comes from a Secret. It runs as root, because the
+API server keeps its audit log as root's own file, but not privileged: one host directory mounted read-only, no
+host namespace, a read-only root filesystem, the runtime's default seccomp profile, and no capability on
+OpenShift (`DAC_OVERRIDE` elsewhere, where the log may belong to another user). On OpenShift it has its own SCC,
+`axera-audit-forwarder-<namespace>`; with `createSCC: false` it is bound to the built-in privileged SCC, as
+before 2.7.0.
+
 ## Full shape: the platform runs on this same cluster
 
 The platform already created its own `axera-integration-sa` in its namespace and registers that one.
@@ -489,6 +516,32 @@ rendered Role `axera-capture-exec-<platform namespace>` there with the same gran
 `capture.integrationNamespaces` only duplicates it; it matters when the platform runs with
 `integration.namespacedRoles: never`. Revoking capture on this shape needs both: `capture.enabled:
 false` here and `integration.namespacedRoles: never` on the platform.
+
+With a GPU reader, set `networkPolicies.kafkaClients.gpuReaderNamespaces: [axera]` on the platform: the
+reader does not use the host network as the agent does, so the platform's Kafka admits it only by that list.
+
+## GPU reader
+
+Off by default. On a cluster with NVIDIA GPUs, `gpu.enabled: true` installs one small Deployment,
+`axera-gpu-reader`. It reads the DCGM exporter of every node over HTTP and writes the cards' counters (utilisation, memory, temperature, power, errors), and which
+pod holds each card, to `<clusterName>-gpu`. It never sees a workload's data. It may list the pods of the GPU
+Operator's namespace and nothing else on the cluster.
+
+- **Where it runs.** With `gpu.enabled: true`, `helm install` and `helm upgrade` look for the GPU Operator's `ClusterPolicy`
+  (`nvidia.com/v1`) and take the namespace it names. With nothing to read from, Helm refuses the install or upgrade
+  and says why: install the GPU Operator first, or leave `gpu.enabled` false. A DCGM exporter without the GPU
+  Operator: set `gpu.namespace` (and `gpu.exporter.selector` where its pods have other labels).
+- **The installing user** needs `list` on `clusterpolicies.nvidia.com` where the GPU Operator is installed
+  (cluster-admin has it); without it Helm refuses the install or upgrade and names that resource. Setting
+  `gpu.namespace` makes the lookup unnecessary.
+- **GitOps and `helm template`** cannot look: they need `gpu.namespace` too, and refuse to render without it.
+- **Kafka.** Create the topic and the ACLs first (see [1. Kafka topics and ACLs](#1-kafka-topics-and-acls)).
+  The reader logs in with the agent's own Secrets.
+- **Exporters over HTTPS**: `gpu.exporter.scheme: https` with `gpu.exporter.caConfigMap` (a ConfigMap in
+  namespace `axera` with the CA under key `ca.crt`), or `gpu.exporter.skipTLS: true`.
+
+`kubectl -n axera get deployment axera-gpu-reader` shows it ready once its messages reach Kafka, so
+`helm upgrade --wait` waits for that too.
 
 ## Audit forwarder (optional)
 
@@ -639,17 +692,56 @@ kubectl apply --server-side --force-conflicts -f axera-force/crds/
 Renders without cluster access (GitOps) must carry `global.distribution` and `podCIDR`, and
 `--include-crds` for the CRDs.
 
-### 2.6.0 to the next release
+### 2.6.0 to 2.7.0
 
-- The agent DaemonSet gains a required node affinity that keeps it off Fargate and virtual-kubelet nodes,
-  so every agent pod restarts once. On every other node nothing else changes: each distribution's render
-  is the same as 2.6.0's apart from that affinity (`tests/scheduling.sh --against axera-force-2.6.0.tgz`).
-  Agent pods that stood Pending on Fargate or virtual nodes go away.
-- New distribution `gke` (GKE Standard), detected from the nodes' providerID. A GKE cluster that 2.6.0
-  detected as `anthos` is now `gke`: its `flow.tcAttachMode` stays `tcx` under Dataplane V2 and becomes
-  `any` on the legacy dataplane; an explicit `global.distribution: anthos` keeps the old behaviour.
-- New profiles for GKE, EKS and AKS. At install, `tc` / `any` are now also refused where the Amazon VPC
-  CNI network policy agent is on.
+- Released with Axera 19.18.0.
+- The connections inside the cluster of Jobs, CronJobs, DeploymentConfigs, ReplicationControllers and pods of
+  their own reach Axera too, from and to them; before, only those of Deployments, StatefulSets and DaemonSets did
+  (connections that leave the cluster were always kept for every pod). The flow pipeline's configuration changes, so
+  the upgrade restarts the agent pods once. The other agent images and the CRDs do not change, so there is no CRD step.
+- The flow agent's kernel table holds 50,000 flows per node instead of 5,000 (`flow.cacheMaxFlows`), so a busy node leaves
+  out fewer new connections: none as long as it has under 50,000 flows in five seconds. The agent takes more memory only
+  where there are more flows; to keep the old size set `flow.cacheMaxFlows: 5000`.
+- OpenShift with Kafka over Kerberos (`kafka.saslMechanism: Gssapi`): the chart's SCC now allows the `emptyDir` volume that
+  holds the shipper's ticket cache. Before, OpenShift refused the agent pods with this chart's own SCC. With an SCC you
+  created yourself, add `emptyDir` to its `volumes`.
+- The audit forwarder, where enabled, no longer runs privileged (see [Security](#security)). On OpenShift the
+  upgrade creates the SCC `axera-audit-forwarder-<namespace>` with its Role and RoleBinding and removes the
+  ClusterRoleBinding `<namespace>-audit-forwarder-scc` to the built-in privileged SCC. Its pods restart once. Helm 3
+  reports success even when it could not remove an object, so check that
+  `kubectl get clusterrolebinding <namespace>-audit-forwarder-scc` answers `NotFound`, and delete the binding if it is
+  still there. With `createSCC: false` that binding stays.
+- The agent stays off nodes that run no DaemonSet pod: AWS Fargate and virtual-kubelet nodes. Before, its pods
+  waited there as Pending for ever. An `affinity` of your own stays and gets this rule too.
+- New distribution `gke` (GKE Standard), detected from the nodes (a `-gke.` kubelet on Compute Engine). A GKE cluster that 2.6.0 detected as
+  `anthos` is now `gke`: its `flow.tcAttachMode` stays `tcx` under Dataplane V2 and becomes `any` on the legacy
+  dataplane; an explicit `global.distribution: anthos` keeps the old behaviour.
+- New profiles for GKE, EKS and AKS. At install, `flow.tcAttachMode` `tc` and `any` are now also refused where the
+  Amazon VPC CNI network policy agent is on.
+- New, off by default: the [GPU reader](#gpu-reader). The upgrade installs nothing of it. To use it on a cluster with a
+  GPU Operator, first create the topic `<clusterName>-gpu` and give the agent's Kafka user Write and Describe on it
+  (see [1. Kafka topics and ACLs](#1-kafka-topics-and-acls)); on the platform's own Kafka the platform creates
+  the topic (with `kafka.topicProvisioning.mode: Create`, its default there). When the platform runs on this same cluster, upgrade it first with
+  `networkPolicies.kafkaClients.gpuReaderNamespaces: [axera]`. Then set `gpu.enabled: true`. A CI account with narrow
+  rights also needs `list` on `clusterpolicies.nvidia.com` for it, or `gpu.namespace` set: then `get` on that one
+  namespace is enough.
+- The integration identity gets two reads for GPU metrics on OpenShift: `get` on
+  `ingresses.config.openshift.io`, and the ClusterRoleBinding `axera-integration-monitoring-view-<namespace>`
+  to OpenShift's own `cluster-monitoring-view`. `integration.monitoringView.enabled: false` leaves the binding
+  out. The upgrade adds them; nothing has to be registered again.
+- The restart of the agent pods restarts the process sensor too. Once the platform runs 19.18.0, Axera recognises
+  programs that keep running by the names it already has, as far as its records allow: upgrade the platform first. With
+  `updateStrategy.type: OnDelete` the pods keep the old configuration until you delete them.
+- What a process policy of Axera reported or stopped always reaches the platform now. Before, the report could be left out when
+  another policy matched the same connection first, above all after a restart of the agent. Upgrade the agent on every node
+  before you set a binary-block to Enforce: Axera 19.18.0 holds Enforce as long as a node runs an older agent.
+- The integration role gets the platform chart's reads: `inferencepools`, `inferencemodels` and `rayclusters`, and the seven kinds a
+  virtual patch reads (`replicationcontrollers`, `endpointslices`, `runtimeclasses`, the two webhook configurations, `apiservices`,
+  `deploymentconfigs`).
+- New: `images.gpuReader`, for a mirror: the full reference with its digest. The platform chart's registry settings don't
+  reach this chart. It is the one new image, used only with `gpu.enabled: true`; the others are those of 2.6.0.
+- With Kerberos the reader's pod holds a second container that relays to Kafka (requests 10m CPU and 48Mi, limit 128Mi
+  memory), beside the reader's own 20m CPU and 64Mi (limit 256Mi).
 
 ### 2.5.0 to 2.6.0
 
@@ -815,6 +907,7 @@ those errors show only in the logs of the flow pipeline container (flows) and th
 | No flows on a node | `kubectl -n axera logs ds/axera-agent -c ebpf-agent` (flow agent) and `-c flowlogs-pipeline` (flow pipeline). With `tcAttachMode: tcx` the node needs kernel 6.6+. |
 | No process events | `kubectl -n axera logs ds/axera-agent -c tetragon` (process sensor) and `-c shipper`. |
 | Packet capture answers 403 | The registered identity has no exec grant: `capture.integrationNamespaces` (full shape) or `integration.create`. |
+| `axera-gpu-reader` runs but is not ready | Nothing it wrote reached Kafka within three intervals: `kubectl -n axera logs deploy/axera-gpu-reader`. A missing `<clusterName>-gpu` topic, a missing ACL, a topic with a smaller `max.message.bytes`, or, with the platform on this cluster, `networkPolicies.kafkaClients.gpuReaderNamespaces` without `axera`. |
 | Install fails with a namespace message | The chart installs only into `axera`. |
 | `helm template` asks for `podCIDR` or renders for vanilla | Set `global.distribution` and `podCIDR` (offline renders cannot read the cluster). |
 | Install refuses: a node's pod range lies outside the pod CIDR | The k3s / RKE2 cluster was started with another `--cluster-cidr`: set `podCIDR` (and `serviceCIDR`). |

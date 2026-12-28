@@ -15,7 +15,7 @@
 #     user's own expressions stay.
 # Detection (helm install --dry-run=server):
 #   - GKE (Compute Engine nodes) is gke, with tcx under Dataplane V2 and any without it; GKE on bare metal is
-#     still anthos; EKS, AKS and k3s keep their distribution;
+#     still anthos; EKS, AKS and k3s keep their distribution, and so do RKE2 and kubeadm on Compute Engine;
 #   - the TC guard refuses any where the VPC CNI network policy agent is on, or Cilium runs, and allows tcx.
 set -euo pipefail
 
@@ -150,6 +150,8 @@ detects gke-legacy-dataplane gke any
 detects anthos-bare-metal anthos tcx
 detects eks-plain vanilla any
 detects k3s k3s any
+detects rke2-on-compute-engine rke2 any
+detects kubeadm-on-compute-engine vanilla any
 refuses eks-network-policy "Amazon VPC CNI network policy agent"
 detects eks-network-policy vanilla tcx --set flow.tcAttachMode=tcx
 refuses aks-cilium "DaemonSet cilium"

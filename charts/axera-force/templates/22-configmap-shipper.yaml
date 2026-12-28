@@ -193,6 +193,11 @@ data:
     --     protocol) and a repeated exec (same workload, binary) is shipped once per window, the first.
     --     Anything never seen before always ships. A connect with no pod is keyed by its container id, its
     --     pod UID, else its source address, so two unassociated pods never share a key.
+    --     The sensor exports one copy of a connect per policy that matches it, in no fixed order. The copy a
+    --     process policy of Axera acted on, and a kill of any policy, is shipped once in each window of its
+    --     connect too, whichever copy came first; when the connect itself had been shipped it carries
+    --     axera_repeat, and Radar records what the policy did and no further connection. The heartbeat says so
+    --     (policy_copies).
     --   * The parent of an event the sensor attributed is cut back to its pid, the only parent field Radar
     --     reads then (Ppid): the sensor exports the parent's fields for every event (its field
     --     filter cannot ask for them only when the process has no pod), ~245 B per event.
@@ -362,6 +367,28 @@ data:
       return false
     end
 
+    -- true when this policy's copy was shipped already in the window its connect is in now. That window, not one of
+    -- its own: the two would end at different times, and a connect shipped again would go without its report.
+    local function reported(key, by)
+      local window, k = seen[key], key .. "|" .. by
+      if window == nil then return false end
+      if seen[k] == window then return true end
+      if seen[k] == nil then count = count + 1 end
+      seen[k] = window
+      return false
+    end
+
+    -- The policy part of a connect's key: which policy acted, and how, for a copy that says what a process policy
+    -- did; "" for every other copy (Radar: ProcessPolicyActions.Classify).
+    local function acted(ev)
+      local action, policy = str(ev["action"]), str(ev["policy_name"])
+      if action == "KPROBE_ACTION_SIGKILL" or string.sub(policy, 1, 11) == "axera-proc-"
+        or string.sub(policy, 1, 13) == "axera-vpatch-" then
+        return policy .. "/" .. action
+      end
+      return ""
+    end
+
     -- The workload part of a key: the pod's workload, else the container id of a not-yet-associated container,
     -- else the pod UID its cgroup names, else (a connect) the source address, so two unassociated pods never
     -- share a key; "host" for an exec.
@@ -412,7 +439,9 @@ data:
     function axera_process_filter(tag, timestamp, record)
       if record["axera_tick"] ~= nil then
         HEALTH.cri = cri_state()
-        return 2, timestamp, { association_health = assoc.health(NODE, HEALTH, os.time()), node_name = NODE, time = iso_now() }
+        local health = assoc.health(NODE, HEALTH, os.time())
+        health.policy_copies = true
+        return 2, timestamp, { association_health = health, node_name = NODE, time = iso_now() }
       end
       local kind, ev = "connect", record["process_kprobe"]
       if type(ev) ~= "table" then kind, ev = "exec", record["process_exec"] end
@@ -450,7 +479,13 @@ data:
         if DROP_HOST and host_connect(pod, proc, sock, id) then return -1, timestamp, record end
         local key = table.concat({ "c", who(proc, pod, sock, id), str(proc["binary"]), str(unmap(sock["daddr"])),
           tostring(sock["dport"] or ""), tostring(sock["protocol"] or "") }, "|")
-        if repeated(key, timestamp) then return -1, timestamp, record end
+        local by, again = acted(ev), repeated(key, timestamp)
+        if by ~= "" and reported(key, by) then return -1, timestamp, record end
+        if again then
+          if by == "" then return -1, timestamp, record end
+          ev["axera_repeat"] = true
+          rc = 2
+        end
         return rc, timestamp, record
       end
 

@@ -244,8 +244,8 @@ data:
   {{- $globalnet := .Values.kafka.globalnet | default dict }}
   Globalnet__Enabled: {{ dig "enabled" true $globalnet | toString | quote }}
   Globalnet__RefreshSeconds: {{ dig "refreshSeconds" 300 $globalnet | toString | quote }}
-  # Kafka topic catalogue by convention (kafka.clusters): Radar derives "<c>", "<c>-process" and
-  # "<c>-dns" per cluster plus the enabled shared topics, and merges them with the explicit lists
+  # Kafka topic catalogue by convention (kafka.clusters): Radar derives "<c>", "<c>-process",
+  # "<c>-dns" and "<c>-gpu" per cluster plus the enabled shared topics, and merges them with the explicit lists
   # above. No clusters = the legacy catalogue (exactly the explicit lists), so the shared switches
   # are rendered only with clusters.
   {{- range $i, $c := (.Values.kafka.clusters | default list) }}
@@ -275,7 +275,7 @@ data:
   Kafka__TopicProvisioning__ReplicationFactor: {{ . | int64 | toString | quote }}
   {{- end }}
   {{- $profiles := $tp.profiles | default dict }}
-  {{- range $key, $lane := dict "flows" "Flows" "external" "External" "ingress" "Ingress" "interCluster" "InterCluster" "process" "Process" "dns" "Dns" }}
+  {{- range $key, $lane := dict "flows" "Flows" "external" "External" "ingress" "Ingress" "interCluster" "InterCluster" "process" "Process" "dns" "Dns" "gpu" "Gpu" }}
   {{- $p := get $profiles $key | default dict }}
   {{- with $p.partitions }}
   Kafka__TopicProvisioning__Profiles__{{ $lane }}__Partitions: {{ . | int64 | toString | quote }}

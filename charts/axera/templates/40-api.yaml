@@ -107,6 +107,12 @@ spec:
             # The metrics endpoint: the process adds the 9090 listener itself, next to the
             # URLs above; Metrics__Enabled false serves nothing there.
             {{- include "axera.metricsEnv" . | nindent 12 }}
+            {{- /* app.threatIntel.offline: the feeds' offline profile, rendered only when set to a
+                   boolean, so an unset value keeps the API's default (online) and an existing CR renders as before. */}}
+            {{- $threatIntel := ((.Values.app).threatIntel) | default dict }}
+            {{- if kindIs "bool" $threatIntel.offline }}
+            - { name: ThreatIntel__Feeds__Offline, value: {{ $threatIntel.offline | toString | quote }} }
+            {{- end }}
             {{- with ((.Values.app).performance | default dict).hangfireWorkerCount }}
             # app.performance.hangfireWorkerCount; unset keeps the API's default (8).
             - { name: Hangfire__WorkerCount, value: {{ . | int64 | toString | quote }} }

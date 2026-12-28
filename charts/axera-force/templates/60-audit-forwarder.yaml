@@ -357,8 +357,9 @@ sinks:
 # ONLY the seven narrowly scoped shapes documented in the filter above, stamps them with this
 # cluster's name and POSTs them to auditForwarder.targetUri: another cluster's Axera at
 # /api/ingest/audit with this cluster's own audit-ingest token, or the central api Service on this
-# cluster with the shared internal token (axeraforce.auditForwarder.mode above). It reads a
-# root-owned host file, so it runs privileged.
+# cluster with the shared internal token (axeraforce.auditForwarder.mode above). It reads one host
+# directory, read-only, as root but without privileges (since 2.7.0): no privileged container, no host
+# namespace, no Kubernetes token, and no capability on OpenShift (one elsewhere, see the container).
 # =============================================================================
 apiVersion: v1
 kind: ServiceAccount
@@ -366,10 +367,77 @@ metadata:
   name: axera-audit-forwarder
   namespace: {{ .Release.Namespace }}
   labels: {{- $labels | nindent 4 }}
-{{- if $platform.openshift }}
+{{- if include "axeraforce.createSCC" . }}
 ---
-# OpenShift: the privileged SCC for the forwarder (elsewhere the namespace's Pod Security
-# "privileged" admits it).
+# The forwarder's own SCC: a host directory and nothing else of the node. The API server keeps its audit log as root's
+# own file (0600 in a 0700 directory), so uid 0 reads it as its owner and needs no capability for it.
+apiVersion: security.openshift.io/v1
+kind: SecurityContextConstraints
+metadata:
+  name: axera-audit-forwarder-{{ .Release.Namespace }}
+  labels: {{- $labels | nindent 4 }}
+allowPrivilegedContainer: false
+allowPrivilegeEscalation: false
+defaultAllowPrivilegeEscalation: false
+allowHostNetwork: false
+allowHostPID: false
+allowHostIPC: false
+allowHostPorts: false
+allowHostDirVolumePlugin: true       # auditForwarder.logDir, mounted read-only
+requiredDropCapabilities:
+  - ALL
+{{- if $platform.openshift }}
+allowedCapabilities: []
+{{- else }}
+allowedCapabilities:                 # createSCC: true off OpenShift: the container asks for it there
+  - DAC_OVERRIDE
+{{- end }}
+defaultAddCapabilities: []
+seccompProfiles:
+  - runtime/default
+readOnlyRootFilesystem: true
+seLinuxContext: { type: RunAsAny }   # the container asks for spc_t: container_t may not read the node's logs
+runAsUser: { type: RunAsAny }        # the container asks for uid 0, the log's owner
+fsGroup: { type: RunAsAny }
+supplementalGroups: { type: RunAsAny }
+volumes:                             # every type a volume of the forwarder has
+  - configMap
+  - emptyDir
+  - hostPath
+  - secret
+users:
+  - system:serviceaccount:{{ .Release.Namespace }}:axera-audit-forwarder
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: axera-audit-forwarder-use-scc
+  namespace: {{ .Release.Namespace }}
+  labels: {{- $labels | nindent 4 }}
+rules:
+  - apiGroups: ["security.openshift.io"]
+    resources: ["securitycontextconstraints"]
+    resourceNames: ["axera-audit-forwarder-{{ .Release.Namespace }}"]
+    verbs: ["use"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: axera-audit-forwarder-use-scc
+  namespace: {{ .Release.Namespace }}
+  labels: {{- $labels | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: axera-audit-forwarder-use-scc
+subjects:
+  - kind: ServiceAccount
+    name: axera-audit-forwarder
+    namespace: {{ .Release.Namespace }}
+{{- else if $platform.openshift }}
+---
+# OpenShift with createSCC: false, so there is no SCC of ours for it: the built-in privileged SCC admits the pod, as
+# before 2.7.0; the pod asks for nothing that only this SCC allows but the host directory, uid 0 and spc_t.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
@@ -441,6 +509,8 @@ spec:
         checksum/forwarder-config: {{ printf "%s|%s|%s" (.Values.auditForwarder | toJson) (.Values.clusterName | default "") (include "axeraforce.auditForwarder.vectorConfig" .) | sha256sum }}
     spec:
       serviceAccountName: axera-audit-forwarder
+      # It never asks the Kubernetes API anything: no ServiceAccount token in the pod.
+      automountServiceAccountToken: false
       {{- with include "axeraforce.imagePullSecrets" . }}
       imagePullSecrets: {{- . | trim | nindent 8 }}
       {{- end }}
@@ -472,9 +542,21 @@ spec:
           ports:
             # The forwarder's internal metrics (forwarder_metrics_exporter in the config above).
             - { name: metrics, containerPort: 9598, protocol: TCP }
+          # spc_t is the type a privileged container has too: with container_t, SELinux keeps the node's logs from it
+          # whatever its uid is.
           securityContext:
-            privileged: true
+            privileged: false
             runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              {{- if not $platform.openshift }}
+              # A control plane that doesn't run as root keeps the log as its own user's file: uid 0 is not its owner.
+              add: ["DAC_OVERRIDE"]
+              {{- end }}
+            seccompProfile: { type: RuntimeDefault }
+            seLinuxOptions: { type: spc_t }
           env:
             - name: CLUSTER_NAME
               value: {{ .Values.clusterName | quote }}

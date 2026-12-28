@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The route-write switch (PR 15 V13, F11) in charts/axera and charts/axera-force. Off (the default), each chart's
-# integration RBAC renders byte for byte as the base ref's; on (integration.routeWrite.enabled=true), the only change
+# integration RBAC renders byte for byte as the base ref's, but for the two labels that carry the chart's own version
+# (a release changes them on every object); on (integration.routeWrite.enabled=true), the only change
 # is ClusterRole and ClusterRoleBinding axera-integration-route-write-<namespace>: "patch" on route.openshift.io
 # routes for axera-integration-sa, nothing else (tests/route-write-on-check.py, a copy of the backend's script).
 #
@@ -21,7 +22,10 @@ fail=0
 check() {
   local chart=$1 template=$2
   shift 2
-  render() { helm template x "$1" --show-only "templates/$template" "${@:2}" 2>/dev/null; }
+  render() {
+    helm template x "$1" --show-only "templates/$template" "${@:2}" 2>/dev/null |
+      sed -E '/^ +(helm\.sh\/chart|app\.kubernetes\.io\/version): /d'
+  }
   render "$WORK/charts/$chart" "$@" > "$WORK/base.yaml" || { echo "FAIL $chart: $BASE's chart doesn't render"; fail=1; return; }
   render "$ROOT/charts/$chart" "$@" > "$WORK/off.yaml" || { echo "FAIL $chart: doesn't render off"; fail=1; return; }
   render "$ROOT/charts/$chart" "$@" --set integration.routeWrite.enabled=true > "$WORK/on.yaml" || { echo "FAIL $chart: doesn't render on"; fail=1; return; }

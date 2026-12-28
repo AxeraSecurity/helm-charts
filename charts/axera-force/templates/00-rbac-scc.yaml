@@ -90,8 +90,9 @@ seLinuxContext: { type: RunAsAny }   # the eBPF containers ask for spc_t explici
 runAsUser: { type: RunAsAny }
 fsGroup: { type: RunAsAny }
 supplementalGroups: { type: RunAsAny }
-volumes:
+volumes:                             # every type a volume of the agent pod has, whatever its switches are
   - configMap
+  - emptyDir     # shipper: the ticket cache of Kafka over Kerberos, in memory
   - hostPath
   - projected
   - secret
