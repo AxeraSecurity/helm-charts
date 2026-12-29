@@ -51,8 +51,8 @@ sources:
       - /var/log/kube-apiserver/audit.log
     max_line_bytes: 1048576
   # The forwarder's own health (this copy only; the filter below is untouched). A pod that runs
-  # proves nothing about delivery: a wrong URL answers 503 and the batch is dropped after five
-  # retries without a word. The forwarder counts that in the series whose name ends in
+  # proves nothing about delivery: a wrong URL answers 503 and the events wait on the node, in the
+  # end a batch is dropped, without a word. The forwarder counts that in the series whose name ends in
   # component_errors_total (component_id="axera_audit") and the answers in the series ending in
   # http_client_responses_total (label status), served by forwarder_metrics_exporter.
   forwarder_metrics:
@@ -322,7 +322,12 @@ sinks:
       {{- else }}
         X-Internal-Token: "${INTERNAL_TOKEN}"
       {{- end }}
-      retry_attempts: 5
+      # While the API restarts (a minute or two, an upgrade longer) the forwarder keeps its batch and reads no further, and
+      # the node's own audit log holds the rest. 500 tries, at most 30 s apart, are two to four hours: long enough for an
+      # upgrade, and an end, so that a batch the API can never take does not hold the queue for good. A batch the API
+      # refuses (4xx, except 408 and 429) is not tried again.
+      retry_attempts: 500
+      retry_max_duration_secs: 30
     {{- if (.Values.auditForwarder).insecureSkipVerify }}
     # Test/self-signed only — prefer auditForwarder.caCert.
     tls:

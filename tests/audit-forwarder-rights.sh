@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Render checks of the audit forwarder's rights in the axera-force chart: it reads one host directory as root, without
 # a privileged container, a host namespace or a Kubernetes token, and on OpenShift without a capability; there it has an
-# SCC of its own, and the built-in privileged one only with createSCC false.
+# SCC of its own, and the built-in privileged one only with createSCC false. Also: it keeps its events while the API is away.
 #
 # Needs helm 3, yq v4 (github.com/mikefarah/yq) and python3. Renders only (helm template): no cluster is contacted.
 set -euo pipefail
@@ -44,7 +44,7 @@ asks 0 openshift --is-upgrade --set createSCC=false
 asks 0 vanilla --is-upgrade "${LOG[@]}"
 
 python3 -I - "$T" <<'PY'
-import json, os, sys
+import json, os, re, sys
 
 NAME, SCC, USE, PRIVILEGED = "axera-audit-forwarder", "axera-audit-forwarder-axera", "axera-audit-forwarder-use-scc", "axera-audit-forwarder-scc"
 READ = ["DAC_OVERRIDE"]
@@ -71,6 +71,9 @@ for case, (added, own_scc) in CASES.items():
     check(f"{case}: containers", len(pod["containers"]) + len(pod.get("initContainers", [])), 1)
     check(f"{case}: a token in the pod", pod.get("automountServiceAccountToken"), False)
     check(f"{case}: host namespaces", [k for k in ("hostNetwork", "hostPID", "hostIPC") if pod.get(k)], [])
+    # A restart of the API takes a minute or two: with five tries (12 s) its audit events were lost.
+    check(f"{case}: tries while the API is away", re.findall(r"^ +(retry_\w+: \d+)$", one("ConfigMap", f"{NAME}-config")["data"]["vector.yaml"], re.M),
+          ["retry_attempts: 500", "retry_max_duration_secs: 30"])
     host = [m for m in container["volumeMounts"] if volumes[m["name"]] == "hostPath"]
     check(f"{case}: host mounts, all read-only", [m.get("readOnly") for m in host], [True])
 

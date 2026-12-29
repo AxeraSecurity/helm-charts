@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Render checks of the axera-force chart on OpenShift: the chart's own SCC allows every volume type the agent pod uses,
-# whatever its switches are (an SCC that lacks one refuses the WHOLE pod at admission), and the size of the flow agent's
-# kernel table (flow.cacheMaxFlows).
+# whatever its switches are (an SCC that lacks one refuses the WHOLE pod at admission), the size of the flow agent's
+# kernel table (flow.cacheMaxFlows), and how many flows may wait in the agent while Kafka is away.
 #
 # Needs helm 3 and yq v4 (github.com/mikefarah/yq). Renders only (helm template): no cluster is contacted.
 set -euo pipefail
@@ -40,5 +40,12 @@ size() { render "$@" | yq 'select(.kind == "DaemonSet" and .metadata.name == "ax
 for bad in 0 999 1000001; do
   if render --set flow.cacheMaxFlows=$bad >/dev/null 2>&1; then err "flow table: $bad is accepted"; fi
 done
+
+# Bounded in flows on a node of any size: 500 flows a message, 200 messages in the pipeline's queue, 12 readings before it.
+agent_env() { render | yq 'select(.kind == "DaemonSet" and .metadata.name == "axera-agent") | .spec.template.spec.containers[] | .env[] | select(.name == "'"$1"'") | .value'; }
+queue=$(render | yq 'select(.kind == "ConfigMap" and .data["flp.yaml"] != null) | .data["flp.yaml"]' | yq '.parameters[] | select(.name == "ingest") | .ingest.grpc.bufferLength')
+[ "$(agent_env GRPC_MESSAGE_MAX_FLOWS)" = 500 ] || err "waiting flows: a message holds $(agent_env GRPC_MESSAGE_MAX_FLOWS), want 500"
+[ "$(agent_env EXPORTER_BUFFER_LENGTH)" = 12 ] || err "waiting flows: the agent holds $(agent_env EXPORTER_BUFFER_LENGTH) readings, want 12"
+[ "$queue" = 200 ] || err "waiting flows: the pipeline's queue holds $queue messages, want 200"
 [ $status = 0 ] && echo "agent-pod-limits: ok"
 exit $status

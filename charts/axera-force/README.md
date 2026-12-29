@@ -692,6 +692,20 @@ kubectl apply --server-side --force-conflicts -f axera-force/crds/
 Renders without cluster access (GitOps) must carry `global.distribution` and `podCIDR`, and
 `--include-crds` for the CRDs.
 
+### 2.7.0 to 2.8.0
+
+- Released with Axera 19.19.0. Upgrade the platform first, then the agents.
+- The agent pods restart once, node after node: the settings of the flow agent, the flow pipeline and the shipper change. The
+  images and the CRDs stay as they are, so there is no CRD step.
+- What waits on a node while Kafka is away is now bounded in flows, whatever the size of the node: 200 messages of at most
+  500 flows, then 12 more readings of the flow table, about a minute. Past that the agent leaves out whole readings and
+  counts them in `ebpf_agent_dropped_flows_total`. It never touches the traffic itself.
+- The audit forwarder, where enabled, keeps its batch while the API restarts, instead of dropping it after five tries: 500
+  tries at most 30 seconds apart, two to four hours. Its pods restart once.
+- Axera now tells a container's own programs from those that a person's session or a health check starts, also for the program
+  the container began with. A program that was started by a probe no longer hides the application's own start of the same
+  program.
+
 ### 2.6.0 to 2.7.0
 
 - Released with Axera 19.18.0.

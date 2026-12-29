@@ -389,17 +389,25 @@ data:
       return ""
     end
 
-    -- The workload part of a key: the pod's workload, else the container id of a not-yet-associated container,
-    -- else the pod UID its cgroup names, else (a connect) the source address, so two unassociated pods never
-    -- share a key; "host" for an exec.
+    -- The workload part of a key: the pod's workload, else the container id of a not-yet-associated container (the
+    -- sensor's, else its cgroup's), else the pod UID its cgroup names, else (a connect) the source address, so two
+    -- unassociated pods never share a key; "host" for an exec.
     local function who(proc, pod, sock, id)
       if pod then return str(pod["namespace"]) .. "/" .. str(pod["workload"] ~= nil and pod["workload"] or pod["name"]) end
       local c = str(proc["docker"])
       if c ~= "" then return "container:" .. c end
-      if id ~= nil and id.pod_uid ~= nil then return "uid:" .. id.pod_uid end
       if id ~= nil and id.container_id ~= nil then return "container:" .. id.container_id end
+      if id ~= nil and id.pod_uid ~= nil then return "uid:" .. id.pod_uid end
       if sock ~= nil and str(unmap(sock["saddr"])) ~= "" then return "ip:" .. str(unmap(sock["saddr"])) end
       return "host"
+    end
+
+    -- Which container a program starts in, and by whom: a health check's or a person's start of a program must not hide the
+    -- application's own within the window, nor one container's another's. A container starts its first program once.
+    local function started(proc, pod, id)
+      local container = pod ~= nil and type(pod["container"]) == "table" and str(pod["container"]["name"]) or ""
+      local place = id ~= nil and id.init_tree or (proc["in_init_tree"] == true and "child" or "")
+      return container .. "/" .. place
     end
 
     -- The parent reduced to its pid (or removed when it has none); reports whether ev changed.
@@ -490,7 +498,7 @@ data:
       end
 
       if EXEC_SCOPE and DROP_HOST and host then return -1, timestamp, record end
-      if repeated(table.concat({ "e", who(proc, pod, nil, id), str(proc["binary"]) }, "|"), timestamp) then
+      if repeated(table.concat({ "e", who(proc, pod, nil, id), started(proc, pod, id), str(proc["binary"]) }, "|"), timestamp) then
         return -1, timestamp, record
       end
       return rc, timestamp, record

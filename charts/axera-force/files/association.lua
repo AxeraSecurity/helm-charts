@@ -1,4 +1,4 @@
--- association.lua: the shipper's process-to-pod association (association contract schema 2). Runs in the shipper's
+-- association.lua: the shipper's process-to-pod association (association contract schema 3). Runs in the shipper's
 -- Lua filter (LuaJIT 2.1; Lua 5.1/5.4 compatible) on every sensor event, before Kafka.
 --
 -- Product-independent by construction: it never looks at a binary name, a runtime handler, a CRI socket or a
@@ -12,7 +12,8 @@
 --   3. its parent's identity (by the parent's exec_id): a forked process inherits its parent's cgroup, so a child
 --      that exited before step 2 still names its pod through an ancestor the shipper or the sensor resolved.
 -- The answer goes out as NEW fields, process.axera_cgroup = { pod_uid, pod_uid_form, container_id, role, depth,
--- relative, layout, source } (and parent_pod when inherited from a parent the sensor attributed); the sensor's own
+-- relative, layout, source, init_tree } (and parent_pod when inherited from a parent the sensor attributed). init_tree says
+-- where the process stands in its container's own process tree, when that is proven (A.init_tree). The sensor's own
 -- fields are never overwritten. Radar maps pod_uid / container_id to the pod from the pod list it already reads.
 -- Every 60 s the filter turns a tick into one association_health record per node (counts by source, layout
 -- histogram, containers seen in the window with several sub-cgroups, self-check agreement), so a degraded node is
@@ -26,6 +27,8 @@ A.TTL = 3600              -- seconds an identity is trusted
 A.SELF_CHECK_EVERY = 100  -- one in this many checked sensor-attributed container processes carries its answer
 A.MAX_CHILD_TRACK = 4096  -- containers whose sub-cgroup names are tracked for the multi-child count
 A.MAX_INTERNED = 4096     -- distinct identities shared by the cache entries (wiped whole when exceeded)
+A.MAX_PARENTS = 16        -- parents followed up a container's process tree
+A.MAX_OLDER = 4096        -- containers older than the sensor that are remembered (wiped whole when exceeded)
 
 local cg -- the cgparse module, set by A.init
 
@@ -41,6 +44,7 @@ local check = { checked = 0, agree = 0, disagree = 0, not_container = 0, unknown
 local children, nchildren = {}, 0
 local active = {} -- container ids whose cgroup was parsed in the current heartbeat window
 local new_sensor = 0
+local older, nolder = {}, 0 -- containers that ran when the sensor started
 
 function A.init(cgparse) cg = cgparse end
 
@@ -87,7 +91,7 @@ end
 local function intern(v)
   local key = table.concat({ tostring(v.source), tostring(v.pod_uid), tostring(v.pod_uid_form), tostring(v.container_id),
                              tostring(v.role), tostring(v.depth), tostring(v.relative), tostring(v.layout),
-                             pod_key(v.sensor_pod), pod_key(v.parent_pod) }, "|")
+                             tostring(v.init_tree), pod_key(v.sensor_pod), pod_key(v.parent_pod) }, "|")
   local hit = interned[key]
   if hit ~= nil then return hit end
   if ninterned >= A.MAX_INTERNED then interned, ninterned = {}, 0 end
@@ -159,9 +163,48 @@ function A.stat_start_ticks(stat)
   end
 end
 
+-- Where a process stands in its container's own process tree: "init" (the program the container started with: pid 1 of
+-- its pid namespace, its parent outside the container), "child" (its parents, all in the container, lead to that one),
+-- or nil: not proven. A person's session and a probe enter from outside without being pid 1; a pod that shares its pid
+-- namespace, or the node's, has no pid 1 of the container's own; a parent that is gone proves nothing. To the kernel a
+-- process whose parent has ended is the first program's child: what a session leaves running counts as "child" too.
+function A.init_tree(pid, container_id)
+  for step = 0, A.MAX_PARENTS do
+    local status = read_all(A.proc .. "/" .. tostring(pid) .. "/status")
+    local ppid = status and status:match("\nPPid:%s*(%d+)")
+    local nspid = status and status:match("\nNSpid:([^\n]*)")
+    if not ppid or not nspid then return nil end
+    local depth, inner = 0, nil
+    for n in nspid:gmatch("%d+") do depth, inner = depth + 1, n end
+    local cgroup = read_all(A.proc .. "/" .. ppid .. "/cgroup")
+    if not cgroup then return nil end
+    local parent = cg.parse_proc_cgroup(cgroup)
+    if not (parent and parent.role == "container" and parent.containerId == container_id) then
+      if inner ~= "1" or depth < 2 then return nil end
+      return step == 0 and "init" or "child"
+    end
+    pid = ppid
+  end
+end
+
+-- The same from the parent's identity: a process that turned into another program keeps its place.
+local function place_from(parent, parent_exec, pid)
+  if not parent or not parent.init_tree then return nil end
+  local _, ppid = A.exec_id_parts(parent_exec)
+  return ppid == pid and parent.init_tree or "child"
+end
+
+-- The sensor says of a process it found at its own start that it read it from /proc: its container is older.
+local function note_older(proc, container_id)
+  if older[container_id] or not str(proc["flags"]):find("procFS", 1, true) then return end
+  if nolder >= A.MAX_OLDER then older, nolder = {}, 0 end
+  older[container_id], nolder = true, nolder + 1
+end
+
 -- The identity of the event's process from /proc, or nil + "no_exec_id" | "gone" | "unreadable" | "pid_reused" |
--- "host". The cgroup file read comes third (the self-check's proof).
-function A.read_identity(exec_id, pid_hint)
+-- "host". The cgroup file read comes third (the self-check's proof), the place in the container's tree fourth: what
+-- place(pid, container_id) says, asked while the process is known to be the event's.
+function A.read_identity(exec_id, pid_hint, place)
   local ktime, pid = A.exec_id_parts(exec_id)
   if not ktime then return nil, "no_exec_id" end
   pid = pid or pid_hint
@@ -172,12 +215,14 @@ function A.read_identity(exec_id, pid_hint)
   if start * A.TICK_NS > ktime + A.TICK_NS then return nil, "pid_reused" end
   local cgroup, why2 = read_all(base .. "/cgroup")
   if not cgroup then return nil, why2 or "gone" end
+  local r = cg.parse_proc_cgroup(cgroup)
+  local tree
+  if place and r and r.role == "container" and r.containerId then tree = place(pid, r.containerId) end
   local start2 = A.stat_start_ticks((read_all(base .. "/stat")))
   if start2 == nil then return nil, "gone" end
   if start2 ~= start then return nil, "pid_reused" end
-  local r = cg.parse_proc_cgroup(cgroup)
   if not r then return nil, "host", cgroup end
-  return r, nil, cgroup
+  return r, nil, cgroup, tree
 end
 
 -- ---- health bookkeeping --------------------------------------------------------------------------------------
@@ -204,9 +249,9 @@ end
 
 local HOST = { role = "host", source = "host_by_cgroup" } -- the one identity of every proven host process
 
-local function to_identity(r, source)
+local function to_identity(r, source, tree)
   return { pod_uid = r.podUid, pod_uid_form = r.podUidForm, container_id = r.containerId, role = r.role,
-           depth = r.depthBelowContainer, relative = r.relative, layout = cg.layout(r), source = source }
+           depth = r.depthBelowContainer, relative = r.relative, layout = cg.layout(r), source = source, init_tree = tree }
 end
 
 -- What goes on the event (a fresh table: the cached identity is never handed out to be mutated).
@@ -214,13 +259,25 @@ function A.fields(id)
   if id == nil then return nil end
   return { pod_uid = id.pod_uid, pod_uid_form = id.pod_uid_form, container_id = id.container_id, role = id.role,
            depth = id.depth, relative = id.relative, layout = id.layout, source = id.source,
-           parent_pod = id.parent_pod }
+           init_tree = id.init_tree, parent_pod = id.parent_pod }
 end
 
 -- The parent's exec_id: parent.exec_id (field filter) or process.parent_exec_id.
 local function parent_exec_id(proc, parent)
   if type(parent) == "table" and str(parent["exec_id"]) ~= "" then return parent["exec_id"] end
   return str(proc["parent_exec_id"])
+end
+
+-- The identity of a gone process's parent: the one it had, else what /proc says of it now. Only a container's: the
+-- runtime's own helpers are gone as fast, and their parent is no container's.
+local function parent_of_gone(parent, parent_exec, now)
+  local known = cache_get(parent_exec, now)
+  if known or parent_exec == "" then return known end
+  local r, _, _, tree = A.read_identity(parent_exec, type(parent) == "table" and parent["pid"] or nil, A.init_tree)
+  if not r or r.role ~= "container" then return nil end
+  local id = intern(to_identity(r, "cgroup_proc", tree))
+  cache_put(parent_exec, id, now)
+  return id
 end
 
 local function sensor_pod_ref(pod)
@@ -235,7 +292,10 @@ end
 --                       carries the id of the container it monitors; a host cgroup) carries that answer on every
 --                       event, so Radar takes it out of the workload's; of the container processes, 1 in 100 carries
 --                       its answer for the agreement count. A cgroup the parser cannot place proves nothing: the
---                       sensor's pod stands and self_check.unknown counts it (cgparse.sensor_check)
+--                       sensor's pod stands and self_check.unknown counts it (cgparse.sensor_check). The sensor knows
+--                       no process tree of a container older than itself and calls every process there a session's:
+--                       one /proc proves the container's own, itself or by its parent when it is gone, carries that
+--                       answer (source own_tree) on every event
 --   "cgroup_proc"       /proc read now or earlier for this exec_id
 --   "chain"             inherited from the parent's identity
 --   "host_by_cgroup"    /proc proves a host cgroup
@@ -250,13 +310,26 @@ function A.resolve(proc, parent, now, kind)
     bump(counts, "sensor")
     if exec_id == "" then return nil, "sensor" end
     local known = cache_get(exec_id, now)
-    if known then
+    -- what was learned before the sensor named it, or from its child, is no answer to the sensor's
+    if known and (known.source == "sensor" or known.source == "self_check" or known.source == "own_tree") then
       -- proven no container's: the answer goes on every event of the process
-      if known.source == "self_check" and known.role ~= "container" then return known, "sensor" end
+      if known.source == "self_check" and known.role ~= "container" or known.source == "own_tree" then return known, "sensor" end
       return nil, "sensor"
     end
     local sensor_pod = sensor_pod_ref(proc["pod"])
-    local r, _, cgroup = A.read_identity(exec_id, proc["pid"])
+    local docker = str(proc["docker"])
+    local function own_tree(from, tree)
+      local id = { pod_uid = from.pod_uid, pod_uid_form = from.pod_uid_form, container_id = from.container_id, role = "container",
+                   depth = from.depth, relative = from.relative, layout = from.layout, source = "own_tree", init_tree = tree,
+                   sensor_pod = sensor_pod }
+      id = intern(id)
+      cache_put(exec_id, id, now)
+      return id, "sensor"
+    end
+    local r, why, cgroup, tree = A.read_identity(exec_id, proc["pid"], proc["in_init_tree"] ~= true and function(pid, cid)
+      note_older(proc, cid)
+      return older[cid] and A.init_tree(pid, cid) or nil
+    end)
     -- The sensor's naming changes on positive proof only; a cgroup the parser cannot place keeps it
     local proof = cgroup and cg.sensor_check(cgroup)
     if proof == "unknown" then
@@ -270,11 +343,18 @@ function A.resolve(proc, parent, now, kind)
       cache_put(exec_id, id, now)
       return id, "sensor"
     end
-    local docker = str(proc["docker"])
+    if (why == "gone" or why == "pid_reused") and docker ~= "" and proc["in_init_tree"] ~= true then
+      local parent_exec = parent_exec_id(proc, parent)
+      local pc = parent_of_gone(parent, parent_exec, now)
+      local cid = pc and pc.container_id
+      local place = cid and older[cid] and cid:sub(1, #docker) == docker and place_from(pc, parent_exec, proc["pid"])
+      if place then return own_tree(pc, place) end
+    end
     if r and r.containerId and docker ~= "" then
       check.checked = check.checked + 1
       local agree = r.containerId:sub(1, #docker) == docker
       if agree then check.agree = check.agree + 1 else check.disagree = check.disagree + 1 end
+      if agree and tree then return own_tree(to_identity(r), tree) end
       new_sensor = new_sensor + 1
       if new_sensor % A.SELF_CHECK_EVERY == 0 then
         local id = to_identity(r, "self_check")
@@ -284,20 +364,27 @@ function A.resolve(proc, parent, now, kind)
         return id, "sensor"
       end
     end
-    cache_put(exec_id, intern({ sensor_pod = sensor_pod, source = "sensor" }), now)
+    -- The sensor's own mark of the process's place, for a child that is gone when the shipper looks.
+    local own = proc["in_init_tree"] == true and "child" or nil
+    cache_put(exec_id, intern({ sensor_pod = sensor_pod, source = "sensor", init_tree = own }), now)
     return nil, "sensor"
   end
 
   local hit = cache_get(exec_id, now)
-  if hit and hit.source ~= "sensor" and hit.source ~= "self_check" then
+  if hit and hit.source ~= "sensor" and hit.source ~= "self_check" and hit.source ~= "own_tree" then
     bump(counts, hit.source)
     return hit, hit.source
   end
 
-  local r, why = A.read_identity(exec_id, proc["pid"])
+  local parent_exec = parent_exec_id(proc, parent)
+  local pc = cache_get(parent_exec, now)
+  local r, why, _, tree = A.read_identity(exec_id, proc["pid"], function(pid, cid)
+    note_older(proc, cid)
+    return pc and pc.container_id == cid and place_from(pc, parent_exec, pid) or A.init_tree(pid, cid)
+  end)
   if r then
     note_layout(r)
-    local id = intern(to_identity(r, "cgroup_proc"))
+    local id = intern(to_identity(r, "cgroup_proc", tree))
     cache_put(exec_id, id, now)
     bump(counts, "cgroup_proc")
     return id, "cgroup_proc"
@@ -309,13 +396,13 @@ function A.resolve(proc, parent, now, kind)
     return id, "host_by_cgroup"
   end
 
-  local pc = cache_get(parent_exec_id(proc, parent), now)
+  if why == "gone" or why == "pid_reused" then pc = pc or parent_of_gone(parent, parent_exec, now) end
   if pc and (pc.pod_uid or pc.container_id or pc.sensor_pod) then
     -- A sensor-named parent proven outside every pod (a runtime monitor's process there) still names its children's
     -- pod: a forked child moved into its container's cgroup. Never a host role through the chain.
     local id = { pod_uid = pc.pod_uid, pod_uid_form = pc.pod_uid_form, container_id = pc.container_id,
                  role = (pc.role == nil or pc.role == "host") and "container" or pc.role, depth = pc.depth, relative = pc.relative, layout = pc.layout,
-                 source = "chain", parent_pod = pc.sensor_pod }
+                 source = "chain", init_tree = place_from(pc, parent_exec, proc["pid"]), parent_pod = pc.sensor_pod }
     id = intern(id)
     cache_put(exec_id, id, now)
     bump(counts, "chain")
@@ -343,7 +430,7 @@ function A.health(node, extra, now)
   local rec = { node = node, window_seconds = extra.window_seconds or 60, counts = counts, layout = layout,
                 nested_depth = depth_hist, multi_child_container_cgroups = multi_child_now(), self_check = check,
                 identities = A.cache_size(), mode = extra.mode, cri = extra.cri, sensor_version = extra.sensor_version,
-                contract = 2 }
+                contract = 3 }
   counts, layout, depth_hist, active = {}, {}, {}, {}
   check = { checked = 0, agree = 0, disagree = 0, not_container = 0, unknown = 0 }
   return rec

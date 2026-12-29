@@ -5556,3 +5556,30 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270108090000_SightingInsideStarts') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270108090000_SightingInsideStarts') THEN
+    ALTER TABLE "RuntimeImageSightings"
+        ADD COLUMN IF NOT EXISTS "InsideSeenUtc" timestamp with time zone DEFAULT 'epoch',
+        ADD COLUMN IF NOT EXISTS "InsidePodName" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270108090000_SightingInsideStarts') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20270108090000_SightingInsideStarts', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

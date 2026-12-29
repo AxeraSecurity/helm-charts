@@ -178,6 +178,13 @@ with the in-cluster AI model server it allows the four file capabilities that se
 `runtime/default` as a seccomp profile; no pod asks for one itself, so with `global.createSCC=false` the SCC your
 administrator grants decides, as before.
 
+Every container names a CPU and a memory request, so a namespace with a ResourceQuota admits the pods. The defaults ask
+for 1.4 CPUs and 4 GiB of memory (with the AI model server and MCP 2 CPUs and 10.5 GiB), and for 0.2 CPU and 0.2 GiB
+more while the Jobs of an install or an upgrade run. A quota on `limits.memory` has to allow 18 GiB (with both, 32 GiB)
+and needs a limit in `resources.backup`, and in `resources.aiModelCopy` with `ai.modelSource=image`. A quota on
+`limits.cpu` needs one for every component (`resources.<component>.limits.cpu`): the chart sets none on the application
+pods.
+
 ## Install per distribution
 
 Every profile marks the site-specific values with `<<< FILL ... >>>`; the install is refused while
@@ -518,7 +525,10 @@ empty when the chart is rendered without a cluster. There:
 - create the Secrets yourself and use `secrets.existingSecrets` or `secrets.create=false`;
 - optionally pin `kafka.clusterId` (22 characters, base64url of 16 bytes);
 - set `integration.namespacedRoles=always` (create the agent namespace `axera` first);
-- set `global.distribution` explicitly.
+- set `global.distribution` explicitly;
+- apply on the server side (`kubectl apply --server-side`, Argo CD `ServerSideApply=true`): the ConfigMap
+  `axera-db-init` holds the database schema and is larger than what a client-side apply may note on an object
+  (262,144 bytes). `helm install` and `helm upgrade` have no such limit.
 
 ## NetworkPolicies
 
@@ -614,7 +624,7 @@ because an offline render would otherwise resolve to vanilla.
 | `secrets.*`, `dataTier.allowChange` | | see above; `secrets.source` `Kubernetes` or `Files` |
 | `networkPolicies.*`, `monitoring.*` | | see above |
 | `scheduling.<component>` | `{}` | nodeSelector, affinity, tolerations, priorityClassName |
-| `resources.<component>` | | requests and limits of every container |
+| `resources.<component>` | | requests and limits of every container; `resources.backup` is for the backup and restore Jobs the API starts. For a quota see "Prepare the namespace" |
 | `app.collectionExclude` | `[]` | per registered cluster (`cluster` `""` = every cluster): `namespaces` (exact or `prefix*`) and `cidrs` whose records Radar drops before storage; `crossTraffic` `Keep` (default) or `Drop`. Keep CIDRs in an entry of their own: one invalid value voids its whole entry |
 | `app.flowWindows` | `{}` | install defaults of the flow windows: `idleMinutes` (1–1440, built-in 15) and `liveWindowDays` (1–14, built-in 7); each cluster can override both in the console |
 | `app.egressConnections.enabled` | `true` | per-connection egress NAT (needs axera-force 2.1.1+ agents) |
@@ -632,6 +642,33 @@ because an offline render would otherwise resolve to vanilla.
 ## Upgrading
 
 Within 3.x: `helm upgrade` with the same `-f` files as the install.
+
+### 3.8.0 to 3.9.0
+
+- Axera 19.19.0 brings the application schema from 190 to 194 migrations (`NetworkPolicyLiveSeen`, `BackupRestoreNote`,
+  `ShiftLeftAiStep` and `VirtualPatchGitPushes`) and the analytics schema from 100 to 101 (`SightingInsideStarts`). They add
+  columns that may stay empty and one small table. No row is changed, no index is built, and nothing of 19.18.0 is dropped.
+  Both migration Jobs have new names and run once on upgrade; check that they completed (`kubectl -n <ns> get jobs`). A
+  migration waits at most 5 seconds for a lock and fails otherwise; the Job then tries again. With
+  `postgres.runMigrations: false` no Job is made: back up both databases, see both backups completed, then apply both files
+  of `sql/` before you upgrade.
+- The API, Radar, AllowDropMonitor, the Policy Watcher, MCP and the console restart: their images change. The first four stop
+  before their new pod starts, so a console page that is open meanwhile can fail to read or save. Reload open tabs afterwards:
+  the server takes no changes from a console of 19.18.0. Kafka and the in-cluster PostgreSQL keep running.
+- New: `resources.backup`, the requests and limits of the backup and restore Jobs that the API starts. The default asks for
+  50m CPU and 128Mi of memory and sets no memory limit, because one set too low would end a restore half-way. A namespace
+  with a quota on `limits.memory` needs a limit there; start with 1Gi.
+- Tools that apply the rendered chart (Argo CD, `kubectl apply`): apply on the server side. The ConfigMap `axera-db-init` is
+  larger than what a client-side apply may note on an object.
+- Page answers for egress, DNS, the ingress diagram, waypoints and STRICT readiness are worked out once and shared for up to
+  30 seconds. The page shows the answer's age, and Refresh asks for a new one.
+- **A restore no longer switches on anything that changes a cluster.** Automated response and threat-intelligence blocking
+  stay as they were before the restore, playbooks that differ from those before it come back switched off, and scheduled
+  pushes are stopped until you resume them.
+- Don't upgrade with `--reuse-values`: it keeps the image digests of 3.8.0. With Helm 3.14 or later use
+  `--reset-then-reuse-values`, or give your values files again.
+- Going back to 3.8.0: 19.18.0 ignores the new columns and the new table. Before you go back, resume or cancel the schedules
+  that a restore stopped, and lift virtual patches that were pushed to more than one Git repository.
 
 ### 3.7.0 to 3.8.0
 

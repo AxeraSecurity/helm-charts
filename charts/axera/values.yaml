@@ -169,12 +169,12 @@ logging:
 # Chart.yaml (artifacthub.io/images) and set global.imageRegistry or images.<name>.registry.
 # -----------------------------------------------------------------------------
 images:
-  api:                  { repo: microsegmentation-api,                  tag: v19.18.0, digest: "sha256:9157c6be5f733358081e6ac330dae76969efdf44fa1853a69060d776e02b41e3" }
-  allowdropmonitor:     { repo: microsegmentation-allowdropmonitor,     tag: v19.18.0, digest: "sha256:8ad4c48329416ee0756e77b1557ae6de6d1d999714ca45de0f3483d942089824" }
-  radar:                { repo: microsegmentation-radar,                tag: v19.18.0, digest: "sha256:bc82486b6b51dcb6083ca38b03092228cdae894fbaa0a32d682616c7d9ee43cf" }
-  networkpolicywatcher: { repo: microsegmentation-networkpolicywatcher, tag: v19.18.0, digest: "sha256:ff83b6f3ba187c755b0befe8c360009881880ed6a8fa97b3c9d0fe43d24e15d5" }
-  mcp:                  { repo: microsegmentation-mcp,                  tag: v19.18.0, digest: "sha256:75392e3f3956b6ddca263074b7e3390e84b604ad8b37f5599f5ce89a948dd02b" }
-  frontend:             { repo: microsegmentation-frontend,             tag: v19.18.0, digest: "sha256:6672c7f8112574c9da1534d00baaee158bee85651d17584ea49d24a26b210a7b" }
+  api:                  { repo: microsegmentation-api,                  tag: v19.19.0, digest: "sha256:c73d3667bfc46b4e7d368d5461b0e35f6c1bd0c2ec942c046e8b23e34e449a02" }
+  allowdropmonitor:     { repo: microsegmentation-allowdropmonitor,     tag: v19.19.0, digest: "sha256:f5acea399a7f4a1d0ab0bf841a525e6392975d25405eb737d2d76693e3413e7f" }
+  radar:                { repo: microsegmentation-radar,                tag: v19.19.0, digest: "sha256:09d416e87093f7812a4a3187958aa4a42144bc71fbfb318c8e7bd3cb849a9a88" }
+  networkpolicywatcher: { repo: microsegmentation-networkpolicywatcher, tag: v19.19.0, digest: "sha256:b75a1d8176605c6d087f52772acb91b5603bf7ddeac4b07881b47c2cb3e93eb8" }
+  mcp:                  { repo: microsegmentation-mcp,                  tag: v19.19.0, digest: "sha256:01021a0e1e328344c1e8d8851d1c8436bd0f069c47e8e0bc1d6b8745ea121732" }
+  frontend:             { repo: microsegmentation-frontend,             tag: v19.19.0, digest: "sha256:a14286a17ab89534d6c56e220e2b184a0c131e4c9eab6239fa3ba9405a53a766" }
   # The in-cluster PostgreSQL. flavor: auto (rhel on OpenShift, alpine elsewhere) | rhel | alpine.
   #   rhel   — Red Hat-certified PostgreSQL 16 (registry.redhat.io; covered by the OpenShift pull
   #            secret). Data in /var/lib/pgsql/data, uid 26.
@@ -922,8 +922,8 @@ networkPolicies:
 
 # =============================================================================
 # Resource requests/limits — tune per environment. Every container has a CPU and memory request;
-# every one has a memory limit except the AI model copy. Application pods deliberately have no CPU
-# limit (throttling only lengthens the work). {} renders no resources block.
+# every one has a memory limit except the AI model copy and the backup Jobs. Application pods
+# deliberately have no CPU limit (throttling only lengthens the work). {} renders no resources block.
 # =============================================================================
 resources:
   postgres:
@@ -973,6 +973,10 @@ resources:
   # page cache, which is charged to the container. If a quota forces one, set it above the model size.
   aiModelCopy:
     requests: { cpu: 50m, memory: 64Mi }
+  # The backup and restore Jobs the API starts (pg_dump, pg_restore, tar). No memory limit: one set
+  # too low would end a restore half-way. If a quota asks for one, start with 1Gi.
+  backup:
+    requests: { cpu: 50m, memory: 128Mi }
   # The helm test pod (curl).
   helmTest:
     requests: { cpu: 10m, memory: 16Mi }
