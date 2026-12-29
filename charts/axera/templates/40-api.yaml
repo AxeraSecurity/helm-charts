@@ -152,6 +152,10 @@ spec:
             - { name: BACKUP_LOCAL_PATH, value: /backups }
             - { name: BACKUP_PG_IMAGE, value: {{ include "axera.backupPgImage" . | quote }} }
             - { name: Backup__ServiceAccount, value: axera-sa }
+            {{- with (.Values.resources).backup }}
+            # The requests and limits of the backup and restore Jobs the API starts.
+            - { name: BACKUP_JOB_RESOURCES, value: {{ toJson . | quote }} }
+            {{- end }}
             {{- end }}
             # The release this API stamps onto backups, as bare semver like the
             # image's own AXERA_VERSION (the API shows it as v<version>). An explicit

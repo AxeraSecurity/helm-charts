@@ -121,6 +121,9 @@ data:
           type: grpc
           grpc:
             port: {{ include "axeraforce.collectorPort" . }}
+            # The agent's flows wait here while Kafka is away: 200 messages of at most 500 flows each (GRPC_MESSAGE_MAX_FLOWS of the
+            # flow agent), so the container stays inside its memory limit on a node of any size.
+            bufferLength: 200
 
       - name: enrich_k8s
         transform:

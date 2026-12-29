@@ -12411,3 +12411,171 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270104090000_NetworkPolicyLiveSeen') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270104090000_NetworkPolicyLiveSeen') THEN
+    ALTER TABLE "WatcherSettings" ADD "OffSince" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270104090000_NetworkPolicyLiveSeen') THEN
+    ALTER TABLE "WatcherSettings" ADD "OnSince" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270104090000_NetworkPolicyLiveSeen') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "LiveSeenAfter" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270104090000_NetworkPolicyLiveSeen') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "LiveSeenHash" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270104090000_NetworkPolicyLiveSeen') THEN
+    ALTER TABLE "NetworkPolicyRecords" ADD "LiveSeenSince" timestamp with time zone;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270104090000_NetworkPolicyLiveSeen') THEN
+    CREATE TABLE IF NOT EXISTS "WatcherClusterStates" (
+        "ClusterName" character varying(256) NOT NULL,
+        "LookedAt" timestamp with time zone,
+        "SyncedAt" timestamp with time zone,
+        CONSTRAINT "PK_WatcherClusterStates" PRIMARY KEY ("ClusterName")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270104090000_NetworkPolicyLiveSeen') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20270104090000_NetworkPolicyLiveSeen', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270105090000_BackupRestoreNote') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270105090000_BackupRestoreNote') THEN
+    ALTER TABLE "BackupRecords" ADD COLUMN IF NOT EXISTS "Note" character varying(500);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270105090000_BackupRestoreNote') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20270105090000_BackupRestoreNote', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270106100000_ShiftLeftAiStep') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270106100000_ShiftLeftAiStep') THEN
+    ALTER TABLE "RepositoryScans" ADD "AiFilesCut" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270106100000_ShiftLeftAiStep') THEN
+    ALTER TABLE "RepositoryScans" ADD "AiFilesLeftOut" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270106100000_ShiftLeftAiStep') THEN
+    ALTER TABLE "RepositoryScans" ADD "AiFilesSent" integer;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270106100000_ShiftLeftAiStep') THEN
+    ALTER TABLE "RepositoryScans" ADD "AiStep" character varying(16);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270106100000_ShiftLeftAiStep') THEN
+    ALTER TABLE "RepositoryScans" ADD "AiStepNote" character varying(500);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270106100000_ShiftLeftAiStep') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20270106100000_ShiftLeftAiStep', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270107100000_VirtualPatchGitPushes') THEN
+    SET LOCAL lock_timeout = '5s';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270107100000_VirtualPatchGitPushes') THEN
+    ALTER TABLE "VirtualPatches" ADD "GitPushes" text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20270107100000_VirtualPatchGitPushes') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20270107100000_VirtualPatchGitPushes', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

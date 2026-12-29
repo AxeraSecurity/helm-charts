@@ -164,6 +164,11 @@ spec:
             # Entries of the kernel table that holds a node's flows between two reads, one every 5 s (flow.cacheMaxFlows).
             # Full, it leaves a NEW flow out of that interval and counts it; it never touches the traffic itself.
             - { name: CACHE_MAX_FLOWS, value: {{ int .Values.flow.cacheMaxFlows | quote }} }
+            # What waits while Kafka is away is bounded in flows, whatever the size of the node: 500 flows a message, 200 messages in the
+            # pipeline's queue (flp.yaml, bufferLength), then up to 12 readings of the table here, about a minute. Past that the agent
+            # leaves out whole readings and counts them (ebpf_agent_dropped_flows_total); it never touches the traffic itself.
+            - { name: GRPC_MESSAGE_MAX_FLOWS, value: "500" }
+            - { name: EXPORTER_BUFFER_LENGTH, value: "12" }
             # flow.tcAttachMode: how the flow agent hooks each interface. tcx (kernel 6.6+) attaches beside any
             # other TC program; tc is the legacy clsact qdisc; any tries tcx and falls back to tc. Empty: tcx on
             # anthos, tcx on gke unless helm install / upgrade finds no Dataplane V2, any elsewhere.

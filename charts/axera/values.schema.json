@@ -2263,7 +2263,7 @@
     },
     "resources": {
       "type": "object",
-      "description": "Resource requests/limits — tune per environment. Every container has a CPU and memory request; every one has a memory limit except the AI model copy. Application pods deliberately have no CPU limit (throttling only lengthens the work). {} renders no resources block.",
+      "description": "Resource requests/limits — tune per environment. Every container has a CPU and memory request; every one has a memory limit except the AI model copy and the backup Jobs. Application pods deliberately have no CPU limit (throttling only lengthens the work). {} renders no resources block.",
       "properties": {
         "postgres": {
           "type": "object",
@@ -2595,6 +2595,34 @@
           "description": "The weights copy (ai.modelSource=image). No memory limit: the copied data passes through the page cache, which is charged to the container. If a quota forces one, set it above the model size.",
           "properties": {
             "requests": {
+              "type": "object",
+              "properties": {
+                "cpu": {
+                  "type": "string"
+                },
+                "memory": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "backup": {
+          "type": "object",
+          "description": "The backup and restore Jobs the API starts (pg_dump, pg_restore, tar). No memory limit: one set too low would end a restore half-way. If a quota asks for one, start with 1Gi.",
+          "properties": {
+            "requests": {
+              "type": "object",
+              "properties": {
+                "cpu": {
+                  "type": "string"
+                },
+                "memory": {
+                  "type": "string"
+                }
+              }
+            },
+            "limits": {
               "type": "object",
               "properties": {
                 "cpu": {
